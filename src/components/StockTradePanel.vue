@@ -38,6 +38,15 @@
         <label v-if="form.orderType==='limit'"><span>{{ $t('chart_trade.price') }} ({{ currency }})</span><input v-model="form.price" type="number" min="0" step="any" inputmode="decimal" :disabled="busy" /></label>
         <div class="ticket-estimate"><span>{{ $t('account_ui.estimated') }}</span><strong>{{ amount(estimated) }} {{ currency }}</strong></div>
         <p v-if="!isHKStock && form.inputMode==='amount'">{{ $t('account_ui.amountConversion', {quantity: quantity(draftOrder.quantity)}) }}</p>
+        <template v-if="protectionCapabilities.fixed">
+          <van-checkbox v-model="form.riskEnabled" :disabled="busy">{{ $t('chart_trade.risk_orders') }} · {{ $t('chart_trade.buy') }}</van-checkbox>
+          <template v-if="form.riskEnabled">
+            <label><span>{{ $t('chart_trade.take_profit') }}</span><input v-model="form.tpPrice" :disabled="busy" type="number" min="0" inputmode="decimal" /></label>
+            <label><span>{{ $t('chart_trade.stop_loss') }}</span><input v-model="form.slPrice" :disabled="busy" type="number" min="0" inputmode="decimal" /></label>
+            <label v-if="protectionCapabilities.trailing"><span>{{ $t('quickTrade.protection.trailingPercent') }}</span><input v-model="form.trailingPercent" :disabled="busy" type="number" min="0" max="99" step="0.1" inputmode="decimal" /></label>
+            <p v-if="protectionCapabilities.trailing">{{ $t('quickTrade.protection.stockTrailingHint') }}</p>
+          </template>
+        </template>
         <div class="order-actions">
           <button class="buy" :disabled="!canSubmit" @click="submit('buy')">{{ $t('account_ui.preview') }} · {{ $t('chart_trade.buy') }}</button>
           <button class="sell" :disabled="!canSubmit" @click="submit('sell')">{{ $t('account_ui.preview') }} · {{ $t('chart_trade.sell') }}</button>
@@ -82,6 +91,9 @@
           <div><dt>{{ $t('account_ui.quantity') }}</dt><dd>{{ review.marketType === 'HKStock' ? $t('tradingUnits.totalShares', {lots: review.quantity / review.lotSize, shares: review.quantity}) : quantity(review.quantity) + ' ' + $t('account_ui.shares') }}</dd></div>
           <div><dt>{{ $t(review.orderType==='market'?'account_ui.referencePrice':'chart_trade.price') }}</dt><dd>{{ price(review.reference_price) }} {{ review.currency }}</dd></div>
           <div><dt>{{ $t('account_ui.estimated') }}</dt><dd>{{ amount(review.quantity * review.reference_price) }} {{ review.currency }}</dd></div>
+          <div v-if="review.take_profit_price"><dt>{{ $t('chart_trade.take_profit') }}</dt><dd>{{ review.take_profit_price }} {{ review.currency }}</dd></div>
+          <div v-if="review.stop_loss_price"><dt>{{ $t('chart_trade.stop_loss') }}</dt><dd>{{ review.stop_loss_price }} {{ review.currency }}</dd></div>
+          <div v-if="review.trailing_stop_pct"><dt>{{ $t('quickTrade.protection.trailingPercent') }}</dt><dd>{{ review.trailing_stop_pct * 100 }}%</dd></div>
         </dl>
         <p v-if="review.inputMode==='amount'">{{ $t('account_ui.amountConversion', {quantity: quantity(review.quantity)}) }}</p>
         <footer><button type="button" class="review-cancel" @click="resolveReview(false)">{{ $t('common.cancel') }}</button><button type="button" :class="['review-submit',review.side]" @click="resolveReview(true)">{{ $t('chart_trade.confirm_submit') }}</button></footer>
@@ -97,6 +109,7 @@
 </template>
 
 <script>
+import {protectionCapabilities} from '@/utils/protectionCapabilities'
 import { stockSymbolsMatch, stockFillRows } from '@/utils/stockRecords'
 import { forthrightErrorMessage, forthrightStockOrderIssue } from '@/utils/forthright'
 import { buildStockOrder, validateStockOrder, stockQuantityPrecision, STOCK_OPEN_STATUSES } from '@/utils/stockOrder'
@@ -119,9 +132,10 @@ export default {
     chartPrice: { type: Number, default: null }
   },
   data() {
-    return { lotRule: null, account: null, positions: [], orders: [], history: [], ready: false, review: null, reviewOpen: false, reviewResolver: null, disposed: false, error: '', busy: false, brokerBusy: false, pickerOpen: false, tab: 'positions', selectedCredentialId: null, form: { quantity: '', notional: '', inputMode: 'quantity', price: '', orderType: 'market' } }
+    return { lotRule: null, account: null, positions: [], orders: [], history: [], ready: false, review: null, reviewOpen: false, reviewResolver: null, disposed: false, error: '', busy: false, brokerBusy: false, pickerOpen: false, tab: 'positions', selectedCredentialId: null, form: { quantity: '', notional: '', inputMode: 'quantity', price: '', orderType: 'market', riskEnabled: false, tpPrice: '', slPrice: '', trailingPercent: '' } }
   },
   computed: {
+    protectionCapabilities() { return protectionCapabilities(this.selectedCredential?.exchange_id,this.market,this.form.orderType) },
     isHKStock() { return this.market === 'HKStock' },
     lotSize() { return this.lotRule?.context === this.tradeContext ? Number(this.lotRule.lot_size) || 0 : 0 },
     credentialsStore() { return useCredentialsStore() },
@@ -143,9 +157,10 @@ export default {
     buyIssue() { return this.orderIssue('buy') }
   },
   watch: {
+    protectionCapabilities(value) { if(!value.fixed)this.form.riskEnabled=false;if(!value.trailing)this.form.trailingPercent='' },
     credentials: { immediate: true, handler(items) { if (!items.some(item => String(item.id) === String(this.selectedCredentialId))) this.applyRequestedAccount(items) } },
     '$route.query.credential_id'() { this.applyRequestedAccount(this.credentials) },
-    tradeContext() { if (this.isHKStock) this.form.inputMode = 'quantity'; this.resolveReview(false); this.form.quantity = ''; this.form.notional = ''; this.form.price = ''; this.history = []; this.error = ''; this.brokerBusy = false; this.refresh() }
+    tradeContext() { if (this.isHKStock) this.form.inputMode = 'quantity'; this.resolveReview(false); this.form.quantity = ''; this.form.notional = ''; this.form.price = ''; this.form.riskEnabled = false; this.form.tpPrice = ''; this.form.slPrice = ''; this.form.trailingPercent = ''; this.history = []; this.error = ''; this.brokerBusy = false; this.refresh() }
   },
   async mounted() {
     if (!this.credentialsStore.items.length) {
@@ -228,12 +243,13 @@ export default {
       if (this.disposed || credential.id !== this.selectedCredential?.id || payload.symbol !== this.displaySymbol || payload.marketType !== this.market) { this.busy = false; if (!this.disposed) await this.refresh(); return }
       this.busy = true; this.error = ''
       try {
-        if (this.directBroker()) await brokerApi.placeOrder(this.selectedCredential.exchange_id, this.selectedCredential.id, payload)
-        else await alpacaApi.placeOrder({ credential_id: this.selectedCredential.id, ...payload })
-        showToast({ message: this.$t('broker_mobile.orderPlaced'), type: 'success' })
+        const response = this.directBroker() ? await brokerApi.placeOrder(this.selectedCredential.exchange_id, this.selectedCredential.id, payload) : await alpacaApi.placeOrder({ credential_id: this.selectedCredential.id, ...payload })
+        const unconfirmed = ['failed','dispatching'].includes(response?.data?.protection_status)
+        showToast({ message: this.$t(unconfirmed ? 'quickTrade.protection.reviewRequired' : 'broker_mobile.orderPlaced'), type: unconfirmed ? 'fail' : 'success' })
         this.form.quantity = ''
         this.form.notional = ''; this.tab = 'orders'
         await this.refreshAfterBusy()
+        if (unconfirmed) this.error = this.$t('quickTrade.protection.reviewRequired')
       } catch (error) { const message = forthrightErrorMessage(error, this.$t.bind(this)); await this.refreshAfterBusy(); this.error = message } finally { this.busy = false }
     },
     canCancel(row) { return OPEN_STATUSES.has(String(row.status || '').toLowerCase()) && !['pending_cancel', 'pending_replace'].includes(String(row.status || '').toLowerCase()) },

@@ -13,10 +13,17 @@ export function buildAlpacaOrder({credentialId, symbol, side, form, referencePri
   }
   if(inputMode==='amount')order.notional=Number(form.notional)
   else order.quantity=Number(form.quantity)
+  if(form.riskEnabled && side==='buy') {order.take_profit_price=Number(form.tpPrice??0);order.stop_loss_price=Number(form.slPrice??0)}
   return order
 }
 
 export function validateAlpacaOrder(order, {account, positions = [], openOrders = [], price, ready}) {
+  if(order.take_profit_price || order.stop_loss_price) {
+    if(!Number.isInteger(order.quantity) || order.notional || order.extendedHours) return 'quickTrade.protection.invalidParameters'
+    const reference=order.orderType==='limit'?order.price:Number(price)
+    if(order.take_profit_price && order.take_profit_price<=reference || order.stop_loss_price && order.stop_loss_price>=reference) return 'audit.invalidRisk'
+  }
+  for(const field of ['take_profit_price','stop_loss_price']) if(order[field]!=null && (!Number.isFinite(order[field]) || order[field]<0)) return 'quickTrade.protection.invalidParameters'
   if (!ready || !account) return 'audit.stale'
   if (account.trading_blocked || account.account_blocked) return 'account_ui.blocked'
   if (!order.credential_id || !/^[A-Z][A-Z0-9.-]{0,14}$/.test(order.symbol) || !['buy', 'sell'].includes(order.side)) return 'account_ui.invalidQuantity'

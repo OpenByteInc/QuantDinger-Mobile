@@ -72,6 +72,10 @@
           <label class="ticket-field"><span>{{ $t('chart_trade.take_profit') }}</span><div><input v-model="form.tp_price" :disabled="submitting" type="number" min="0" inputmode="decimal"/><b>{{ quoteAsset }}</b></div></label>
           <label class="ticket-field"><span>{{ $t('chart_trade.stop_loss') }}</span><div><input v-model="form.sl_price" :disabled="submitting" type="number" min="0" inputmode="decimal"/><b>{{ quoteAsset }}</b></div></label>
         </div>
+        <div v-if="riskEnabled && protectionCapabilities.trailing" class="risk-grid">
+          <label class="ticket-field"><span>{{ $t('quickTrade.protection.trailingPercent') }}</span><div><input v-model="form.trailingPercent" :disabled="submitting" type="number" min="0" :max="protectionCapabilities.maxTrailing" step="0.1" inputmode="decimal"/><b>%</b></div></label>
+          <label v-if="protectionCapabilities.activation" class="ticket-field"><span>{{ $t('quickTrade.protection.activationPercent') }}</span><div><input v-model="form.trailingActivationPercent" :disabled="submitting" type="number" min="0" max="99" step="0.1" inputmode="decimal"/><b>%</b></div></label>
+        </div>
         <div class="direct-orders">
           <div v-for="side in ['buy','sell']" :key="side" class="direct-order">
             <div v-if="marketType==='spot'" :class="['side-input-mode',side]">
@@ -193,6 +197,7 @@
 </template>
 
 <script>
+import {protectionCapabilities} from '@/utils/protectionCapabilities'
 import ExchangeLogo from '@/components/ExchangeLogo.vue'
 import StockTradePanel from '@/components/StockTradePanel.vue'
 import ForthrightFuturesPanel from '@/components/ForthrightFuturesPanel.vue'
@@ -265,11 +270,14 @@ export default {
         order_type: 'market',
         margin_mode: 'cross',
         tp_price: '',
-        sl_price: ''
+        sl_price: '',
+        trailingPercent: '',
+        trailingActivationPercent: ''
       }
     }
   },
   computed: {
+    protectionCapabilities() { return protectionCapabilities(this.selectedCredential?.exchange_id,this.marketType,this.form.order_type) },
     credentialsStore() { return useCredentialsStore() },
     quickTradeStore() { return useQuickTradeStore() },
     isCrypto() { return String(this.market).toLowerCase() === 'crypto' && isCryptoProduct(this.product) },
@@ -340,11 +348,12 @@ export default {
     }
   },
   watch: {
-    riskEnabled(value) { if(!value){this.form.tp_price='';this.form.sl_price=''} },
+    protectionCapabilities(value) { if(!value.trailing)this.form.trailingPercent='';if(!value.activation)this.form.trailingActivationPercent='' },
+    riskEnabled(value) { if(!value){this.form.tp_price='';this.form.sl_price='';this.form.trailingPercent='';this.form.trailingActivationPercent=''} },
     '$route.query.credential_id'() { if(this.$route.path==='/indicators/chart') this.applyRequestedAccount() },
-    selectedCredentialId() { const scope=this.selectedCredential?.market_scope;if(['spot','swap'].includes(scope))this.quickTradeStore.setMarketType(scope);this.resetMarketOrderConfirmations();this.clearSpotInputs();this.form.price='';this.form.tp_price='';this.form.sl_price='';this.scheduleTradeRefresh();this.emitContext() },
+    selectedCredentialId() { const scope=this.selectedCredential?.market_scope;if(['spot','swap'].includes(scope))this.quickTradeStore.setMarketType(scope);this.resetMarketOrderConfirmations();this.clearSpotInputs();this.form.price='';this.form.tp_price='';this.form.sl_price='';this.form.trailingPercent='';this.form.trailingActivationPercent='';this.scheduleTradeRefresh();this.emitContext() },
     marketType(value) { this.resetMarketOrderConfirmations();if(value!=='swap'&&this.activeTab==='positionHistory')this.activeTab='positions';this.scheduleTradeRefresh();this.emitContext() },
-    symbol() { this.resetMarketOrderConfirmations();this.clearSpotInputs();this.form.price='';this.form.tp_price='';this.form.sl_price='';this.scheduleTradeRefresh() },
+    symbol() { this.resetMarketOrderConfirmations();this.clearSpotInputs();this.form.price='';this.form.tp_price='';this.form.sl_price='';this.form.trailingPercent='';this.form.trailingActivationPercent='';this.scheduleTradeRefresh() },
     product: {deep:true,handler(){const required=String(this.product?.market_type||'').toLowerCase();if(['spot','swap'].includes(required)&&required!==this.marketType)this.quickTradeStore.setMarketType(required);if(!this.selectedCredential&&this.credentials.length)this.quickTradeStore.setSelectedCredential(this.credentials[0].id);this.scheduleTradeRefresh()}},
     history() { this.tradeHistoryPage=Math.min(this.tradeHistoryPage,this.tradeHistoryPageCount) },
     positionHistory() { this.positionHistoryPage=Math.min(this.positionHistoryPage,this.positionHistoryPageCount) },
@@ -473,7 +482,7 @@ export default {
       if(this.submitting)return
       this.marginPickerOpen=false
       const scope=this.selectedCredential?.market_scope;if(['spot','swap'].includes(scope)&&scope!==value)return
-      this.form.tp_price='';this.form.sl_price=''
+      this.form.tp_price='';this.form.sl_price='';this.form.trailingPercent='';this.form.trailingActivationPercent=''
       this.quickTradeStore.setMarketType(value)
       this.form.leverage = value === 'spot' ? '1' : (Number(this.form.leverage) > 1 ? this.form.leverage : '5')
     },
@@ -613,7 +622,8 @@ export default {
       if(this.submitting)return
       if(!this.isCrypto){showToast(this.$t('account_ui.unsupported'));return}
       this.orderError=''
-      const payload=buildOrder({credentialId:this.selectedCredentialId,symbol:this.normalizedSymbol,marketType:this.marketType,form:this.form,side,product:this.product})
+      let payload
+      try { payload=buildOrder({credentialId:this.selectedCredentialId,symbol:this.normalizedSymbol,marketType:this.marketType,form:this.form,side,product:this.product,exchangeId:this.selectedCredential?.exchange_id}) } catch(error) { this.orderError=this.$t(error.message);return }
       const available=this.availableForSide(side)
       const error=validateOrder(payload,{available,price:this.livePrice,balanceReady:this.balanceReady})
       if(error){showToast(this.$t(error));return}

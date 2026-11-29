@@ -1,3 +1,4 @@
+import {protectionCapabilities,trailingPayload} from './protectionCapabilities.js'
 import {quantityFromAmount} from './orderQuantity.mjs'
 
 export const STOCK_OPEN_STATUSES = new Set(['new', 'open', 'accepted', 'pending_new', 'partially_filled', 'submitted', 'pending_cancel', 'pending_replace', 'held'])
@@ -14,10 +15,20 @@ export function buildStockOrder({symbol, market, broker, side, form, referencePr
     : form.inputMode === 'amount'
       ? quantityFromAmount(form.notional, price, stockQuantityPrecision(market, broker))
       : Number(form.quantity)
-  return {symbol, side, quantity, orderType: form.orderType, ...(form.orderType === 'limit' ? {price} : {}), marketType: market, reference_price: price, source: 'indicator'}
+  const protection = form.riskEnabled && side === 'buy' ? {take_profit_price:Number(form.tpPrice??0),stop_loss_price:Number(form.slPrice??0),trailing_stop_pct:Number(form.trailingPercent??0)/100} : {}
+  return {...protection, symbol, side, quantity, orderType: form.orderType, ...(form.orderType === 'limit' ? {price} : {}), marketType: market, reference_price: price, source: 'indicator'}
 }
 
 export function validateStockOrder(order, {broker, account, positions = [], orders = [], ready, lotSize = 0}) {
+  const capabilities=protectionCapabilities(broker,order.marketType,order.orderType)
+  if ((order.take_profit_price > 0 || order.stop_loss_price > 0) && !capabilities.fixed) return 'quickTrade.protection.unsupported'
+  if (broker==='webull' && (order.take_profit_price > 0 || order.stop_loss_price > 0) && !Number.isInteger(order.quantity)) return 'quickTrade.protection.invalidParameters'
+  try { trailingPayload((order.trailing_stop_pct??0)*100,0,capabilities) } catch(error) { return error.message }
+  if (order.stop_loss_price > 0 && order.trailing_stop_pct > 0) return 'quickTrade.protection.invalidParameters'
+  for (const key of ['take_profit_price','stop_loss_price']) {
+    if (order[key] != null && (!Number.isFinite(order[key]) || order[key] < 0)) return 'quickTrade.protection.invalidParameters'
+  }
+  if (order.take_profit_price > 0 && order.take_profit_price <= order.reference_price || order.stop_loss_price > 0 && order.stop_loss_price >= order.reference_price) return 'audit.invalidRisk'
   if (!ready || !account) return 'audit.stale'
   if (account.trading_blocked || account.account_blocked) return 'account_ui.blocked'
   const scale = 10 ** stockQuantityPrecision(order.marketType, broker)

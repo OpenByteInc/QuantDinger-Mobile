@@ -1,3 +1,4 @@
+import {protectionCapabilities,trailingPayload} from './protectionCapabilities.js'
 export const OPEN_ORDER_STATUSES = new Set(['new','open','pending','submitted','partially_filled','partially-filled','accepted','cancel_pending'])
 export function isCryptoProduct(product) {
   const type = String(product?.product_type || 'crypto').toLowerCase()
@@ -13,14 +14,15 @@ export function tradeProductFields(product) {
   if (!isCryptoProduct(product)) throw new Error('account_ui.unsupported')
   return {}
 }
-export function buildOrder({credentialId,symbol,marketType,form,side,product}) {
+export function buildOrder({credentialId,symbol,marketType,form,side,product,exchangeId}) {
   const defaultSpotMode=side==='sell'?'quantity':'amount'
   const spotMode=side==='buy'?(form.buy_input_mode||defaultSpotMode):(form.sell_input_mode||defaultSpotMode)
   const spotQuantity=marketType==='spot'&&spotMode==='quantity'?Number(side==='buy'?form.buy_quantity:form.sell_quantity):0
   const spotAmount=marketType==='spot'&&spotMode==='amount'?Number(side==='buy'?form.amount:form.sell_amount):0
   const order={credential_id:credentialId,symbol,market_type:marketType,side,order_type:form.order_type,amount:marketType==='spot'?spotAmount:Number(form.amount),price:form.order_type==='limit'?Number(form.price):0,leverage:marketType==='swap'?Number(form.leverage):1,margin_mode:marketType==='swap'?form.margin_mode:undefined,tp_price:marketType==='swap'?Number(form.tp_price||0):0,sl_price:marketType==='swap'?Number(form.sl_price||0):0,source:'indicator'}
   if(spotQuantity>0)order.quantity=spotQuantity
-  return {...order,...tradeProductFields(product)}
+  const trailing=trailingPayload(form.trailingPercent,form.trailingActivationPercent,protectionCapabilities(exchangeId,marketType,form.order_type),marketType==='swap')
+  return {...order,...(trailing.trailing_stop_pct ? trailing : {}),...tradeProductFields(product)}
 }
 export function validateOrder(order,{available,price,balanceReady}) {
   if(!order.credential_id||!order.symbol||!['buy','sell'].includes(order.side)||!['spot','swap'].includes(order.market_type)||!['market','limit'].includes(order.order_type))return 'chart_trade.complete_order'

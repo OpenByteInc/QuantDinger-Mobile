@@ -29,6 +29,11 @@
         <van-field v-else v-model="form.notional" label-align="top" :disabled="busy" type="number" :label="t('chart_trade.amount')"><template #extra>USD</template></van-field>
         <van-field v-if="form.type==='limit'" v-model="form.price" label-align="top" :disabled="busy" type="number" :label="t('chart_trade.order_limit')"><template #extra>USD</template></van-field>
         <van-checkbox v-if="form.type==='limit'" v-model="form.extendedHours" :disabled="busy" icon-size="17px">{{ t('account_ui.extendedHours') }}</van-checkbox>
+        <van-checkbox v-if="form.side==='buy'" v-model="form.riskEnabled" :disabled="busy" icon-size="17px">{{ t('chart_trade.risk_orders') }}</van-checkbox>
+        <template v-if="form.side==='buy' && form.riskEnabled">
+          <van-field v-model="form.tpPrice" label-align="top" :disabled="busy" type="number" :label="t('chart_trade.take_profit')"><template #extra>USD</template></van-field>
+          <van-field v-model="form.slPrice" label-align="top" :disabled="busy" type="number" :label="t('chart_trade.stop_loss')"><template #extra>USD</template></van-field>
+        </template>
         <p class="estimate">{{ t('account_ui.estimated') }} <b>{{ number(estimated) }} USD</b></p>
         <van-button block type="primary" :loading="busy" :disabled="!ready || loading || !orderInput" @click="submit">{{ t('account_ui.preview') }}</van-button>
       </div>
@@ -45,6 +50,8 @@
           <div v-else><dt>{{ t('chart_trade.amount') }}</dt><dd>{{ number(review.notional) }} USD</dd></div>
           <div><dt>{{ t('chart_trade.price') }}</dt><dd>{{ review.orderType==='limit'?`${number(review.price)} USD`:t('chart_trade.order_market') }}</dd></div>
           <div><dt>{{ t('account_ui.estimated') }}</dt><dd>{{ number(review.estimated) }} USD</dd></div>
+          <div v-if="review.take_profit_price"><dt>{{ t('chart_trade.take_profit') }}</dt><dd>{{ review.take_profit_price }} USD</dd></div>
+          <div v-if="review.stop_loss_price"><dt>{{ t('chart_trade.stop_loss') }}</dt><dd>{{ review.stop_loss_price }} USD</dd></div>
           <div v-if="review.extendedHours"><dt>{{ t('account_ui.extendedHours') }}</dt><dd><van-icon name="success"/></dd></div>
         </dl>
         <p><van-icon name="info-o"/>{{ review.environment }} · {{ review.account }}</p>
@@ -74,7 +81,7 @@ const reviewOpen=ref(false),review=ref(null)
 let reviewResolver
 function resolveReview(confirmed){reviewOpen.value=false;const resolve=reviewResolver;reviewResolver=null;resolve?.(confirmed)}
 function openReview(payload){review.value={...payload,account:selected.value?.name,environment:environment(selected.value),estimated:payload.notional||payload.quantity*(payload.price||props.chartPrice)};reviewOpen.value=true;return new Promise(resolve=>{reviewResolver=resolve})}
-const form=reactive({side:'buy',type:'market',inputMode:'quantity',quantity:'',notional:'',price:'',extendedHours:false})
+const form=reactive({riskEnabled:false,tpPrice:'',slPrice:'',side:'buy',type:'market',inputMode:'quantity',quantity:'',notional:'',price:'',extendedHours:false})
 const tabs=[{id:'order',label:'chart_trade.order'},{id:'positions',label:'chart_trade.positions'},{id:'orders',label:'audit.orders'},{id:'history',label:'chart_trade.history'}]
 const context=computed(()=>`${selectedId.value}:${props.symbol}`)
 const selected=computed(()=>accounts.value.find(x=>String(x.id)===selectedId.value))
@@ -107,12 +114,12 @@ async function submit(){
   const key=context.value,payload=buildAlpacaOrder({credentialId:selectedId.value,symbol:props.symbol,side:form.side,form,referencePrice:props.chartPrice})
   const invalid=validateAlpacaOrder(payload,{account:account.value,positions:positions.value,openOrders:openOrders.value,price:props.chartPrice,ready:ready.value})
   if(invalid){showToast(t(invalid));return}busy.value=true
-  try{if(!await openReview(payload))return;if(key!==context.value||!active){showToast(t('audit.accountChanged'));return}await alpacaApi.placeOrder(payload);showToast(t('account_ui.submitted'));form.quantity='';form.notional='';activeTab.value='orders';await refresh()}
+  try{if(!await openReview(payload))return;if(key!==context.value||!active){showToast(t('audit.accountChanged'));return}const response=await alpacaApi.placeOrder(payload);const unconfirmed=['failed','dispatching'].includes(response?.data?.protection_status);showToast(t(unconfirmed?'quickTrade.protection.reviewRequired':'account_ui.submitted'));form.quantity='';form.notional='';activeTab.value='orders';await refresh();if(unconfirmed)error.value=t('quickTrade.protection.reviewRequired')}
   catch(e){if(e?.message)error.value=e.localizedMessage||e.message}finally{busy.value=false}
 }
 function prepareSell(item){form.side='sell';form.inputMode='quantity';form.quantity=String(item.quantity);form.notional='';form.type='market';activeTab.value='order'}
 async function cancel(item){if(busy.value)return;const key=context.value,id=Number(selectedId.value);busy.value=true;try{await showConfirmDialog({title:t('audit.cancelOrder'),message:`${t('audit.confirmCancel')}\n${item.symbol} · ${item.id}`});if(key!==context.value||!active)return;await alpacaApi.cancelOrder(item.id,{credential_id:id});await refresh()}catch(e){if(e?.message)error.value=e.localizedMessage||e.message}finally{busy.value=false}}
-watch(context,()=>{resolveReview(false);form.quantity='';form.notional='';form.price='';form.extendedHours=false;refresh()})
+watch(context,()=>{resolveReview(false);form.quantity='';form.notional='';form.price='';form.extendedHours=false;form.riskEnabled=false;form.tpPrice='';form.slPrice='';refresh()})
 async function loadAccounts(){const token=++accountSequence;try{const res=await credentialsApi.list();if(token!==accountSequence)return;accounts.value=(res.data||[]).filter(x=>String(x.exchange_id||'').toLowerCase()==='alpaca');const candidates=[route.query.credential_id,localStorage.getItem(ACCOUNT_STORAGE_KEY),selectedId.value].map(value=>String(value||'')).filter(Boolean);const next=props.credentialId!=null?(accounts.value.some(x=>String(x.id)===String(props.credentialId))?String(props.credentialId):''):(candidates.find(value=>accounts.value.some(x=>String(x.id)===value))||String(accounts.value[0]?.id||''));if(selectedId.value===next)await refresh();else selectedId.value=next}catch(e){if(token===accountSequence){ready.value=false;account.value=null;error.value=e.localizedMessage||e.message}}}
 watch(()=>props.credentialId??route.query.credential_id,id=>{if(id&&accounts.value.some(x=>String(x.id)===String(id)))selectedId.value=String(id)})
 watch(selectedId,id=>{if(id)localStorage.setItem(ACCOUNT_STORAGE_KEY,id)})
