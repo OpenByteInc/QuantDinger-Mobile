@@ -17,6 +17,7 @@ import appearance from './appearance'
 import completeness from './completeness'
 import referralRewards from './referral-rewards'
 import exchangeAccountErrors from './exchange-account-errors'
+import quickTradeProtection from './quick-trade-protection'
 import brokerMobile, { brokerAccountMessages } from './broker-mobile'
 import mobileParity from './mobile-parity'
 import strategyLaunch from './strategy-launch'
@@ -77,6 +78,7 @@ const withExchangeAccountErrors = (base, locale) => mergeLocale(
 
 const buildLocale = (base, locale) => {
   let result = mergeLocale(withExchangeAccountErrors(base, locale), expandKeys(forthrightMessages[locale]))
+  result = mergeLocale(result, expandKeys(quickTradeProtection[locale]))
   result = mergeLocale(result, {
     professional_report: professionalReport[locale],
     broker_mobile: brokerMobile[locale],

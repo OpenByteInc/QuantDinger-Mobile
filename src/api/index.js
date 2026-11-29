@@ -315,7 +315,8 @@ export const quickTradeApi = {
     const res = await http.get('/api/quick-trade/history', { params, suppressErrorToast: true })
     return {
       ...res,
-      data: unwrapItems(res.data, 'trades')
+      data: unwrapItems(res.data, 'trades'),
+      protectionAlerts: res.data?.protection_alerts || []
     }
   },
   getPositionHistory: async (params = {}) => {

@@ -67,8 +67,8 @@
         <div v-if="marketType==='swap'" class="amount-presets"><button v-for="pct in [25,50,75,100]" :key="pct" :disabled="submitting || !balanceReady || activeBalanceAvailable<=0" @click="setAmountByPercent(pct)">{{ pct }}%</button></div>
         <div class="ticket-balance"><span>{{ $t('chart_trade.available') }}</span><strong>{{ balanceReady ? formatNumber(activeBalanceAvailable) : '—' }} <small>{{ quoteAsset }}</small></strong></div>
         <p v-if="marketType==='swap'" class="notional-line">{{ $t('chart_trade.notional',{amount:formatNumber(estimatedNotional)}) }}</p>
-        <div class="ticket-options"><van-checkbox v-model="riskEnabled" :disabled="submitting" icon-size="17px">{{ $t('chart_trade.risk_orders') }}</van-checkbox></div>
-        <div v-if="riskEnabled" class="risk-grid">
+        <div v-if="marketType==='swap'" class="ticket-options"><van-checkbox v-model="riskEnabled" :disabled="submitting" icon-size="17px">{{ $t('chart_trade.risk_orders') }}</van-checkbox></div>
+        <div v-if="riskEnabled && marketType==='swap'" class="risk-grid">
           <label class="ticket-field"><span>{{ $t('chart_trade.take_profit') }}</span><div><input v-model="form.tp_price" :disabled="submitting" type="number" min="0" inputmode="decimal"/><b>{{ quoteAsset }}</b></div></label>
           <label class="ticket-field"><span>{{ $t('chart_trade.stop_loss') }}</span><div><input v-model="form.sl_price" :disabled="submitting" type="number" min="0" inputmode="decimal"/><b>{{ quoteAsset }}</b></div></label>
         </div>
@@ -510,7 +510,10 @@ export default {
       }
       if(results[0].status==='rejected')this.balanceReady=false
       if(results[2].status==='fulfilled')this.updateStoreIfChanged('positions',results[2].value.data,value=>this.quickTradeStore.setPositions(value))
-      if(results[1].status==='fulfilled')this.updateStoreIfChanged('history',results[1].value.data,value=>this.quickTradeStore.setHistory(value))
+      if(results[1].status==='fulfilled'){
+        this.updateStoreIfChanged('history',results[1].value.data,value=>this.quickTradeStore.setHistory(value))
+        if(results[1].value.protectionAlerts?.length)this.orderError=this.$t('quickTrade.protection.reviewRequired')
+      }
       this.pruneMarketOrderConfirmations()
       if(this.marketType==='swap'&&results[3]?.status==='fulfilled'){this.positionHistorySupported=results[3].value.data.supported;const positions=results[3].value.data.positions;this.updateStoreIfChanged('positionHistory',positions,value=>{this.positionHistory=value})}
       if(results.some(x=>x.status==='rejected'))this.dataError=this.$t('audit.loadFailed')
@@ -622,7 +625,12 @@ export default {
         const response=await quickTradeApi.placeOrder(payload)
         const tradeId=response?.data?.trade_id||response?.data?.id
         if(this.marketType==='swap'&&payload.order_type==='market'&&tradeId)this.rememberMarketOrderConfirmation(tradeId,positionSide,baselineSize,'increase')
-        showToast({message:this.$t('chart_trade.order_success'),type:'success'})
+        if(['failed','dispatching'].includes(response?.data?.protection_status)) {
+          this.orderError=this.$t('quickTrade.protection.reviewRequired')
+          showToast(this.orderError)
+        } else if(response?.data?.protection_status==='pending_fill') {
+          showToast(this.$t('quickTrade.protection.pendingFill'))
+        } else showToast({message:this.$t('chart_trade.order_success'),type:'success'})
         this.clearSpotInputs();await this.refreshTradeData();if(payload.order_type==='market')this.schedulePostTradeRefresh();this.activeTab='positions'
       } catch(error) { if(error!=='cancel'&&error!=='close'&&error?.message)this.orderError=error.localizedMessage||error.message }
       finally {this.submitting=false}

@@ -31,3 +31,13 @@ test('validation errors retain the rejected field instead of only Invalid reques
   assert.equal(apiErrorMessage({message:'Exchange unavailable'}),'Exchange unavailable')
   assert.equal(apiErrorMessage(null),'')
 })
+
+
+test('switching a protected ticket to spot never carries swap protection prices', () => {
+  const form={order_type:'market',amount:100,leverage:2,tp_price:110,sl_price:90}
+  for(const marketType of ['spot','swap']){
+    const payload=buildOrder({credentialId:1,symbol:'BTC/USDT',marketType,side:'buy',form})
+    assert.equal(payload.tp_price,marketType==='swap'?110:0)
+    assert.equal(payload.sl_price,marketType==='swap'?90:0)
+  }
+})
