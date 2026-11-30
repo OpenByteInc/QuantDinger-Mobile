@@ -122,6 +122,44 @@ function loadPanel(api,dialog=async()=>{}){
  Object.defineProperty(vm,'openOrders',{get:()=>options.computed.openOrders.call(vm)})
   return vm
 }
+
+test('full close retries only the server-confirmed remainder and refreshes uncached positions',async()=>{
+ const sent=[],refreshes=[]
+ const replies=[{close_complete:false,retry_close_size:0.2},{close_complete:true,retry_close_size:0}]
+ const panel=loadPanel({closePosition:async payload=>{sent.push(payload);return {data:replies.shift()}}})
+ const position={symbol:'BTC/USDT',side:'short',size:1,mark_price:50000}
+ panel.quickTradeStore.positions=[position]
+ panel.refreshTradeData=async options=>refreshes.push(options)
+ panel.schedulePostTradeRefresh=()=>{}
+ panel.prepareClose(position)
+ await panel.submitClosePosition()
+ assert.deepEqual(sent.map(row=>row.size),[0,0.2])
+ assert.equal(sent[1].position_side,'short')
+ assert.equal(refreshes[0].freshPositions,true)
+})
+
+test('an unconfirmed close is never blindly retried',async()=>{
+ for(const result of [{status:'submitted',retry_close_size:0},{close_complete:false,retry_close_size:0}]){
+  let calls=0
+  const panel=loadPanel({closePosition:async()=>{calls++;return {data:result}}})
+  panel.refreshTradeData=async()=>{};panel.schedulePostTradeRefresh=()=>{}
+  panel.prepareClose({symbol:'BTC/USDT',side:'short',size:1})
+  await panel.submitClosePosition()
+  assert.equal(calls,1)
+ }
+})
+
+test('persistent refresh errors stay visible until a successful response and positions bypass cache after trades',async()=>{
+ let finish,request
+ const panel=loadPanel({getBalance:()=>new Promise(resolve=>{finish=resolve}),getHistory:async()=>({data:[]}),getPosition:async params=>{request=params;return {data:[]}}})
+ panel.contextKey=JSON.stringify([7,'swap','BTC/USDT','','',''])
+ panel.dataError='audit.loadFailed'
+ const pending=panel.refreshTradeData({freshPositions:true})
+ assert.equal(panel.dataError,'audit.loadFailed')
+ assert.equal(request.refresh,true)
+ finish({data:{available:100}});await pending
+ assert.equal(panel.dataError,'')
+})
 test('switching accounts ignores slow old balance, history and positions responses',async()=>{
  let resolveOld
  const old=new Promise(resolve=>{resolveOld=resolve})
@@ -248,7 +286,7 @@ test('position close supports full, quantity, amount and limit orders without an
  panel.prepareClose(position,'market')
  await panel.submitClosePosition()
  assert.equal(sent[0].order_type,'market')
- assert.equal(sent[0].size,1)
+ assert.equal(sent[0].size,0)
 
  panel.prepareClose(position,'market')
  panel.selectCloseSizeMode('quantity')

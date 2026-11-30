@@ -294,12 +294,13 @@ export const quickTradeApi = {
       data: res.data || { available: 0, total: 0, currency: 'USDT' }
     }
   },
-  getPosition: async ({ credentialId, symbol, marketType = 'swap', product = null }) => {
+  getPosition: async ({ credentialId, symbol, marketType = 'swap', product = null, refresh = false }) => {
     const res = await http.get('/api/quick-trade/position', {
       params: {
         credential_id: credentialId,
         symbol,
-        market_type: marketType
+        market_type: marketType,
+        refresh: refresh === true ? '1' : undefined
       },
       suppressErrorToast: true
     })

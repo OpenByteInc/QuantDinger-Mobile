@@ -420,7 +420,7 @@ export default {
     },
     schedulePostTradeRefresh() {
       this.clearPostTradeRefreshTimers()
-      this.postTradeRefreshTimers=[300,900,1800,3200].map(delay=>setTimeout(()=>{if(!document.hidden)this.refreshTradeData()},delay))
+      this.postTradeRefreshTimers=[300,900,1800,3200].map(delay=>setTimeout(()=>{if(!document.hidden)this.refreshTradeData({freshPositions:true})},delay))
     },
     closeMarginPicker(event) {
       if(this.marginPickerOpen&&!this.$refs.marginPicker?.contains(event.target))this.marginPickerOpen=false
@@ -491,17 +491,19 @@ export default {
       this.quickTradeStore.setExchangeId(exchangeId)
       this.$emit('context-change', { exchangeId, marketType: this.marketType })
     },
-    async refreshTradeData() {
+    async refreshTradeData({ freshPositions = false } = {}) {
       const key=JSON.stringify([this.selectedCredentialId,this.marketType,this.normalizedSymbol,this.product?.instrument_id||'',this.product?.product_type||'',this.product?.api_family||''])
       if(this.refreshing&&key===this.contextKey)return
       const contextChanged=key!==this.contextKey
       const version=++this.requestId;this.contextKey=key
-      this.refreshing=true;this.dataError=''
+      this.refreshing=true
+      let nextDataError=''
+      if(contextChanged)this.dataError=''
       if(contextChanged){this.resetHistoryPagination();this.resetMarketOrderConfirmations();this.orderError='';this.balanceReady=false;this.dataSignatures={...this.dataSignatures,balance:'null',positions:'[]',history:'[]',positionHistory:'[]'};this.quickTradeStore.setBalance(null);this.quickTradeStore.setPositions([]);this.quickTradeStore.setHistory([]);this.positionHistory=[];this.positionHistorySupported=true}
       if(!this.selectedCredential||!this.isCrypto){this.refreshing=false;return}
       const product={...this.product,symbol:this.normalizedSymbol}
       const params={credential_id:this.selectedCredentialId,symbol:this.normalizedSymbol,market_type:this.marketType,limit:200}
-      const requests=[quickTradeApi.getBalance(this.selectedCredentialId,this.marketType,product),quickTradeApi.getHistory(params),quickTradeApi.getPosition({credentialId:this.selectedCredentialId,symbol:this.normalizedSymbol,marketType:this.marketType,product})]
+      const requests=[quickTradeApi.getBalance(this.selectedCredentialId,this.marketType,product),quickTradeApi.getHistory(params),quickTradeApi.getPosition({credentialId:this.selectedCredentialId,symbol:this.normalizedSymbol,marketType:this.marketType,product,refresh:freshPositions===true})]
       if(this.marketType==='swap')requests.push(quickTradeApi.getPositionHistory(params))
       const results=await Promise.allSettled(requests)
       if(version!==this.requestId)return
@@ -511,7 +513,7 @@ export default {
         if(issue){
           this.updateStoreIfChanged('balance',null,value=>this.quickTradeStore.setBalance(value))
           this.balanceReady=false
-          this.dataError=localizedBalanceIssue(issue,this.$t.bind(this),key=>this.$te?.(key)===true)
+          nextDataError=localizedBalanceIssue(issue,this.$t.bind(this),key=>this.$te?.(key)===true)
         }else{
           this.updateStoreIfChanged('balance',data,value=>this.quickTradeStore.setBalance(value))
           this.balanceReady=true
@@ -525,7 +527,8 @@ export default {
       }
       this.pruneMarketOrderConfirmations()
       if(this.marketType==='swap'&&results[3]?.status==='fulfilled'){this.positionHistorySupported=results[3].value.data.supported;const positions=results[3].value.data.positions;this.updateStoreIfChanged('positionHistory',positions,value=>{this.positionHistory=value})}
-      if(results.some(x=>x.status==='rejected'))this.dataError=this.$t('audit.loadFailed')
+      if(results.some(x=>x.status==='rejected'))nextDataError=this.$t('audit.loadFailed')
+      this.dataError=nextDataError
       this.refreshing=false
     },
     orderBookFeedContext() {
@@ -641,7 +644,7 @@ export default {
         } else if(response?.data?.protection_status==='pending_fill') {
           showToast(this.$t('quickTrade.protection.pendingFill'))
         } else showToast({message:this.$t('chart_trade.order_success'),type:'success'})
-        this.clearSpotInputs();await this.refreshTradeData();if(payload.order_type==='market')this.schedulePostTradeRefresh();this.activeTab='positions'
+        this.clearSpotInputs();await this.refreshTradeData({freshPositions:true});if(payload.order_type==='market')this.schedulePostTradeRefresh();this.activeTab='positions'
       } catch(error) { if(error!=='cancel'&&error!=='close'&&error?.message)this.orderError=error.localizedMessage||error.message }
       finally {this.submitting=false}
     },
@@ -694,11 +697,29 @@ export default {
       const key=this.contextKey
       const partial=this.closeSizeMode!=='full'
       const closeScope=partial?'full':(this.marketType==='swap'?this.closeScope:'full')
-      const size=!partial&&closeScope==='system_tracked'?0:this.closeRequestedSize()
+      const size=partial?this.closeRequestedSize():0
       const payload={credential_id:this.selectedCredentialId,symbol:this.normalizeSymbol(position.symbol||this.symbol),market_type:this.marketType,close_scope:closeScope,position_side:this.positionSide(position.side),order_type:this.closeOrderType,price:this.closeOrderType==='limit'?Number(this.closePrice):0,size,source:'indicator',...tradeProductFields(this.product)}
       this.submitting=true
-      try{if(key!==this.contextKey){showToast(this.$t('audit.accountChanged'));return false}const baselineSize=this.positionSizeForSide(payload.position_side);const response=await quickTradeApi.closePosition(payload);const tradeId=response?.data?.trade_id||response?.data?.id;if(payload.order_type==='market'&&tradeId)this.rememberMarketOrderConfirmation(tradeId,payload.position_side,baselineSize,'decrease');showToast(this.$t('chart_trade.close_success'));await this.refreshTradeData();if(payload.order_type==='market')this.schedulePostTradeRefresh();return true}
-      catch(error){if(error?.message)this.dataError=error.message;return false}finally{this.submitting=false}
+      try {
+        if(key!==this.contextKey){showToast(this.$t('audit.accountChanged'));return false}
+        const baselineSize=this.positionSizeForSide(payload.position_side)
+        const response=await quickTradeApi.closePosition(payload)
+        let closeData=response?.data||{}
+        if(!partial&&closeScope==='full'&&payload.order_type==='market') {
+          for(let attempt=0;attempt<2&&key===this.contextKey&&closeData.close_complete===false&&Number(closeData.retry_close_size)>0;attempt++) {
+            const retry=await quickTradeApi.closePosition({...payload,size:Number(closeData.retry_close_size)})
+            closeData=retry?.data||{}
+          }
+        }
+        if(key!==this.contextKey)return true
+        const tradeId=closeData.trade_id||closeData.id
+        if(payload.order_type==='market'&&tradeId)this.rememberMarketOrderConfirmation(tradeId,payload.position_side,baselineSize,'decrease')
+        showToast(this.$t('chart_trade.close_success'))
+        await this.refreshTradeData({freshPositions:true})
+        if(payload.order_type==='market')this.schedulePostTradeRefresh()
+        return true
+      }
+      catch(error){if(key===this.contextKey&&error?.message)this.orderError=error.localizedMessage||error.message;return false}finally{this.submitting=false}
     },
     async cancelOrder(item) {
       if(this.submitting)return

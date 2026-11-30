@@ -75,7 +75,7 @@ test('replacing the chart cancels the old pending animation frame', () => {
 
 test('background account refresh stays ready, but a failed balance read blocks trading', async () => {
   const source = fs.readFileSync(new URL('../../src/components/ChartTradePanel.vue', import.meta.url), 'utf8')
-  const method = source.slice(source.indexOf('    async refreshTradeData()'), source.indexOf('    orderBookFeedContext()'))
+  const method = source.slice(source.indexOf('    async refreshTradeData('), source.indexOf('    orderBookFeedContext()'))
   let resolveBalance; let rejectBalance
   const context = vm.createContext({ quickTradeApi: {
     getBalance: () => new Promise((resolve, reject) => { resolveBalance = resolve; rejectBalance = reject }),
