@@ -115,7 +115,7 @@ test('strategy detail uses the desktop operations data sources without automatic
   assert.match(api, /getReviewHistory:[\s\S]*\/api\/strategies\/review-report\/history/)
   assert.match(api, /generateReview:[\s\S]*\/api\/strategies\/review-report/)
 
-  assert.match(strategyDetail, /strategyApi\.getTradeLedger\(this\.strategyId\)/)
+  assert.match(strategyDetail, /strategyApi\.getTradeLedger\(this\.strategyId, 100, \{ group_by: 'order' \}\)/)
   assert.match(strategyDetail, /strategyApi\.getPerformance\(this\.strategyId\)/)
   assert.match(strategyDetail, /strategyApi\.getEquityCurve\(this\.strategyId\)/)
   assert.match(strategyDetail, /strategyApi\.getAiDecisions\(this\.strategyId\)/)

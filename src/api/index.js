@@ -5,6 +5,7 @@ import router from '@/router'
 import { useUserStore } from '@/stores'
 import { getLocale, t } from '@/locales'
 import { apiErrorMessage } from '@/utils/apiError'
+import { normalizeStrategyTrade as normalizeTrade } from '@/utils/strategyTrades'
 
 const http = axios.create({
   timeout: 30000,
@@ -72,16 +73,6 @@ const normalizePosition = (raw = {}) => ({
   entry_price: Number(raw.entry_price ?? raw.avg_price ?? 0),
   current_price: Number(raw.current_price ?? raw.mark_price ?? raw.price ?? 0),
   unrealized_pnl: Number(raw.unrealized_pnl ?? raw.pnl ?? 0)
-})
-
-const normalizeTrade = (raw = {}) => ({
-  ...raw,
-  side: raw.side || raw.type || '',
-  quantity: Number(raw.quantity ?? raw.qty ?? raw.amount ?? 0),
-  trade_price: Number(raw.trade_price ?? raw.price ?? raw.entry_price ?? 0),
-  pnl: Number(raw.net_pnl ?? raw.profit ?? raw.pnl ?? 0),
-  value: Number(raw.value ?? raw.notional_value ?? 0),
-  commission: Number(raw.total_commission ?? raw.commission ?? 0)
 })
 
 const localizedApiMessage = (message, fallbackKey = 'api_errors.request_failed') => {
@@ -376,9 +367,9 @@ export const strategyApi = {
     `/api/strategies/${id}/commands/${commandId}`,
     { suppressErrorToast: true }
   ),
-  getTradeLedger: async (id, limit = 100) => {
+  getTradeLedger: async (id, limit = 100, { group_by: groupBy } = {}) => {
     const res = await http.get('/api/strategies/trades', {
-      params: { id, limit }
+      params: { id, limit, ...(groupBy ? { group_by: groupBy } : {}) }
     })
     const payload = res.data && typeof res.data === 'object' ? res.data : {}
     return {
