@@ -392,12 +392,10 @@ export const strategyApi = {
   },
   getPositionOwnership: async (id) => {
     const res = await http.get('/api/strategies/position-ownership', {
-      params: { id }
+      params: { id },
+      suppressErrorToast: true
     })
-    return {
-      ...res,
-      data: res.data || { items: [], status: 'ok' }
-    }
+    return res
   },
   getGridRestingOrders: async (id, sync = false) => {
     const res = await http.get('/api/strategies/grid-resting-orders', {
