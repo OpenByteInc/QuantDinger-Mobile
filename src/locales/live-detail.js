@@ -1,4 +1,8 @@
 const zhCN = {
+  accountAdjustment: '模拟账户调整',
+  badDebt: '模拟穿仓余额调整',
+  accountAdjustmentHint: '强平后将模拟账户负余额归零，不属于交易盈利。',
+  reasonLiquidation: '强制平仓',
   recordCount: '{count} 条记录',
   fillCount: '分 {count} 笔成交 · 查看明细',
   partialFill: '分批成交',
@@ -125,6 +129,10 @@ const zhCN = {
 }
 
 const enUS = {
+  accountAdjustment: 'Simulated account adjustment',
+  badDebt: 'Simulated deficit adjustment',
+  accountAdjustmentHint: 'Resets a negative simulated balance to zero after liquidation. This is not trading profit.',
+  reasonLiquidation: 'Liquidation',
   recordCount: '{count} records',
   fillCount: '{count} fills · View details',
   partialFill: 'Partial fill',
@@ -132,14 +140,26 @@ const enUS = {
 }
 
 const zhTW = { ...zhCN,
+  accountAdjustment: '模擬帳戶調整',
+  badDebt: '模擬穿倉餘額調整',
+  accountAdjustmentHint: '強平後將模擬帳戶負餘額歸零，不屬於交易獲利。',
+  reasonLiquidation: '強制平倉',
   recordCount: '{count} 條記錄',
   fillCount: '分 {count} 筆成交 · 查看明細',
   partialFill: '分批成交', title: '策略運行詳情', financialOverview: '資金與風險', performanceOverview: '運行表現', tabOverview: '實盤概覽', tabTrades: '交易記錄', tabReview: 'AI 復盤', stopAndClose: '暫停並平倉', currentEquity: '目前淨值', cumulativeNetPnl: '累計淨收益', exitReason: '退出原因', reasonStopLoss: '停損', reasonTakeProfit: '停利', reasonTrailingStop: '移動停損', reasonTimeLimit: '持倉到期', reasonSignal: '策略訊號' }
 const jaJP = { ...enUS,
+  accountAdjustment: 'シミュレーション口座調整',
+  badDebt: 'シミュレーション不足残高調整',
+  accountAdjustmentHint: '強制決済後のシミュレーション口座のマイナス残高をゼロに戻します。取引利益ではありません。',
+  reasonLiquidation: '強制決済',
   recordCount: '{count} 件の記録',
   fillCount: '{count} 回の約定 · 詳細を表示',
   partialFill: '分割約定', title: 'ストラテジー運用詳細', financialOverview: '資金とリスク', performanceOverview: '運用実績', tabOverview: '運用概要', tabTrades: '取引履歴', tabReview: 'AIレビュー', currentPositions: '現在のポジション', equityCurve: '資産曲線', pauseOnly: '一時停止', stopAndClose: '停止して決済', exitReason: '決済理由', reasonStopLoss: '損切り', reasonTakeProfit: '利確', reasonTrailingStop: 'トレーリングストップ', reasonTimeLimit: '保有期限', reasonSignal: '戦略シグナル' }
 const koKR = { ...enUS,
+  accountAdjustment: '모의 계좌 조정',
+  badDebt: '모의 마이너스 잔액 조정',
+  accountAdjustmentHint: '강제 청산 후 모의 계좌의 마이너스 잔액을 0으로 조정합니다. 거래 수익이 아닙니다.',
+  reasonLiquidation: '강제 청산',
   recordCount: '기록 {count}건',
   fillCount: '{count}건 체결 · 상세 보기',
   partialFill: '부분 체결', title: '전략 운영 상세', financialOverview: '자금 및 위험', performanceOverview: '운영 성과', tabOverview: '운영 개요', tabTrades: '거래 내역', tabReview: 'AI 리뷰', currentPositions: '현재 포지션', equityCurve: '자산 곡선', pauseOnly: '일시 중지', stopAndClose: '중지 및 청산', exitReason: '청산 사유', reasonStopLoss: '손절', reasonTakeProfit: '익절', reasonTrailingStop: '트레일링 스톱', reasonTimeLimit: '보유 시간 제한', reasonSignal: '전략 신호' }
