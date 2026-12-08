@@ -625,7 +625,7 @@ export default {
       if (!this.validTopup) return
       this.handlePurchase({ key: 'credits_custom', name: this.$t('creditTopup.title'), price_usd: Number(this.topupAmount), amount_usd: String(Number(this.topupAmount)), raw: this.topup })
     },
-    async handlePurchase(plan) {
+    handlePurchase(plan) {
       if (!plan || this.loading || this.plansLoadError || this.creatingOrder || this.stripeCreating) return
       this.pendingPlan = plan
       this.methodPickerVisible = true
