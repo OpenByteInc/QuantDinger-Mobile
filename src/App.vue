@@ -1,5 +1,5 @@
 <template>
-  <div class="app-container" :class="{ 'ivory-shell': isIvoryShell }" :style="!showBottomNav ? {'--shell-tabbar-height':'var(--safe-area-bottom)'} : undefined">
+  <div class="app-container" :class="{ 'ivory-shell': isIvoryShell, 'home-workspace': route.path === '/market' }" :style="!showBottomNav ? {'--shell-tabbar-height':'var(--safe-area-bottom)'} : undefined">
     <main ref="main" class="app-main" :class="{ 'with-bottom-nav': showBottomNav }">
       <router-view v-slot="{ Component }">
         <keep-alive :include="['StrategyHubV2', 'LiveOverviewV2', 'AiResearchV2', 'ProfileV2', 'IndicatorChart']">
@@ -14,6 +14,7 @@
         :key="item.key"
         type="button"
         :class="['shell-tab', { active: isActive(item) }]"
+        :aria-current="isActive(item) ? 'page' : undefined"
         @click="goTab(item)"
       >
         <span class="tab-icon">
@@ -30,18 +31,28 @@
 import { computed, ref, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useNotificationStore } from '@/stores'
+import { useNotificationStore, useSettingsStore } from '@/stores'
 
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 const notificationStore = useNotificationStore()
+const settingsStore = useSettingsStore()
 
 const main=ref(null)
 watch(()=>route.fullPath,async()=>{await nextTick();main.value?.scrollTo({top:0})})
 const unreadCount = computed(() => notificationStore.unreadCount)
 const showBottomNav = computed(() => !route.meta.public && ['/market','/trading','/ai','/indicators/chart','/profile'].includes(route.path))
 const isIvoryShell = computed(() => !route.meta.public)
+
+// Keep the CSS theme attribute aligned with the persisted Pinia state when a
+// cached route is restored or the app resumes from the background.
+watch(() => settingsStore.theme, (theme) => {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  if (root.dataset.theme !== theme) root.dataset.theme = theme
+  if (root.style.colorScheme !== theme) root.style.colorScheme = theme
+}, { immediate: true })
 const tabs = computed(() => [
   { key: 'strategy', label: t('v2.nav.strategy'), icon: 'wap-home', path: '/market' },
   { key: 'live', label: t('v2.nav.live'), icon: 'play-circle', path: '/trading' },
@@ -89,6 +100,9 @@ const goTab = (item) => {
 .app-main.with-bottom-nav {
   padding-bottom: var(--shell-tabbar-height);
 }
+
+.app-container:has(.terminal-page.expanded) .shell-tabbar { display: none; }
+.app-container:has(.terminal-page.expanded) .app-main { padding-bottom: 0; overflow: hidden; }
 
 .shell-tabbar {
   position: fixed;
@@ -176,7 +190,7 @@ const goTab = (item) => {
 
 .tab-icon .van-icon { font-size: 20px; }
 .shell-tab.active { color: var(--v2-brand-strong); font-weight: 600; }
-.shell-tab.active .tab-icon { color: var(--v2-brand); }
+.shell-tab.active .tab-icon { color: var(--v2-brand-strong); }
 
 @media (min-width: 560px) {
   .shell-tabbar {
@@ -203,7 +217,7 @@ const goTab = (item) => {
   --v2-muted: var(--text-2);
   --v2-soft: var(--text-3);
   --v2-brand: var(--accent);
-  --v2-brand-strong: var(--accent-light);
+  --v2-brand-strong: var(--accent-ink);
   --v2-on-brand: var(--text-on-accent);
   --v2-green: var(--up);
   --v2-red: var(--down);
@@ -211,23 +225,27 @@ const goTab = (item) => {
 }
 
 .app-container.ivory-shell .shell-tabbar {
-  border-top-color: var(--border-strong);
-  background: var(--bg);
+  border-top-color: var(--border);
+  background: var(--bg-elevated);
 }
 
 .app-container.ivory-shell .shell-tab {
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .app-container.ivory-shell .shell-tab.active {
-  color: var(--accent-light);
+  color: var(--accent);
 }
 
 .app-container.ivory-shell .shell-tab.active .tab-icon {
-  color: var(--accent-light);
+  color: inherit;
 }
 
 .app-container.ivory-shell .shell-tab.active .tab-icon::before {
-  background: var(--accent-gold);
+  background: var(--accent);
+}
+
+.app-container.home-workspace .shell-tabbar {
+  background: var(--v2-surface);
 }
 </style>

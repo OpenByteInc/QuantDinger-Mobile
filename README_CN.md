@@ -104,7 +104,7 @@ docker run -d --name quantdinger-mobile \
 
 | 工具 | 版本 |
 |------|------|
-| Node.js | Node 20.19+ 或 22.12+。推荐直接使用 Node 22 LTS。 |
+| Node.js | Node 22.13+（pnpm 11 的最低要求）。 |
 | pnpm | pnpm 11，与 `packageManager` 声明一致；推荐通过 Corepack 使用。 |
 | 后端 | 默认要求 QuantDinger API 可通过 `http://localhost:5000` 访问。 |
 | 原生构建 | Android 需要 Android Studio；iOS 需要 macOS 和 Xcode。 |
@@ -287,11 +287,14 @@ pnpm cap:ios
 ## 验证
 
 ```bash
+pnpm test:i18n
 pnpm test:unit
 pnpm build
 ```
 
 单元测试覆盖多语言完整性、交易请求与安全校验、策略参数与市场功能边界、六家交易所 WebSocket 解析、全部 11 种价格图表、视口保持、主题配置、AI 报告处理和原生 OAuth 地址生成。
+
+多语言检查覆盖五种语言合并后的实际文案、插值参数、消息语法、静态键引用和重复键。单元测试支持 Windows、macOS 和 Linux。代码与仓库清理约定见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 目录结构
 

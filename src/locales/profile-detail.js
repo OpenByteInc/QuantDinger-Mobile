@@ -57,6 +57,8 @@ const rows = {
   manage: ['管理账户','管理帳戶','Manage account','口座管理','계좌 관리'],
   allAccounts: ['该账户在交易所的全部持仓与委托','該帳戶在交易所的全部持倉與委託','All exchange positions and orders for this account','この口座の全保有銘柄と注文','이 계좌의 모든 거래소 포지션 및 주문'],
   notificationLimit: ['显示最近 {count} 条通知','顯示最近 {count} 則通知','Showing the latest {count} notifications','最新 {count} 件の通知','최근 알림 {count}개 표시'],
+  notificationUnread: ['{count} 条未读','{count} 則未讀','{count} unread','未読 {count} 件','읽지 않음 {count}개'],
+  notificationRange: ['第 {start}–{end} 条，共 {total} 条','第 {start}–{end} 則，共 {total} 則','Showing {start}–{end} of {total}','{total} 件中 {start}–{end} 件','총 {total}개 중 {start}–{end}개'],
   source: ['策略 / 指标','策略 / 指標','Strategy / indicator','戦略 / 指標','전략 / 지표'],
   symbol: ['标的','標的','Symbol','銘柄','종목'],
   signal: ['信号','訊號','Signal','シグナル','신호'],

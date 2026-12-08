@@ -135,6 +135,7 @@ export default {
   props: {
     show: { type: Boolean, default: false },
     title: { type: String, default: '' },
+    initialMode: { type: String, default: 'mine', validator: value => ['mine', 'search'].includes(value) },
     onlyCrypto: { type: Boolean, default: false },
     autoAdd: { type: Boolean, default: true },
     defaultMarket: { type: String, default: 'Crypto' },
@@ -185,7 +186,7 @@ export default {
   watch: {
     show(val) {
       if (val) {
-        this.mode = 'mine'
+        this.mode = this.initialMode
         this.keyword = ''
         this.futuresCatalog = null
         this.searchResults = []

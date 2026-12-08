@@ -386,7 +386,7 @@ const getIndicatorColor = index => ['#e5a100','#3e7bfa','#a278e8','#0cad88'][ind
       const pointFallbackColor = (point) => {
         const open = Number(point && point.open)
         const close = Number(point && point.close)
-        if (Number.isFinite(open) && Number.isFinite(close)) return close >= open ? '#0e603f' : '#8b2437'
+        if (Number.isFinite(open) && Number.isFinite(close)) return close >= open ? '#16a34a' : '#dc2626'
         return plot.color || '#64748b'
       }
       const shouldRenderPoint = (point) => {

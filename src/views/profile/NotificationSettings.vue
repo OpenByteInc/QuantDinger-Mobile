@@ -234,14 +234,14 @@ export default {
   margin: 14px var(--page-gutter);
   padding: 12px 14px;
   border-radius: 14px;
-  background: var(--c-blue-soft);
+  background: var(--v2-surface-2);
   border: 1px solid transparent;
   font-size: 12px;
-  color: var(--c-blue);
+  color: var(--v2-muted);
   line-height: 1.5;
 }
 .hint-icon {
-  color: var(--c-blue);
+  color: var(--v2-muted);
   font-size: 16px;
   flex-shrink: 0;
   margin-top: 1px;
@@ -257,7 +257,7 @@ export default {
 
 .card-title {
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text);
   display: flex;
   align-items: center;
@@ -271,13 +271,9 @@ export default {
   align-items: center;
   justify-content: center;
   font-size: 14px;
-  color: #ffffff;
+  color: var(--v2-muted);
+  background: var(--v2-surface-2);
 }
-.title-icon.tg      { background: var(--c-blue); }
-.title-icon.email   { background: var(--c-indigo); }
-.title-icon.sms     { background: var(--c-green); }
-.title-icon.discord { background: var(--c-violet); }
-.title-icon.webhook { background: var(--c-orange); }
 
 .card-desc {
   margin: 4px 0 12px;
@@ -307,15 +303,9 @@ export default {
   align-items: center;
   justify-content: center;
   font-size: 12px;
-  background: var(--c-slate-soft);
-  color: var(--c-slate);
+  background: var(--v2-surface-2);
+  color: var(--v2-muted);
 }
-.channel-icon.browser  { background: var(--c-indigo-soft); color: var(--c-indigo); }
-.channel-icon.telegram { background: var(--c-blue-soft);   color: var(--c-blue); }
-.channel-icon.email    { background: var(--c-violet-soft); color: var(--c-violet); }
-.channel-icon.phone    { background: var(--c-green-soft);  color: var(--c-green); }
-.channel-icon.discord  { background: var(--c-indigo-soft); color: var(--c-indigo); }
-.channel-icon.webhook  { background: var(--c-orange-soft); color: var(--c-orange); }
 
 .field-hint {
   margin: 4px 16px 10px;
@@ -324,7 +314,7 @@ export default {
   line-height: 1.5;
 }
 .field-hint a {
-  color: var(--accent);
+  color: var(--accent-ink);
   text-decoration: underline;
 }
 
@@ -350,7 +340,7 @@ export default {
 .actions :deep(.van-button) {
   border-radius: 14px;
   height: 46px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .actions :deep(.van-button--primary) {
   background: var(--accent);
@@ -360,5 +350,5 @@ export default {
 </style>
 
 <style scoped>
-.card :deep(.van-field__label){width:100%;margin:0 0 7px;white-space:nowrap;font-size:13px}.card :deep(.van-field__body){min-height:44px;padding:0 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-deep)}.card :deep(.van-cell:after){display:none}.field-hint{margin:4px 0 10px}.card-title{margin-bottom:12px}
+.card :deep(.van-field__label){width:100%;margin:0 0 7px;white-space:normal;font-size:13px}.card :deep(.van-field__body){min-height:44px;padding:0 12px;border:1px solid var(--border);border-radius:8px;background:var(--v2-surface-2)}.card :deep(.van-cell:after){display:none}.field-hint{margin:4px 0 10px}.card-title{margin-bottom:12px}
 </style>

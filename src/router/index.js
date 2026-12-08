@@ -165,7 +165,7 @@ const routes = [
     path: '/profile/credits',
     name: 'ProfileCredits',
     component: () => import('@/views/profile/Credits.vue'),
-    meta: { titleKey: 'profile.credits_recharge' }
+      meta: { titleKey: 'v2.profile.pointsMember' }
   },
   {
     path: '/profile/notification-settings',

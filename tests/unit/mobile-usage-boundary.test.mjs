@@ -67,14 +67,14 @@ test('AI action boundary blocks desktop-only workflows without blocking strategy
   assert.match(aiHub, /agentUsageItems\(msg\)\.length/)
   assert.match(aiHub, /payload\.skills/)
   assert.match(aiHub, /payload\.tools/)
-  assert.match(aiHub, /action\?\.type !== 'agent_usage'/)
+  assert.match(aiHub, /!\['agent_usage', 'agent_task', 'ai_usage_receipt'\]\.includes\(action\?\.type\)/)
 })
 
 test('live account and stop controls preserve explicit safety boundaries', () => {
   const api = read('src/api/index.js')
   const credentialForm = read('src/views/profile/CredentialForm.vue')
   const credentialList = read('src/views/profile/Credentials.vue')
-  const strategyDetail = read('src/views/trading/StrategyDetail.vue')
+  const strategyDetail = read('src/views/trading/StrategyDetail.vue') + read('src/views/trading/running-detail.css')
   const liveOverview = read('src/views/v2/LiveOverview.vue')
 
   assert.match(api, /test: \(data\) => http\.post\('\/api\/credentials\/test'/)
@@ -105,7 +105,7 @@ test('live account and stop controls preserve explicit safety boundaries', () =>
 
 test('strategy detail uses the desktop operations data sources without automatic paid review generation', () => {
   const api = read('src/api/index.js')
-  const strategyDetail = read('src/views/trading/StrategyDetail.vue')
+  const strategyDetail = read('src/views/trading/StrategyDetail.vue') + read('src/views/trading/running-detail.css')
 
   assert.match(api, /getTradeLedger:[\s\S]*\/api\/strategies\/trades/)
   assert.match(api, /cost_summary: payload\.cost_summary/)
@@ -119,7 +119,10 @@ test('strategy detail uses the desktop operations data sources without automatic
   assert.match(strategyDetail, /strategyApi\.getPerformance\(this\.strategyId\)/)
   assert.match(strategyDetail, /strategyApi\.getEquityCurve\(this\.strategyId\)/)
   assert.match(strategyDetail, /strategyApi\.getAiDecisions\(this\.strategyId\)/)
-  assert.match(strategyDetail, /showConfirmDialog[\s\S]*strategyApi\.generateReview/)
+  assert.match(strategyDetail, /<StrategyReviewAssistant[\s\S]*:strategy-id="strategyId"/)
+  const review = read('src/components/StrategyReviewAssistant.vue')
+  assert.match(review, /@click="send"/)
+  assert.match(review, /async send\(\)[\s\S]*strategyApi\.generateReview/)
   const initialLoad = strategyDetail.match(/async load\(\)[\s\S]*?async loadOwnership/)?.[0] || ''
   assert.doesNotMatch(initialLoad, /generateReview/)
   assert.match(strategyDetail, /logFilterOptions/)
@@ -192,7 +195,7 @@ test('profile supports user-facing fields without exposing developer administrat
   const api = read('src/api/index.js')
   const app = read('src/App.vue')
   const profile = read('src/views/v2/ProfileHub.vue') + read('src/views/profile/Account.vue') + read('src/views/profile/Language.vue')
-  const marketDetail = read('src/views/market/Detail.vue')
+  const marketDetail = read('src/views/market/Detail.vue') + read('src/views/market/market-detail.css')
   const purchases = read('src/views/market/MyPurchases.vue')
   const credits = read('src/views/profile/Credits.vue')
 
@@ -210,19 +213,21 @@ test('profile supports user-facing fields without exposing developer administrat
   assert.doesNotMatch(profile, /agent[-_ ]?token|skill[-_ ]?(install|center)/i)
   assert.match(marketDetail, /indicator\?\.local_copy_id/)
   assert.match(app, /--shell-tabbar-height: calc\(68px \+ var\(--safe-area-bottom\)\)/)
-  assert.match(marketDetail, /bottom: var\(--shell-tabbar-height/)
+  assert.match(marketDetail, /\.footer-bar \{[^}]*position: fixed;[^}]*bottom: 0;/)
+  assert.match(app, /route\.path === '\/market'/)
+  assert.match(marketDetail, /padding-bottom: calc\(112px \+ var\(--safe-area-bottom/)
   assert.match(purchases, /item\.local_copy_id/)
 })
 
 test('mobile safety states are visible before strategy mutations', () => {
-  const strategyDetail = read('src/views/trading/StrategyDetail.vue')
+  const strategyDetail = read('src/views/trading/StrategyDetail.vue') + read('src/views/trading/running-detail.css')
   const liveOverview = read('src/views/v2/LiveOverview.vue')
 
   assert.match(strategyDetail, /hasUnmanagedPosition/)
   assert.match(strategyDetail, /stopped_with_positions/)
   assert.match(strategyDetail, /:disabled="hasOpenExposure \|\| !exposureReady"/)
   assert.match(strategyDetail, /delete_blocked_exposure/)
-  assert.match(strategyDetail, /bottom: var\(--shell-tabbar-height/)
+  assert.match(strategyDetail, /padding-bottom: calc\(24px \+ var\(--shell-tabbar-height\)\)/)
   assert.match(liveOverview, /function needsAttention\(item\)/)
   assert.match(liveOverview, /position_drift_blocked/)
   assert.match(liveOverview, /failed_orders/)
@@ -299,7 +304,7 @@ test('signal and live configuration expose only relevant fields', () => {
 })
 
 test('market, chart, and accounts provide a complete mobile path', () => {
-  const market = read('src/views/market/index.vue')
+  const market = read('src/views/market/index.vue') + read('src/views/market/market-catalog.css')
   const chart = read('src/views/indicator/Chart.vue')
   const profile = read('src/views/v2/ProfileHub.vue') + read('src/views/profile/Account.vue') + read('src/views/profile/Language.vue')
   const credentials = read('src/views/profile/Credentials.vue')
@@ -315,33 +320,33 @@ test('market, chart, and accounts provide a complete mobile path', () => {
   assert.match(credentials, /credentialHealthLabel/)
 })
 
-test('AI composer stays at the bottom and uses a text send action', () => {
+test('AI composer keeps an accessible send action and reliable streaming', () => {
   const aiHub = read('src/views/ai-hub/index.vue') + read('src/locales/ai-chat.js')
   const api = read('src/api/index.js')
   const styles = read('src/styles/index.css')
 
-  assert.match(aiHub, /\{\{ text\.send \}\}/)
-  assert.doesNotMatch(aiHub, /class="avatar"|ai-avatar-mark/)
+  assert.match(aiHub, /:aria-label="text.send"/)
+  assert.match(aiHub, /class="message-avatar"/)
   assert.match(aiHub, /\.message-row\.assistant \.bubble-wrap\s*\{\s*width: 100%/)
   assert.match(styles, /--page-gutter: 16px/)
-  assert.match(aiHub, /class="report-feature-card"[\s\S]*?<div class="starter-grid">/)
-  assert.match(aiHub, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/)
   assert.doesNotMatch(aiHub, /bottom-suggestions/)
-  assert.match(aiHub, /\.send-action[\s\S]*min-width: 72px/)
+  assert.match(read('src/views/ai-hub/mobile-parity.css'), /\.send-action\{[^}]*place-items:center/)
   assert.match(aiHub, /sendMessageReliable\(payload, pendingMsg\)/)
   assert.match(aiHub, /await this\.sendMessageStream\(payload, pendingMsg\)[\s\S]*aiChatApi\.sendMessage\(\{/)
-  assert.match(api, /sendMessage: \(payload\) => http\.post\('\/api\/ai\/chat\/message', payload, \{ timeout: 600000 \}\)/)
+  assert.match(api, /sendMessage: \(payload\) => http\.post\('\/api\/ai\/chat\/message', payload, \{ timeout: 600000, headers: \{ 'Idempotency-Key': payload.request_key \} \}\)/)
   assert.match(api, /streamMessage:[\s\S]*\/api\/ai\/chat\/message\/stream/)
   assert.match(api, /if \(await handlePart\(part\) === 'done'\)[\s\S]*await reader\.cancel\(\)/)
   assert.match(aiHub, /if \(!streamResult\?\.completed\)[\s\S]*throw new Error\(this\.text\.streamIncomplete\)/)
   assert.match(aiHub, /error\.streamAccepted = streamAccepted[\s\S]*if \(error\?\.streamAccepted \|\| error\?\.streamHasContent\)[\s\S]*return/)
   assert.match(aiHub, /event === 'replace'[\s\S]*content: text/)
   assert.match(aiHub, /event === 'warning'[\s\S]*streamWarning/)
+  assert.match(aiHub, /data\?\.msg === 'researchTask\.routingUnavailable'[\s\S]*'routing_unavailable'/)
+  assert.match(aiHub, /routingUnavailable \? 'ai_parity\.routingUnavailable' : 'ai_parity\.requestFailed'/)
 })
 
 test('mobile overlays and AI message actions stay above the persistent tab bar', () => {
   const aiHub = read('src/views/ai-hub/index.vue') + read('src/locales/ai-chat.js')
-  const market = read('src/views/market/index.vue')
+  const market = read('src/views/market/index.vue') + read('src/views/market/market-catalog.css')
 
   assert.match(market, /showStrategyFilters[\s\S]*class="strategy-filter-popup"[\s\S]*teleport="body"/)
   assert.match(market, /\.strategy-filter-popup\s*\{[\s\S]*overflow-y: auto;/)
@@ -357,7 +362,7 @@ test('AI Copilot keeps mobile research focused on chat, reports, and conversatio
 
   assert.doesNotMatch(aiHub, /showQuickTools|quick-task-grid|tools-inline-btn|text\.quickTools/)
   assert.doesNotMatch(aiHub, /class="research-preset-row"|selectResearchPreset\(preset\)/)
-  assert.match(aiHub, /class="report-feature-card"[\s\S]*@click="confirmProfessionalAnalysis"/)
+  assert.match(aiHub, /class="icon-action report-direct"[^>]*@click="confirmProfessionalAnalysis"/)
   assert.match(aiHub, /class="memory-action"[\s\S]*@click="openMemoryPanel"/)
   assert.match(aiHub, /referenced_report_id: referencedReportId \|\| null/)
   assert.match(aiHub, /context_usage \|\| data\?\.contextUsage/)
@@ -397,7 +402,7 @@ test('signal chart supports mobile timeframe navigation and direct order context
 
 test('mobile strategy setup and live records expose Protection V2 semantics', () => {
   const createStrategy = read('src/views/trading/CreateStrategy.vue')
-  const strategyDetail = read('src/views/trading/StrategyDetail.vue')
+  const strategyDetail = read('src/views/trading/StrategyDetail.vue') + read('src/views/trading/running-detail.css')
 
   assert.match(createStrategy, /audit\.paramDescriptions\.\$\{parameter\?\.name\}/)
   assert.match(strategyDetail, /tradeReasonText\(item\)/)

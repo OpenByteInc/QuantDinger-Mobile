@@ -6,7 +6,7 @@ import messages from '../../src/locales/live-detail.js'
 
 const source = readFileSync(new URL('../../src/views/trading/StrategyDetail.vue', import.meta.url), 'utf8')
 const script = source.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '').replace('export default', 'globalThis.component =')
-const context = vm.createContext({})
+const context = vm.createContext({ AppPagination: {}, StrategyReviewAssistant: {} })
 vm.runInContext(script, context)
 const options = context.component
 function instance() {

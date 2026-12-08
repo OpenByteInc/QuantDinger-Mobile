@@ -7,13 +7,41 @@
       @click-left="$router.back()"
     >
       <template #right>
-        <span class="nav-link" @click="$router.push('/profile/credentials/new')">
+        <button type="button" class="nav-link" @click="$router.push('/profile/credentials/new')">
           <van-icon name="plus" /> {{ $t('credentials.add') }}
-        </span>
+        </button>
       </template>
     </van-nav-bar>
 
-    <!-- Existing accounts are the primary mobile task. -->
+    <!-- One-click signup -->
+    <div class="signup-card">
+      <button type="button" class="card-head signup-toggle" :aria-expanded="showSignup" aria-controls="account-signup-options" @click="showSignup = !showSignup">
+        <div class="card-head-left">
+          <div class="card-icon gold"><van-icon name="gift-o" /></div>
+          <div>
+            <div class="card-title">{{ $t('credentials.signup_title') }}</div>
+            <p class="card-desc">{{ $t('credentials.signup_promo') }}</p>
+          </div>
+        </div>
+        <van-icon :name="showSignup ? 'arrow-up' : 'arrow-down'" />
+      </button>
+      <div v-if="showSignup" id="account-signup-options" class="signup-grid">
+        <div
+          v-for="item in signupCards"
+          :key="item.id"
+          class="signup-card-item"
+          @click="openExchangeSignup(item)"
+        >
+          <ExchangeLogo :exchange="item.id" :size="36" />
+          <div class="signup-meta">
+            <div class="signup-name">{{ item.name }}</div>
+            <div class="signup-rebate">{{ $t('credentials.rebate') }}</div>
+          </div>
+          <van-icon class="signup-arrow" name="arrow" />
+        </div>
+      </div>
+    </div>
+
     <div class="list-card primary-list">
       <p class="account-list-count">{{ $t('credentials.list_desc', { count: credentials.length }) }}</p>
 
@@ -43,35 +71,6 @@
         </div>
       </div>
       <div v-else-if="!loading" class="account-empty"><div class="provider-stack"><ExchangeLogo v-for="id in ['binance','okx','alpaca']" :key="id" :exchange="id" :size="44"/></div><h3>{{ $t('account_ui.connectTitle') }}</h3><p>{{ $t('account_ui.connectHint') }}</p><van-button block type="primary" @click="$router.push('/profile/credentials/new')">{{ $t('account_ui.connectAction') }}</van-button></div>
-    </div>
-
-    <!-- One-click signup -->
-    <div class="signup-card">
-      <button type="button" class="card-head signup-toggle" @click="showSignup = !showSignup">
-        <div class="card-head-left">
-          <div class="card-icon gold"><van-icon name="gift-o" /></div>
-          <div>
-            <div class="card-title">{{ $t('credentials.signup_title') }}</div>
-            <p class="card-desc">{{ $t('credentials.signup_promo') }}</p>
-          </div>
-        </div>
-        <van-icon :name="showSignup ? 'arrow-up' : 'arrow-down'" />
-      </button>
-      <div v-if="showSignup" class="signup-grid">
-        <div
-          v-for="item in signupCards"
-          :key="item.id"
-          class="signup-card-item"
-          @click="openExchangeSignup(item)"
-        >
-          <ExchangeLogo :exchange="item.id" :size="36" />
-          <div class="signup-meta">
-            <div class="signup-name">{{ item.name }}</div>
-            <div class="signup-rebate">{{ $t('credentials.rebate') }}</div>
-          </div>
-          <van-icon class="signup-arrow" name="arrow" />
-        </div>
-      </div>
     </div>
 
     <van-action-sheet v-model:show="showManage" :title="manageTarget?.name || formatExchange(manageTarget?.exchange_id)" :cancel-text="$t('common.cancel')" :actions="[{name:$t('credentials.rename'),value:'rename'},{name:$t('credentials.delete'),value:'delete',color:'var(--v2-red)'}]" @select="onManage" />
@@ -301,13 +300,19 @@ export default {
 }
 
 .nav-link {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--primary-color);
+  color: var(--accent-ink);
   font-size: 14px;
   font-weight: 600;
 }
+
+.account-page.credentials-page .nav-link :deep(.van-icon) { color: inherit !important; }
 
 .signup-card,
 .list-card {

@@ -18,7 +18,7 @@ function page(getGridRestingOrders) {
     addEventListener: (name, fn) => listeners.set(name, fn),
     removeEventListener: name => listeners.delete(name)
   }
-  const scope = { strategyApi: { getGridRestingOrders }, showToast: value => notices.push(value), document,
+  const scope = { AppPagination: {}, StrategyReviewAssistant: {}, strategyApi: { getGridRestingOrders }, showToast: value => notices.push(value), document,
     setTimeout: (fn, delay) => { timers.set(++nextTimer, { fn, delay }); return nextTimer },
     clearTimeout: id => timers.delete(id) }
   vm.runInNewContext(script, scope)
@@ -52,16 +52,13 @@ test('visibility-triggered polling handles network failures without rejecting', 
   assert.equal([...timers.values()][0].delay, 15000)
 })
 
-test('opening review stops grid polling and returns the history request', async () => {
+test('opening the independent review component stops grid polling', async () => {
   const { instance, options, timers } = page(async () => response())
   await instance.loadGridOrders(true)
   assert.equal(timers.size, 1)
-  const pending = Promise.resolve()
-  instance.loadReviewHistory = () => pending
   instance.activeTab = 'review'
-  assert.equal(options.watch.activeTab.call(instance, 'review'), pending)
+  options.watch.activeTab.call(instance, 'review')
   assert.equal(timers.size, 0)
-  await pending
 })
 
 test('queued verification is pending, not an error, and polls for results', async () => {

@@ -1,4 +1,5 @@
 import { parseResearchChartBlock } from './researchCharts.mjs'
+import { highlightReviewValues } from './reviewValueHighlight.js'
 
 export function escapeMarkdownHtml(value) {
   return String(value ?? '')
@@ -10,12 +11,12 @@ export function escapeMarkdownHtml(value) {
 }
 
 export function renderInlineMarkdown(value) {
-  return escapeMarkdownHtml(value)
+  return highlightReviewValues(escapeMarkdownHtml(value)
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/__([^_]+)__/g, '<strong>$1</strong>')
-    .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>')
+    .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>'))
 }
 
 export function splitMarkdownTableRow(value) {

@@ -12,6 +12,16 @@ resources/
 .capacitor.local.json
 
 # Local caches and generated files
+/tmp/
+/temp/
+/_dist/
+/dist.tar.gz
+/dist.tar.gz.sha256
+package-lock.json
+yarn.lock
+.codex/
+.codex-logs/
+.agents/
 .cache/
 auto-imports.d.ts
 *.log
@@ -47,7 +57,7 @@ coverage/
 docs/design-references/
 public/**/*.prompt.txt
 audits/
-design-qa*/
+design-qa*
 screenshots/
 playwright-report/
 test-results/

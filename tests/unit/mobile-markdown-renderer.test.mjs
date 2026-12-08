@@ -23,8 +23,8 @@ test('AI replies render GFM tables instead of exposing pipe syntax', () => {
   assert.match(html, /class="md-table-wrap"/)
   assert.match(html, /<th class="md-align-left">Scenario<\/th>/)
   assert.match(html, /<th class="md-align-center">Trigger<\/th>/)
-  assert.match(html, /<td class="md-align-right">81,075<\/td>/)
-  assert.match(html, /<strong>78,251<\/strong>/)
+  assert.match(html, /<td class="md-align-right"><span class="review-key-value">81,075<\/span><\/td>/)
+  assert.match(html, /<strong><span class="review-key-value">78,251<\/span><\/strong>/)
   assert.doesNotMatch(html, /\|:---/)
 })
 

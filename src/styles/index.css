@@ -1,38 +1,41 @@
-/* QuantDinger Mobile - Global Ivory */
+/* QuantDinger Mobile - Global QuantDinger theme */
 :root {
   color-scheme: light;
-  --bg: #fbf7ef;
-  --bg-page: #fbf7ef;
-  --bg-elevated: #f6f4ef;
-  --bg-elevated-2: #ece9e2;
-  --surface-flat: #f6f4ef;
+  --bg: #f4f6f8;
+  --bg-page: #f4f6f8;
+  --bg-elevated: #ffffff;
+  --bg-elevated-2: #f7f9fc;
+  --surface-flat: #ffffff;
   --surface: var(--bg-elevated);
   --surface-raised: rgba(24, 25, 29, 0.035);
   --surface-raised-2: rgba(24, 25, 29, 0.06);
   --surface-deep: rgba(24, 25, 29, 0.045);
-  --surface-glass: #f6f4ef;
-  --surface-glass-strong: #ece9e2;
+  --surface-glass: #ffffff;
+  --surface-glass-strong: #f7f9fc;
 
-  --border: rgba(24, 25, 29, 0.11);
-  --border-strong: rgba(24, 25, 29, 0.18);
-  --hairline: rgba(24, 25, 29, 0.08);
+  --border: #e2e8f0;
+  --border-strong: #d5dde8;
+  --hairline: #edf0f3;
 
-  --text: #18191d;
-  --text-2: #69645c;
-  --text-3: #8b8479;
-  --text-4: #b2a99b;
-  --text-on-accent: #0a0a0d;
+  --text: #1f2937;
+  --text-2: #5f6b7a;
+  --text-3: #8a94a3;
+  --text-4: #98a2b3;
+  --text-on-accent: #ffffff;
   --text-on-dark: #ffffff;
-  --text-on-light: #0a0a0d;
+  --text-on-light: #1f2937;
 
-  --accent: #0e603f;
-  --accent-light: #187553;
-  --accent-dark: #0a4c32;
-  --accent-soft: rgba(14, 96, 63, 0.1);
-  --accent-softer: rgba(14, 96, 63, 0.05);
+  --accent: var(--pc-accent, #2f54eb);
+  --action-color: var(--pc-action, #2f54eb);
+  --text-on-action: var(--pc-action-text, #ffffff);
+  --accent-ink: var(--pc-accent-ink-light, #2f54eb);
+  --accent-light: color-mix(in srgb, var(--accent) 72%, #ffffff);
+  --accent-dark: color-mix(in srgb, var(--accent) 84%, #000000);
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
+  --accent-softer: color-mix(in srgb, var(--accent) 5%, transparent);
 
-  --signature: #8b2437;
-  --signature-soft: rgba(139, 36, 55, 0.1);
+  --signature: #dc2626;
+  --signature-soft: rgba(220, 38, 38, 0.1);
 
   --c-red: #dc2626;          --c-red-soft: rgba(220, 38, 38, 0.1);
   --c-orange: #ea580c;       --c-orange-soft: rgba(234, 88, 12, 0.1);
@@ -47,16 +50,16 @@
 
   --accent-crimson: #dc2626;
   --accent-crimson-soft: rgba(220, 38, 38, 0.1);
-  --accent-gold: #d97706;
-  --accent-gold-soft: rgba(217, 119, 6, 0.1);
+  --accent-gold: var(--accent);
+  --accent-gold-soft: color-mix(in srgb, var(--accent-gold) 10%, transparent);
   --accent-green: #16a34a;
   --accent-green-soft: rgba(22, 163, 74, 0.1);
 
-  --brand-1: #d97706;
+  --brand-1: var(--accent);
   --brand-2: #dc2626;
   --accent-2: #0d9488;
   --accent-2-soft: rgba(13, 148, 136, 0.1);
-  --accent-grad: linear-gradient(135deg, #d97706 0%, #dc2626 100%);
+  --accent-grad: linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 65%, #ffffff) 100%);
   --on-accent: #ffffff;
 
   --up: #16a34a;
@@ -94,46 +97,54 @@
   --safe-area-top: env(safe-area-inset-top);
   --safe-area-bottom: env(safe-area-inset-bottom);
   --page-gutter: 16px;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-display: 'Source Serif 4 Variable', 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', Georgia, serif;
+  /* Share the desktop workspace stack, including explicit CJK sans fallbacks. */
+  --font-sans: 'SF Pro Text', 'Segoe UI Variable Text', Inter, 'HarmonyOS Sans SC', MiSans, 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans CJK SC', 'Hiragino Sans GB', 'Helvetica Neue', Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
+  --font-display: var(--font-sans);
   --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
   --type-caption: 11px;
+  --type-meta: 12px;
   --type-body: 14px;
+  --type-nav-title: 17px;
   --type-section: 20px;
   --type-title: 28px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --leading-body: 1.5;
 }
 
 html[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #111713;
-  --bg-page: #111713;
-  --bg-elevated: #18201a;
-  --bg-elevated-2: #202922;
-  --surface-flat: #18201a;
-  --surface-raised: rgba(242, 235, 221, 0.045);
-  --surface-raised-2: rgba(242, 235, 221, 0.075);
+  --accent-ink: var(--pc-accent-ink-dark, #94a9ff);
+  --bg: #0b0b0b;
+  --bg-page: #0b0b0b;
+  --bg-elevated: #171717;
+  --bg-elevated-2: #1d1f22;
+  --surface-flat: #171717;
+  --surface-raised: rgba(255, 255, 255, 0.045);
+  --surface-raised-2: rgba(255, 255, 255, 0.075);
   --surface-deep: rgba(0, 0, 0, 0.18);
-  --surface-glass: rgba(24, 32, 26, 0.96);
-  --surface-glass-strong: #202922;
-  --border: rgba(242, 235, 221, 0.13);
-  --border-strong: rgba(242, 235, 221, 0.22);
-  --hairline: rgba(242, 235, 221, 0.09);
-  --text: #f2ebdd;
-  --text-2: #b9b4aa;
-  --text-3: #918e86;
-  --text-4: #6f726d;
-  --text-on-accent: #f8fff9;
-  --text-on-dark: #f8fff9;
-  --text-on-light: #101512;
-  --accent: #2f9f70;
-  --accent-light: #65d2a0;
-  --accent-dark: #247c58;
-  --accent-soft: rgba(59, 185, 132, 0.16);
-  --accent-softer: rgba(59, 185, 132, 0.08);
-  --signature: #e06e78;
-  --signature-soft: rgba(224, 110, 120, 0.15);
-  --accent-gold: #c6a35b;
-  --accent-gold-soft: rgba(198, 163, 91, 0.16);
+  --surface-glass: rgba(23, 23, 23, 0.96);
+  --surface-glass-strong: #1d1f22;
+  --border: #30343b;
+  --border-strong: #3a3f48;
+  --hairline: #2b2f36;
+  --text: #e8eaed;
+  --text-2: #aab1bc;
+  --text-3: #767f8d;
+  --text-4: #5f6876;
+  --text-on-accent: #ffffff;
+  --text-on-dark: #ffffff;
+  --text-on-light: #1f2937;
+  --accent: var(--pc-accent, #2f54eb);
+  --accent-light: color-mix(in srgb, var(--accent) 68%, #ffffff);
+  --accent-dark: color-mix(in srgb, var(--accent) 84%, #000000);
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-softer: color-mix(in srgb, var(--accent) 8%, transparent);
+  --signature: #ff5c6c;
+  --signature-soft: rgba(255, 92, 108, 0.15);
+  --accent-gold: var(--accent);
+  --accent-gold-soft: color-mix(in srgb, var(--accent-gold) 16%, transparent);
   --up: #46c38b;
   --up-soft: rgba(70, 195, 139, 0.15);
   --down: #e06e78;
@@ -142,7 +153,7 @@ html[data-theme='dark'] {
   --warn-soft: rgba(224, 169, 90, 0.16);
   --shadow-card: 0 2px 14px rgba(0, 0, 0, 0.22);
   --shadow-pop: 0 18px 58px rgba(0, 0, 0, 0.42);
-  --shadow-glow: 0 10px 30px -12px rgba(59, 185, 132, 0.42);
+  --shadow-glow: 0 10px 30px -12px color-mix(in srgb, var(--accent) 42%, transparent);
   --van-overlay-background: rgba(0, 0, 0, 0.68);
 }
 
@@ -150,26 +161,10 @@ html[data-theme='dark'] .app-container.ivory-shell .strategy-page {
   --ivory: var(--bg);
   --ink: var(--text);
   --muted: var(--text-2);
-  --forest: var(--up);
-  --gold: var(--accent-gold);
-  --burgundy: var(--down);
-  --hairline: var(--border-strong);
-}
-
-html[data-theme='dark'] .app-container.ivory-shell .login-page {
-  --bg: #111713;
-  --bg-elevated: #18201a;
-  --bg-elevated-2: #202922;
-  --surface-raised: rgba(242, 235, 221, 0.045);
-  --surface-raised-2: rgba(242, 235, 221, 0.075);
-  --border: rgba(242, 235, 221, 0.13);
-  --border-strong: rgba(242, 235, 221, 0.22);
-  --text: #f2ebdd;
-  --text-2: #b9b4aa;
-  --text-3: #918e86;
-  --accent: #2f9f70;
-  --accent-soft: rgba(59, 185, 132, 0.16);
-  --text-on-accent: #f8fff9;
+  --forest: var(--v2-brand, var(--pc-accent, #2F54EB));
+  --gold: var(--v2-brand, var(--pc-accent, #2F54EB));
+  --burgundy: var(--v2-red, var(--down));
+  --hairline: var(--v2-line, var(--border-strong));
 }
 
 html[data-theme='dark'] .ivory-shell :where(.van-dialog, .van-popup, .van-picker, .van-action-sheet, .van-dropdown-menu__bar, .van-dropdown-item__content) {
@@ -219,13 +214,14 @@ body {
   width: 100%;
   height: 100%;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--type-body);
+  font-weight: var(--weight-regular);
   background-color: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow: hidden;
-  letter-spacing: -0.005em;
+  letter-spacing: normal;
 }
 
 #app {
@@ -286,7 +282,7 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
-.ivory-shell :where(.segmented, .dual-segment, .segments, .picker-tabs, .market-tabs, .mandate-control, .status-tabs, .mode-tabs, .order-kind, .side-input-mode, [role='tablist']) > :where(button.active, button[aria-pressed='true'], button[aria-selected='true']) {
+.ivory-shell :where(.segmented, .dual-segment, .segments, .picker-tabs, .market-tabs, .mandate-control, .status-tabs, .mode-tabs, .order-kind, .side-input-mode, [role='tablist']):not(:where(.notification-filters)) > :where(button.active, button[aria-pressed='true'], button[aria-selected='true']) {
   border-color: transparent !important;
   background: color-mix(in srgb, var(--v2-brand) 10%, var(--v2-surface)) !important;
   color: var(--v2-brand-strong) !important;
@@ -294,8 +290,8 @@ textarea {
   outline: 0 !important;
 }
 
-.ivory-shell :where(.segmented, .dual-segment, .segments, .picker-tabs, .market-tabs, .mandate-control, .status-tabs, .mode-tabs, .order-kind, .side-input-mode, [role='tablist']) > :where(button.active, button[aria-pressed='true'], button[aria-selected='true'])::after,
-.ivory-shell :where(.segmented, .dual-segment, .segments, .picker-tabs, .market-tabs, .mandate-control, .status-tabs, .mode-tabs, .order-kind, .side-input-mode, [role='tablist']) > :where(button.active, button[aria-pressed='true'], button[aria-selected='true'])::before {
+.ivory-shell :where(.segmented, .dual-segment, .segments, .picker-tabs, .market-tabs, .mandate-control, .status-tabs, .mode-tabs, .order-kind, .side-input-mode, [role='tablist']):not(:where(.notification-filters)) > :where(button.active, button[aria-pressed='true'], button[aria-selected='true'])::after,
+.ivory-shell :where(.segmented, .dual-segment, .segments, .picker-tabs, .market-tabs, .mandate-control, .status-tabs, .mode-tabs, .order-kind, .side-input-mode, [role='tablist']):not(:where(.notification-filters)) > :where(button.active, button[aria-pressed='true'], button[aria-selected='true'])::before {
   display: none !important;
 }
 
@@ -303,6 +299,8 @@ textarea {
  * VANT OVERRIDES
  * ============================================================== */
 :root:root {
+  --van-base-font: var(--font-sans);
+  --van-nav-bar-title-font-size: var(--type-nav-title);
   --van-primary-color: var(--accent);
   --van-background: var(--bg);
   --van-background-2: var(--bg-elevated);
@@ -318,9 +316,9 @@ textarea {
   --van-cell-background: transparent;
   --van-cell-text-color: var(--text);
   --van-cell-value-color: var(--text-2);
-  --van-button-primary-background: var(--accent);
-  --van-button-primary-border-color: var(--accent);
-  --van-button-primary-color: var(--text-on-accent);
+  --van-button-primary-background: var(--action-color);
+  --van-button-primary-border-color: var(--action-color);
+  --van-button-primary-color: var(--text-on-action);
   --van-loading-spinner-color: var(--accent);
   --van-empty-description-color: var(--text-3);
   --van-search-background: transparent;
@@ -451,15 +449,20 @@ textarea {
 :where(.van-empty__description) { color: var(--text-3) !important; }
 
 :where(.van-button--primary) {
-  background: var(--accent) !important;
+  background: var(--action-color) !important;
   border: none !important;
-  color: var(--text-on-accent) !important;
-  font-weight: 700;
+  color: var(--text-on-action) !important;
+  font-weight: 600;
 }
 :where(.van-button--default, .van-button--plain) {
   background: var(--surface-raised) !important;
   border-color: var(--border-strong) !important;
   color: var(--text) !important;
+}
+:where(.van-button--primary.van-button--plain) {
+  background: transparent !important;
+  border: 1px solid var(--action-color) !important;
+  color: var(--accent-ink) !important;
 }
 :where(.van-button--danger) {
   background: var(--down) !important;

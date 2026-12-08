@@ -4,7 +4,7 @@
       <div><strong>{{ $t('broker_mobile.stockOrder') }}</strong><small>{{ displaySymbol }} · {{ currency }}</small></div>
       <button type="button" :disabled="busy || brokerBusy" :aria-label="$t('chart_trade.select_account')" @click="pickerOpen=true">
         <ExchangeLogo :exchange="selectedCredential?.exchange_id || ''" :size="24" />
-        <span>{{ selectedCredential ? accountLabel(selectedCredential) : $t('chart_trade.select_account') }}</span>
+        <span class="account-name">{{ selectedCredential ? accountLabel(selectedCredential) : $t('chart_trade.select_account') }}</span>
         <van-icon name="arrow" />
       </button>
     </header>
@@ -14,7 +14,7 @@
       <span>{{ $t('broker_mobile.noStockAccount') }}</span>
       <van-button size="small" type="primary" @click="$router.push('/profile/credentials/new')">{{ $t('account_ui.connectAction') }}</van-button>
     </div>
-    <AlpacaTradePanel v-else-if="selectedCredential?.exchange_id === 'alpaca'" :key="selectedCredential.id" :credential-id="selectedCredential.id" :symbol="displaySymbol" :chart-price="chartPrice" embedded @busy-change="brokerBusy=$event" />
+    <AlpacaTradePanel ref="alpacaPanel" v-else-if="selectedCredential?.exchange_id === 'alpaca'" :key="selectedCredential.id" :credential-id="selectedCredential.id" :symbol="displaySymbol" :chart-price="chartPrice" embedded @busy-change="brokerBusy=$event" />
     <template v-else>
       <div class="account-strip">
         <div><span>{{ $t('profile_detail.equity') }}</span><strong>{{ amount(account?.equity) }} {{ accountCurrency }}</strong></div>
@@ -22,12 +22,13 @@
         <div v-if="selectedCredential?.exchange_id === 'forthright'"><span>{{ $t('brokerAccounts.forthright.nativeCash') }}</span><strong>{{ amount(account?.available_cash) }} {{ currency }}</strong></div>
       </div>
 
-      <div class="stock-ticket">
-        <div class="order-kinds">
-          <button v-for="type in ['market','limit']" :key="type" :class="{active:form.orderType===type}" :disabled="busy" @click="form.orderType=type">{{ $t(type==='market'?'chart_trade.order_market':'chart_trade.order_limit') }}</button>
+      <div ref="orderForm" class="stock-ticket" tabindex="-1">
+        <div class="order-kinds direction-tabs" :aria-label="$t('chart_workspace.direction')">
+          <button v-for="side in ['buy','sell']" :key="side" :class="[side,{active:activeOrderSide===side}]" :aria-pressed="activeOrderSide===side" :disabled="busy || brokerBusy" @click="activeOrderSide=side">{{ $t('chart_trade.'+side) }}</button>
         </div>
-        <div v-if="!isHKStock" class="order-kinds">
-          <button v-for="mode in ['quantity','amount']" :key="mode" :class="{active:form.inputMode===mode}" :disabled="busy" @click="form.inputMode=mode">{{ $t(mode==='quantity'?'chart_trade.by_quantity':'chart_trade.by_amount') }}</button>
+        <div class="stock-order-options" :class="{single:isHKStock}">
+          <TradeOptionPicker v-model="form.orderType" :label="$t('chart_workspace.orderType')" :disabled="busy" :options="[{value:'market',label:$t('chart_trade.order_market')},{value:'limit',label:$t('chart_trade.order_limit')}]"/>
+          <TradeOptionPicker v-if="!isHKStock" v-model="form.inputMode" align="end" :label="$t('chart_workspace.inputMode')" :disabled="busy" :options="[{value:'quantity',label:$t('chart_trade.by_quantity')},{value:'amount',label:$t('chart_trade.by_amount')}]"/>
         </div>
         <label v-if="isHKStock || form.inputMode==='quantity'"><span>{{ $t(isHKStock ? 'tradingUnits.lots' : 'broker_mobile.quantity') }}</span><input v-model="form.quantity" type="number" min="0" :step="isHKStock ? 1 : 10 ** -quantityPrecision" :inputmode="quantityPrecision === 0 ? 'numeric' : 'decimal'" :disabled="busy" /></label>
         <label v-else><span>{{ $t('chart_trade.amount') }} ({{ currency }})</span><input v-model="form.notional" type="number" min="0" step="0.01" inputmode="decimal" :disabled="busy" /></label>
@@ -48,8 +49,8 @@
           </template>
         </template>
         <div class="order-actions">
-          <button class="buy" :disabled="!canSubmit" @click="submit('buy')">{{ $t('account_ui.preview') }} · {{ $t('chart_trade.buy') }}</button>
-          <button class="sell" :disabled="!canSubmit" @click="submit('sell')">{{ $t('account_ui.preview') }} · {{ $t('chart_trade.sell') }}</button>
+          <button v-show="activeOrderSide==='buy'" class="buy" :disabled="!canSubmit" @click="submit('buy')">{{ $t('account_ui.preview') }} · {{ $t('chart_trade.buy') }}</button>
+          <button v-show="activeOrderSide==='sell'" class="sell" :disabled="!canSubmit" @click="submit('sell')">{{ $t('account_ui.preview') }} · {{ $t('chart_trade.sell') }}</button>
         </div>
       </div>
 
@@ -116,6 +117,7 @@ import { buildStockOrder, validateStockOrder, stockQuantityPrecision, STOCK_OPEN
 import '@/styles/order-review.css'
 import ExchangeLogo from '@/components/ExchangeLogo.vue'
 import AlpacaTradePanel from '@/components/AlpacaTradePanel.vue'
+import TradeOptionPicker from '@/components/TradeOptionPicker.vue'
 import { alpacaApi, brokerApi, credentialsApi } from '@/api'
 import { useCredentialsStore } from '@/stores'
 import { brokerCurrency, isDirectOpenApiBroker, US_STOCK_BROKER_IDS, HK_STOCK_BROKER_IDS } from '@/constants/exchanges'
@@ -125,14 +127,14 @@ const OPEN_STATUSES = STOCK_OPEN_STATUSES
 
 export default {
   name: 'StockTradePanel',
-  components: { ExchangeLogo, AlpacaTradePanel },
+  components: { ExchangeLogo, AlpacaTradePanel, TradeOptionPicker },
   props: {
     market: { type: String, default: 'USStock' },
     symbol: { type: String, default: '' },
     chartPrice: { type: Number, default: null }
   },
   data() {
-    return { lotRule: null, account: null, positions: [], orders: [], history: [], ready: false, review: null, reviewOpen: false, reviewResolver: null, disposed: false, error: '', busy: false, brokerBusy: false, pickerOpen: false, tab: 'positions', selectedCredentialId: null, form: { quantity: '', notional: '', inputMode: 'quantity', price: '', orderType: 'market', riskEnabled: false, tpPrice: '', slPrice: '', trailingPercent: '' } }
+    return { activeOrderSide: 'buy', lotRule: null, account: null, positions: [], orders: [], history: [], ready: false, review: null, reviewOpen: false, reviewResolver: null, disposed: false, error: '', busy: false, brokerBusy: false, pickerOpen: false, tab: 'positions', selectedCredentialId: null, form: { quantity: '', notional: '', inputMode: 'quantity', price: '', orderType: 'market', riskEnabled: false, tpPrice: '', slPrice: '', trailingPercent: '' } }
   },
   computed: {
     protectionCapabilities() { return protectionCapabilities(this.selectedCredential?.exchange_id,this.market,this.form.orderType) },
@@ -172,11 +174,18 @@ export default {
   },
   beforeUnmount() { this.disposed = true; this.resolveReview(false) },
   methods: {
+    async openOrder(side) {
+      if (this.busy || this.brokerBusy || !['buy', 'sell'].includes(side)) return
+      this.activeOrderSide = side
+      await this.$nextTick()
+      if (this.$refs.alpacaPanel) this.$refs.alpacaPanel.openOrder(side)
+      else this.$refs.orderForm?.focus({ preventScroll: true })
+    },
     buildOrder(side) { return buildStockOrder({symbol: this.displaySymbol, market: this.market, broker: this.selectedCredential?.exchange_id, side, form: this.form, referencePrice: this.chartPrice, lotSize: this.lotSize}) },
     validateOrder(payload) { return validateStockOrder(payload, {broker: this.selectedCredential?.exchange_id, account: this.account, positions: this.symbolPositions, orders: this.symbolOrders, ready: this.ready, lotSize: this.lotSize}) },
     resolveReview(confirmed) { this.reviewOpen = false; const resolve = this.reviewResolver; this.reviewResolver = null; resolve?.(confirmed) },
     openReview(payload) { this.review = {...payload, account: this.accountLabel(this.selectedCredential), currency: this.currency, lotSize: this.lotSize, inputMode: this.form.inputMode}; this.reviewOpen = true; return new Promise(resolve => { this.reviewResolver = resolve }) },
-    prepareSell(row) { this.form.inputMode = 'quantity'; const available = Number(row.salable_qty ?? row.available_qty ?? row.quantity) || 0; this.form.quantity = String(this.isHKStock ? (this.lotSize ? Math.floor(available / this.lotSize) : 0) : available); this.form.notional = ''; this.error = ''; this.$nextTick(() => this.$el.querySelector('.stock-ticket')?.scrollIntoView({block:'center', behavior:'smooth'})) },
+    prepareSell(row) { this.activeOrderSide = 'sell'; this.form.inputMode = 'quantity'; const available = Number(row.salable_qty ?? row.available_qty ?? row.quantity) || 0; this.form.quantity = String(this.isHKStock ? (this.lotSize ? Math.floor(available / this.lotSize) : 0) : available); this.form.notional = ''; this.error = ''; this.$nextTick(() => this.$el.querySelector('.stock-ticket')?.scrollIntoView({block:'center', behavior:'smooth'})) },
     async loadHistory() {
       if (this.busy) return
       this.tab = 'history'; this.busy = true
@@ -291,3 +300,56 @@ export default {
 .account-strip div{border:0;border-radius:0;background:transparent;padding:10px 0;min-width:0}.account-strip div:last-child:nth-child(odd){grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding-top:0}.account-strip strong{overflow-wrap:anywhere;font-variant-numeric:tabular-nums;font-weight:600}.account-strip div:last-child:nth-child(odd) strong{margin:0}
 .stock-ticket{padding:12px;border-radius:10px}.stock-ticket label{grid-template-columns:84px minmax(0,1fr)}.stock-ticket input{box-sizing:border-box;min-width:0;min-height:40px}.stock-terminal nav{grid-template-columns:1fr 1fr 1fr 36px;gap:4px}.stock-terminal nav button{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;font-size:12px;min-height:36px}.stock-terminal nav button.active{border-bottom-color:var(--accent);background:transparent}.stock-records article>div{align-items:center;font-size:12px}.stock-records article>div span{text-align:right;overflow-wrap:anywhere}.stock-records article{border-radius:8px}.stock-records dl{gap:8px}.stock-records .cancel{min-height:36px}
 </style>
+
+<style scoped>
+.stock-terminal { grid-template-columns: minmax(0,1fr); gap: 10px; padding-top: 8px; font-family: var(--font-sans); }
+.stock-terminal > header { min-width: 0; flex-wrap: nowrap; align-items: center; gap: 12px; }
+.stock-terminal > header > div { flex: 0 0 auto; min-width: 72px; }
+.stock-terminal > header strong { font-size: 14px; font-weight: 600; }
+.stock-terminal > header button { flex: 1; justify-content: flex-end; max-width: none; font-size: 11px; }
+.stock-terminal > header .account-name { flex: 0 1 auto; min-width: 0; }
+.account-strip { gap: 8px 16px; padding: 10px 12px; border: 0; border-radius: 8px; background: var(--v2-surface-2); }
+.account-strip div { padding: 0; }
+.account-strip span { font-size: 10px; }
+.account-strip strong { margin-top: 4px; font-size: 12px; font-weight: 500; }
+.account-strip div:last-child:nth-child(odd) { padding-top: 6px; border-top: 1px solid var(--v2-line); }
+.account-strip div:last-child:nth-child(odd) strong { font-size: 11px; }
+.stock-ticket { min-width: 0; grid-template-columns: minmax(0,1fr); gap: 10px; padding: 0; border: 0; background: transparent; outline: none; }
+.order-kinds { gap: 2px; padding: 2px; border-radius: 7px; background: var(--v2-surface-2); }
+.order-kinds button { min-width: 0; min-height: 36px; padding: 4px 2px; border: 0; border-radius: 5px; background: transparent; font-size: 11px; }
+.order-kinds button.active { color: var(--accent-ink); background: var(--accent-soft); }
+.stock-ticket label { font-size: 12px; }
+.stock-ticket input { min-height: 42px; padding: 8px 10px; border-radius: 7px; background: var(--v2-surface-2); font-size: 16px; }
+.ticket-estimate { padding: 2px 0; font-size: 11px; }
+.ticket-estimate strong { font-weight: 500; }
+.stock-ticket .order-actions { grid-template-columns: 1fr; }
+.stock-ticket .order-actions button { font-size: 13px; font-weight: 600; }
+.stock-ticket .direction-tabs button { min-height: 36px; font-size: 13px; }
+.stock-ticket .direction-tabs .buy.active, .order-actions .buy { background: #087e68; border-color: #087e68; color: #fff; }
+.stock-ticket .direction-tabs .sell.active, .order-actions .sell { background: #b82435; border-color: #b82435; color: #fff; }
+.stock-terminal nav { gap: 12px; border-bottom: 1px solid var(--v2-line); }
+.stock-terminal nav button { min-height: 44px; padding-inline: 0; }
+.stock-terminal nav button.active { color: var(--accent-ink); border-bottom-color: var(--accent-ink); }
+.stock-records { gap: 0; }
+.stock-records article { padding: 10px 0; border: 0; border-bottom: 1px solid var(--v2-line); border-radius: 0; background: transparent; }
+.stock-records article > div strong { font-size: 13px; font-weight: 600; }
+.stock-records dl { gap: 6px 12px; margin-top: 8px; }
+.stock-records dt { font-size: 10px; }
+.stock-records dd { font-size: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stock-records .cancel { margin-top: 8px; padding: 0 12px; border: 1px solid var(--v2-line); border-radius: 6px; }
+.stock-records :deep(.van-empty__image) { width: 48px; height: 48px; }
+.stock-records :deep(.van-empty__description) { font-size: 12px; }
+.stock-terminal :deep(.stock-panel.embedded .account-summary) { gap: 16px; padding: 10px 12px; border-radius: 8px; background: var(--v2-surface-2); }
+.stock-terminal :deep(.stock-panel.embedded .account-summary strong) { margin-top: 4px; font-size: 13px; font-weight: 500; }
+.stock-terminal :deep(.stock-panel.embedded .stock-ticket) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 12px; }
+.stock-terminal :deep(.stock-panel.embedded .stock-ticket > *) { grid-column: 1 / -1; }
+.stock-terminal :deep(.stock-panel.embedded .segments) { margin-top: 0; padding: 2px; }
+.stock-terminal :deep(.stock-panel.embedded .segments button) { font-size: 11px; }
+.stock-terminal :deep(.stock-panel.embedded .van-field) { padding: 0; }
+.stock-terminal :deep(.stock-panel.embedded .van-field__body) { min-height: 42px; padding: 6px 10px; }
+.stock-terminal :deep(.stock-panel.embedded .estimate) { margin: 4px 0; font-size: 11px; }
+.stock-terminal :deep(.stock-panel.embedded .stock-rows article) { padding: 10px 0; }
+.stock-terminal :deep(.stock-panel.embedded .stock-rows .van-empty) { padding: 20px 0; }
+.stock-terminal :deep(.stock-panel.embedded .stock-rows .van-empty__image) { width: 48px; height: 48px; }
+</style>
+<style scoped src="./stock-order-options.css"></style>

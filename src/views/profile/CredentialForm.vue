@@ -582,7 +582,7 @@ export default {
   border-radius: 12px;
   background: var(--surface-deep);
   border: 1px solid var(--border);
-  color: var(--accent);
+  color: var(--accent-ink);
   font: 700 12px/1.55 'SFMono-Regular', Consolas, monospace;
   word-break: break-all;
   white-space: pre-line;
@@ -683,9 +683,9 @@ export default {
 
 .save-button {
   border: 0 !important;
-  background: var(--accent) !important;
-  color: var(--text-on-accent) !important;
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 22%, transparent);
+  background: var(--action-color) !important;
+  color: var(--text-on-action) !important;
+  box-shadow: none;
 }
 
 .api-doc-card {
@@ -726,8 +726,8 @@ export default {
   padding: 8px 11px;
   font-size: 12px;
   font-weight: 800;
-  color: var(--text-on-accent);
-  background: var(--accent);
+  color: var(--text-on-action);
+  background: var(--action-color);
 }
 
 .switch-row {
@@ -776,7 +776,7 @@ export default {
 </style>
 
 <style scoped>
-.form-card,.egress-card{border-radius:12px;box-shadow:none;padding:16px}.section-icon.blue,.section-icon.violet,.section-icon.amber{background:var(--surface-raised);color:var(--text-2);border:1px solid var(--border)}.section-heading p{font-weight:400;font-size:12px}.section-title{font-weight:650}.egress-card{border-color:var(--border)}.credential-form-page :deep(.van-field__label){width:100%;white-space:nowrap;margin:0 0 7px;font-size:13px}.credential-form-page :deep(.van-field__body){padding:0 12px;min-height:44px;background:var(--surface-deep);border:1px solid var(--border);border-radius:8px}.credential-form-page :deep(.van-field:after){display:none}.form-actions{border:0;padding:0;box-shadow:none;background:transparent;gap:10px;grid-template-columns:1fr 1.35fr}.form-actions :deep(.van-button){border-radius:9px;font-weight:600;box-shadow:none}.api-doc-card{padding:10px;border-color:var(--border);background:var(--surface-raised);border-radius:8px}.api-doc-action{border-radius:7px;background:none;color:var(--accent);padding:8px 4px}.api-doc-copy p{font-size:11px}.copy-ip-button{flex-direction:row;width:72px;flex-basis:72px;background:var(--surface-raised);border-color:var(--border);color:var(--text-2)}.ip-box{color:var(--text);font-weight:500}.provider-picker{padding:20px 18px calc(20px + var(--safe-area-bottom))}.provider-picker h3{font-size:17px;margin:0 0 12px}.provider-picker button{width:100%;display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;border:0;border-bottom:1px solid var(--border);background:none;color:var(--text);font-size:15px;text-align:left}.provider-picker button>span:not(.exchange-logo){flex:1}.provider-picker small{color:var(--text-3);font-size:11px}
+.form-card,.egress-card{border-radius:12px;box-shadow:none;padding:16px}.section-icon.blue,.section-icon.violet,.section-icon.amber{background:var(--surface-raised);color:var(--text-2);border:1px solid var(--border)}.section-heading p{font-weight:400;font-size:12px}.section-title{font-weight:650}.egress-card{border-color:var(--border)}.credential-form-page :deep(.van-field__label){width:100%;white-space:nowrap;margin:0 0 7px;font-size:13px}.credential-form-page :deep(.van-field__body){padding:0 12px;min-height:44px;background:var(--surface-deep);border:1px solid var(--border);border-radius:8px}.credential-form-page :deep(.van-field:after){display:none}.form-actions{border:0;padding:0;box-shadow:none;background:transparent;gap:10px;grid-template-columns:1fr 1.35fr}.form-actions :deep(.van-button){border-radius:9px;font-weight:600;box-shadow:none}.api-doc-card{padding:10px;border-color:var(--border);background:var(--surface-raised);border-radius:8px}.api-doc-action{border-radius:7px;background:none;color: var(--accent-ink);padding:8px 4px}.api-doc-copy p{font-size:11px}.copy-ip-button{flex-direction:row;width:72px;flex-basis:72px;background:var(--surface-raised);border-color:var(--border);color:var(--text-2)}.ip-box{color:var(--text);font-weight:500}.provider-picker{padding:20px 18px calc(20px + var(--safe-area-bottom))}.provider-picker h3{font-size:17px;margin:0 0 12px}.provider-picker button{width:100%;display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;border:0;border-bottom:1px solid var(--border);background:none;color:var(--text);font-size:15px;text-align:left}.provider-picker button>span:not(.exchange-logo){flex:1}.provider-picker small{color:var(--text-3);font-size:11px}
 </style>
 
 <style scoped>.selected-provider{display:inline-flex;align-items:center;justify-content:flex-end;gap:7px}</style>

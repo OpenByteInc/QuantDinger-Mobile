@@ -3,13 +3,15 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import test from 'node:test'
 import { formatFuturesPrice, futuresPriceDecimals } from '../../src/utils/futuresPricePrecision.js'
+import { messageAiUsage } from '../../src/utils/aiUsageDisplay.js'
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
 function options(path) {
   const script = read(path).match(/<script>([\s\S]*?)<\/script>/)[1]
     .replace(/^import\s+[\s\S]*?\s+from\s+['"][^'"]+['"]\s*$/gm, '')
+    .replace(/^import\s+['"][^'"]+['"]\s*$/gm, '')
     .replace('export default', 'component =')
-  const scope = { formatFuturesPrice, SymbolPicker: {}, QuantCat: {}, ResearchChart: {} }
+  const scope = { ReportSummary: {}, formatFuturesPrice, messageAiUsage, SymbolPicker: {}, QuantCat: {}, ResearchChart: {}, AiModelPicker: {}, AiUsageReceipt: {}, ResearchDocuments: {}, ResearchTaskCard: {} }
   runInNewContext(script, scope)
   return scope.component
 }

@@ -10,10 +10,11 @@
       <div class="balance-strip" :aria-busy="balanceLoading"><div v-for="balance in accountSummary?.balances || []" :key="balance.currency || balance.ccy"><span>{{ $t('profile_detail.cash') }}</span><strong>{{ money(balance.cash) }} <small>{{ balance.currency || String(balance.ccy || '').replace(/^HK-/, '') }}</small></strong></div><div v-for="metric in ['available_funds','initial_margin','maintenance_margin']" :key="metric"><span>{{ $t('brokerAccounts.forthright.' + metric) }}</span><strong>{{ money(accountSummary?.[metric]) }} <small>{{ accountSummary?.currency }}</small></strong></div><button type="button" :disabled="balanceLoading || !credentialId" :aria-label="$t('common.refresh')" @click="loadBalance"><van-icon name="replay" /></button></div>
     </div>
     <div class="ticket-section">
+      <div class="order-segment direction-tabs" :aria-label="$t('chart_workspace.direction')"><button v-for="side in ['buy','sell']" :key="side" type="button" :class="[side,{active:activeOrderSide===side}]" :aria-pressed="activeOrderSide===side" :disabled="busy" @click="activeOrderSide=side">{{ $t('chart_trade.'+side) }}</button></div>
       <div class="order-segment"><button v-for="kind in ['limit','market']" :key="kind" type="button" :disabled="busy" :aria-pressed="orderType === kind" :class="{active:orderType===kind}" @click="orderType=kind">{{ $t(kind==='limit'?'chart_trade.order_limit':'chart_trade.order_market') }}</button></div>
       <div class="ticket-inputs"><label class="field-label">{{ $t('brokerAccounts.forthright.lots') }}<input v-model="quantity" type="number" min="1" step="1" inputmode="numeric" :disabled="busy"/></label><label v-if="orderType==='limit'" class="field-label">{{ $t('chart_trade.price') }}<span class="price-input"><input v-model="price" type="number" min="0" :step="selectedContract?.price_tick || 'any'" inputmode="decimal" :disabled="busy"/><small>{{ priceUnit }}</small></span></label></div>
       <p v-if="price && orderType==='limit' && selectedContract?.price_tick && !validFuturesOrder(selectedContract, 1, 'limit', price)" class="validation-note">{{ $t('brokerAccounts.forthright.priceStepHint',{tick:selectedContract.price_tick}) }}</p>
-      <div class="actions"><van-button type="primary" :disabled="!valid" :loading="busy" @click="submit('buy')">{{ $t('chart_trade.buy') }}</van-button><van-button type="danger" :disabled="!valid" :loading="busy" @click="submit('sell')">{{ $t('chart_trade.sell') }}</van-button></div>
+      <div class="actions"><van-button v-show="activeOrderSide==='buy'" class="buy" type="primary" :disabled="!valid" :loading="busy" @click="submit('buy')">{{ $t('chart_trade.buy') }}</van-button><van-button v-show="activeOrderSide==='sell'" class="sell" type="danger" :disabled="!valid" :loading="busy" @click="submit('sell')">{{ $t('chart_trade.sell') }}</van-button></div>
     </div>
     <van-button v-if="credentialId" class="records-button" block plain @click="$router.push(`/profile/credentials/${credentialId}`)">{{ $t('profile_detail.positions') }} / {{ $t('profile_detail.orders') }}<van-icon name="arrow"/></van-button>
     <van-popup v-model:show="pickerOpen" position="bottom" round closeable :style="{height:'70%'}" teleport="body"><div class="contracts-sheet"><h3>{{ $t('brokerAccounts.forthright.contract') }}</h3><van-search v-model="search" :placeholder="$t('common.search')"/><div class="contracts-list"><button v-for="item in visibleContracts" :key="item.prodCode" type="button" :class="{selected:contract===item.prodCode}" @click="selectContract(item)"><span><strong>{{ item.prodCode }}</strong><small>{{ item.prodName }}</small></span><span>{{ item.lastTradeDate }}<van-icon v-if="contract===item.prodCode" name="success"/></span></button><van-empty v-if="!visibleContracts.length" :description="$t('audit.noData')"/></div></div></van-popup>
@@ -34,6 +35,12 @@ const emit = defineEmits(['contract-change'])
 const pickerOpen = ref(false), search = ref('')
 const accounts = ref([]), credentialId = ref(null), contracts = ref([]), contract = ref(''), instrument = ref('')
 const quantity = ref('1'), price = ref(''), orderType = ref('limit'), busy = ref(false), error = ref('')
+const activeOrderSide = ref('buy')
+function openOrder(side) {
+  if (busy.value || !['buy', 'sell'].includes(side)) return
+  activeOrderSide.value = side
+}
+defineExpose({ openOrder })
 const accountSummary = ref(null), balanceLoading = ref(false), balanceError = ref('')
 const stopPolling = startVisiblePolling(loadBalance, { enabled: () => Boolean(credentialId.value) && !busy.value && !balanceLoading.value })
 onBeforeUnmount(stopPolling)
@@ -97,4 +104,9 @@ async function submit(side) {
 .ticket-error{display:flex;align-items:flex-start;gap:8px;border:1px solid var(--v2-line);border-left:3px solid var(--v2-red);border-radius:8px;padding:12px;margin-bottom:16px;background:var(--v2-surface);font-size:13px}.ticket-error>.van-icon{margin-top:2px;color:var(--v2-red)}.ticket-error strong{font-weight:600}.ticket-error p{margin:6px 0 0;line-height:1.6;overflow-wrap:anywhere;white-space:pre-line;color:var(--v2-muted)}.records-button{margin-top:16px;border-radius:8px;background:var(--v2-surface);color:var(--v2-text);border-color:var(--v2-line)}.records-button .van-icon{margin-left:8px}
 .contracts-sheet{display:flex;flex-direction:column;height:100%;padding:20px 0 max(16px,env(safe-area-inset-bottom));background:var(--v2-bg);color:var(--v2-text)}.contracts-sheet h3{margin:0 20px 12px;font-size:17px}.contracts-list{overflow:auto;padding:0 16px}.contracts-list button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:16px 8px;border:0;border-bottom:1px solid var(--v2-line);background:transparent;color:var(--v2-text)}.contracts-list strong,.contracts-list small{display:block}.contracts-list small{margin-top:4px;color:var(--v2-muted)}.contracts-list button>span:last-child{font-size:11px;color:var(--v2-muted)}.contracts-list .selected{background:var(--v2-surface-2)}.contracts-list .van-icon{margin-left:8px;color:var(--v2-brand)}
 @media(max-width:360px){.futures-panel,.ticket-section{padding:12px}.ticket-inputs{grid-template-columns:1fr}}
+</style>
+
+<style scoped>
+.direction-tabs .buy.active, .actions .buy { background: #087e68; border-color: #087e68; color: #fff; }
+.direction-tabs .sell.active, .actions .sell { background: #b82435; border-color: #b82435; color: #fff; }
 </style>

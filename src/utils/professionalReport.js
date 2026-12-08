@@ -124,7 +124,8 @@ export function professionalReportEnvelope(value) {
       llm_time_ms: payload.llm_time_ms,
       data_collection_time_ms: payload.data_collection_time_ms
     },
-    billing: payload.billing || null
+    billing: payload.billing || null,
+    ai_usage: payload.ai_usage || value.ai_usage || null
   }
 }
 
@@ -156,6 +157,24 @@ export function reportRiskReward(value) {
   const report = professionalReportArtifact(value)
   const plan = report?.risk_plan || {}
   return plan.net_risk_reward ?? plan.gross_risk_reward ?? null
+}
+
+export function reportHasTradingLevels(value) {
+  const riskPlan = professionalReportArtifact(value)?.risk_plan || {}
+  const plan = riskPlan.candidate_setup || riskPlan
+  return ['entry_price', 'stop_loss', 'take_profit', 'net_risk_reward', 'gross_risk_reward'].some(key => {
+    const number = plan[key]
+    return number !== null && number !== undefined && number !== '' && Number.isFinite(Number(number))
+  })
+}
+
+export function reportSummarySegments(value) {
+  const text = String(value || '').trim()
+  const parts = text.split(/\s*(?:\||[;；])\s*(?=(?:~|约)?\s*\d+\s*(?:h|d|w|m|小时|天|周|月)\s*[:：])/i)
+  if (parts.length < 2) return []
+  const matches = parts.map(part => part.match(/^((?:~|约)?\s*\d+\s*(?:h|d|w|m|小时|天|周|月))\s*[:：]\s*(.+)$/is))
+  if (matches.some(match => !match)) return []
+  return matches.map(([, label, text]) => ({ label, text }))
 }
 
 export function reportHasRiskRewardWarning(value) {

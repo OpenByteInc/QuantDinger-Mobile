@@ -2,6 +2,8 @@
   <div class="v2-page profile-page">
     <van-button v-if="failed" block @click="loadData">{{ t('audit.loadFailed') }}</van-button>
     <header class="profile-top">
+      <h1>{{ t('v2.profile.title') }}</h1>
+      <div class="profile-tools">
       <button class="profile-theme-toggle" type="button" :aria-label="t('sidebar.theme_toggle')" @click="settingsStore.toggleTheme()">
         <svg v-if="settingsStore.theme === 'dark'" class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="4"/>
@@ -12,6 +14,7 @@
         </svg>
       </button>
       <button class="profile-notifications" type="button" :aria-label="t('profile.notifications')" @click="router.push('/profile/notifications')"><van-icon name="envelop-o"/><span v-if="notificationStore.unreadCount">{{ notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount }}</span></button>
+      </div>
     </header>
     <section class="identity">
       <button class="identity-avatar" type="button" @click="router.push('/profile/account')"><img :src="avatarUrl" :alt="displayName" @error="onAvatarError"></button>
@@ -24,9 +27,16 @@
       </div>
     </section>
     <section class="stats v2-card"><button @click="router.push('/profile/credits')"><span>{{ t('v2.profile.points') }}</span><strong>{{ formatNumber(billing.credits) }}</strong></button><button @click="router.push({path:'/market/my-purchases',query:{asset_type:'script_template'}})"><span>{{ t('v2.profile.boughtStrategies') }}</span><strong>{{ purchaseCount }}</strong></button><button @click="router.push({path:'/market/my-purchases',query:{asset_type:'indicator'}})"><span>{{ t('v2.profile.boughtIndicators') }}</span><strong>{{ indicatorCount }}</strong></button></section>
-    <button class="account v2-card" @click="router.push('/profile/credentials')"><ExchangeLogo :exchange="primaryCredential?.exchange_id || ''" :size="48" /><span><strong>{{ t('v2.profile.broker') }}</strong><b>{{ primaryCredential?.name || t('audit.noAccount') }}</b><small>{{ primaryCredential?.exchange_id || t('v2.profile.notConnected') }}</small></span><van-icon name="arrow"/></button>
+    <button class="account v2-card" type="button" @click="router.push('/profile/credentials')">
+      <span class="account-logo"><ExchangeLogo v-if="primaryCredential" :exchange="primaryCredential.exchange_id || ''" :size="28" /><van-icon v-else name="credit-pay" /></span>
+      <span class="account-copy">
+        <span class="account-heading"><span>{{ t('v2.profile.broker') }}</span><small v-if="primaryProvider" :title="primaryProvider">{{ primaryProvider }}</small></span>
+        <strong :title="primaryCredential?.name || primaryProvider">{{ primaryCredential?.name || primaryProvider || t('v2.profile.notConnected') }}</strong>
+      </span>
+      <van-icon name="arrow"/>
+    </button>
 
-    <section v-for="group in menuGroups" :key="group.title" class="menu-block"><h2>{{ group.title }}</h2><div class="menu-list v2-card"><button v-for="item in group.items" :key="item.path||item.key" @click="handleMenu(item)"><i class="menu-icon"><van-icon :name="item.icon"/></i><span>{{ item.label }}</span><em v-if="item.meta">{{ item.meta }}</em><van-icon name="arrow"/></button></div></section>
+    <div class="menu-list v2-card"><button v-for="item in menuItems" :key="item.path" @click="handleMenu(item)"><i class="menu-icon"><van-icon :name="item.icon"/></i><span>{{ item.label }}</span><em v-if="item.meta">{{ item.meta }}</em><van-icon name="arrow"/></button></div>
     <van-button class="logout-button" block plain @click="logout">{{ t('profile.logout') }}</van-button>
   </div>
 </template>
@@ -40,17 +50,28 @@ import { SUPPORTED_LOCALES } from '@/locales'
 import { useNotificationStore,useSettingsStore,useUserStore } from '@/stores'
 import { showConfirmDialog } from 'vant'
 import ExchangeLogo from '@/components/ExchangeLogo.vue'
+import { EXCHANGE_BRANDS } from '@/constants/exchanges'
 import { getAssetType } from '@/utils/marketRoutes'
 import { maskEmail } from '@/utils/privacy'
 import logoUrl from '@/assets/slogo.png'
 defineOptions({name:'ProfileV2'})
 const {t}=useI18n(); const router=useRouter(); const route=useRoute(); const userStore=useUserStore(); const settingsStore=useSettingsStore(); const notificationStore=useNotificationStore(); const billing=reactive({credits:0,is_vip:false,vip_expires_at:null}); const credentials=ref([]); const primaryCredential=computed(()=>credentials.value[0]); const mfa=ref(null);const failed=ref(false); const credentialCount=ref(0); const purchaseCount=ref(0); const indicatorCount=ref(0); const emailVisible=ref(false);
+const primaryProvider = computed(() => {
+  const exchange = String(primaryCredential.value?.exchange_id || '').toLowerCase()
+  return EXCHANGE_BRANDS[exchange]?.name || exchange.toUpperCase()
+})
 const userInfo=computed(()=>userStore.userInfo); const displayName=computed(()=>userInfo.value?.nickname||userInfo.value?.username||t('v2.profile.title')); const profileEmail=computed(()=>String(userInfo.value?.email||'').trim()); const displayedEmail=computed(()=>profileEmail.value?(emailVisible.value?profileEmail.value:maskEmail(profileEmail.value)):t('profile.account_subtitle')); const isVip=computed(()=>billing.is_vip||(billing.vip_expires_at&&new Date(billing.vip_expires_at).getTime()>Date.now())); const languageLabel=computed(()=>SUPPORTED_LOCALES.find(x=>x.value===settingsStore.locale)?.label||settingsStore.locale)
 const avatarUrl=computed(()=>{const raw=String(userInfo.value?.avatar||'').trim();if(!raw)return logoUrl;if(/^(https?:|data:|blob:)/i.test(raw))return raw;const base=getBaseUrl().replace(/\/$/,'');return raw.startsWith('/')?`${base}${raw}`:`${base}/${raw}`})
-const menuGroups=computed(()=>[
-  {title:t('v2.profile.assetsServices'),items:[{label:t('v2.profile.myPurchases'),icon:'cart-o',path:'/market/my-purchases'},{label:t('v2.profile.pointsMember'),icon:'gem-o',path:'/profile/credits'},{label:t('profile.credits_recharge'),icon:'balance-pay',path:'/profile/credits'}]},
-  {title:t('v2.profile.security'),items:[{label:t('v2.profile.accountSecurity'),icon:'shield-o',path:'/profile/security'},{label:t('v2.profile.mfa'),icon:'scan',path:'/profile/mfa',meta:mfa.value===null?'—':t(mfa.value?'profile.enabled':'profile.disabled')},{label:t('v2.profile.loginLog'),icon:'records-o',path:'/profile/login-logs'}]},
-  {title:t('v2.profile.preferenceSupport'),items:[{label:t('v2.profile.notification'),icon:'envelop-o',path:'/profile/notification-settings'},{label:t('v2.profile.languageTheme'),icon:'setting-o',path:'/profile/language',meta:languageLabel.value},{label:t('profile.referral'),icon:'friends-o',path:'/profile/referral'},{label:t('v2.profile.about'),icon:'info-o',path:'/profile/about'}]}
+const menuItems=computed(()=>[
+  {label:t('v2.profile.myPurchases'),icon:'cart-o',path:'/market/my-purchases'},
+  {label:t('v2.profile.pointsMember'),icon:'gem-o',path:'/profile/credits'},
+  {label:t('v2.profile.accountSecurity'),icon:'shield-o',path:'/profile/security'},
+  {label:t('v2.profile.mfa'),icon:'scan',path:'/profile/mfa',meta:mfa.value===null?'—':t(mfa.value?'profile.enabled':'profile.disabled')},
+  {label:t('v2.profile.loginLog'),icon:'records-o',path:'/profile/login-logs'},
+  {label:t('v2.profile.notification'),icon:'envelop-o',path:'/profile/notification-settings'},
+  {label:t('v2.profile.languageTheme'),icon:'setting-o',path:'/profile/language',meta:languageLabel.value},
+  {label:t('profile.referral'),icon:'friends-o',path:'/profile/referral'},
+  {label:t('v2.profile.about'),icon:'info-o',path:'/profile/about'}
 ])
 onActivated(loadData)
 async function loadData(){failed.value=false;const r=await Promise.allSettled([userApi.getProfile(),credentialsApi.list(),loadPurchases(),strategyApi.getUnreadNotificationCount(),userApi.getMfaStatus()]);failed.value=r.some(x=>x.status==='rejected');if(r[0].status==='fulfilled'){const p=r[0].value.data;userStore.setUserInfo(p);Object.assign(billing,p?.billing||{})}if(r[1].status==='fulfilled'){credentials.value=r[1].value.data||[];credentialCount.value=credentials.value.length};if(r[2].status==='fulfilled'){const data=r[2].value.data;purchaseCount.value=(data?.items||[]).filter(x=>getAssetType(x)==='script_template').length;indicatorCount.value=(data?.items||[]).filter(x=>getAssetType(x)==='indicator').length}if(r[3].status==='fulfilled')notificationStore.setUnreadCount(r[3].value.data);if(r[4].status==='fulfilled')mfa.value=Boolean(r[4].value.data?.enabled)}
@@ -60,106 +81,52 @@ function handleMenu(item){router.push(item.path)} function formatNumber(v){retur
 </script>
 
 <style scoped>
-.profile-page{padding-top:calc(26px + var(--safe-area-top))}.identity{display:grid;grid-template-columns:58px 1fr;gap:13px;align-items:center;margin:22px 2px 14px}.identity img{width:58px;height:58px;border-radius:50%;object-fit:cover;background:color-mix(in srgb,var(--v2-brand) 20%,var(--v2-surface))}.identity h2{margin:0;font-size:20px}.identity h2 span{display:inline-flex;align-items:center;gap:4px;margin-left:7px;padding:5px 10px;border-radius:99px;background:color-mix(in srgb,var(--v2-brand) 32%,var(--v2-surface));font-size:11px;font-weight:600}.identity p{margin:5px 0 0;color:var(--v2-muted);font-size:14px}.stats{display:grid;grid-template-columns:repeat(3,1fr);padding:13px 0}.stats button{min-height:54px;border:0;background:transparent;color:var(--v2-text)}.stats button+button{border-left:1px solid var(--v2-line)}.stats span,.stats strong{display:block}.stats span{color:var(--v2-muted);font-size:11px}.stats strong{margin-top:5px;font-size:23px}.account{width:100%;display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;margin-top:10px;padding:13px;color:var(--v2-text);text-align:left}.exchange{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:var(--v2-brand);color:white;font-size:28px;font-weight:900}.account>span:nth-child(2){min-width:0}.account strong,.account b,.account small{display:block}.account strong{font-size:16px}.account b{margin-top:3px;font-size:12px;font-weight:500}.account em{color:var(--v2-green);font-style:normal}.account small{margin-top:3px;color:var(--v2-muted)}.menu-block h2{margin:17px 2px 7px;color:var(--v2-muted);font-size:13px;font-weight:500}.menu-list{overflow:hidden}.menu-list button{width:100%;height:50px;display:grid;grid-template-columns:31px 1fr auto auto;gap:8px;align-items:center;padding:0 13px;border:0;border-bottom:1px solid var(--v2-line);background:transparent;color:var(--v2-text);text-align:left}.menu-list button:last-child{border-bottom:0}.menu-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;background:color-mix(in srgb,var(--v2-muted) 9%,transparent);color:var(--v2-muted);font-size:18px;font-style:normal}.menu-list span{font-size:14px}.menu-list em{color:var(--v2-muted);font-size:12px;font-style:normal}.menu-list button>.van-icon:last-child{color:var(--v2-muted)}
-</style>
-
-<style scoped>
-.profile-page.profile-page { padding: calc(16px + var(--safe-area-top)) 16px 34px; }
-.profile-page .profile-top { top: calc(16px + var(--safe-area-top)); right: 16px; }
-.profile-page .profile-notifications { border: 0; border-radius: 0; }
-.profile-page .identity { margin-bottom: 24px; }
-.profile-page .identity-avatar, .profile-page .identity img { border-radius: 50%; }
-.profile-page .identity-avatar { border-color: #b08a42; }
-.profile-page .identity h2 { font-family: var(--font-sans); font-size: 22px; font-weight: 680; }
-.identity h2 span { border-color: #b08a42; color: #8b6526; }
-.stats { padding: 16px 0; border-block: 1px solid var(--v2-line); border-inline: 0; border-radius: 0; }
-.stats strong { font-family: var(--font-sans); color: var(--v2-text); }
-.account { min-height: 86px; margin-top: 22px; padding: 15px 0; border: 0; border-block: 1px solid var(--v2-line); border-radius: 0; box-shadow: none; }
-.account strong { font-family: var(--font-sans); font-size: 17px; }
-.menu-block h2 { margin: 28px 0 8px; padding-left: 10px; border-left: 3px solid #b08a42; color: var(--v2-text); font-size: 15px; }
-.menu-list { border: 0; border-top: 1px solid var(--v2-line); border-radius: 0; }
-.menu-list button { height: 56px; padding: 0; border-bottom-color: var(--v2-line); }
-.menu-icon { color: #8b6526; }
-.profile-page .logout-button { margin-top: 32px; border-radius: 0; border-color: var(--v2-line); color: var(--v2-red); background: transparent; }
-</style>
-
-<style scoped>
-.profile-page.profile-page { padding: calc(16px + var(--safe-area-top)) 12px 32px; }
-.profile-page .profile-top { top: calc(12px + var(--safe-area-top)); right: 12px; }
-.profile-page .profile-notifications { width: 40px; height: 40px; border: 1px solid var(--v2-line); border-radius: 10px; color: var(--v2-muted); font-size: 20px; }
-.profile-page .identity { min-height: 56px; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; margin: 0 52px 20px 0; }
-.profile-page .identity-avatar, .profile-page .identity img { width: 56px; height: 56px; }
-.profile-page .identity-avatar { border: 1px solid var(--v2-line); }
-.profile-page .identity h2 { font-size: 21px; font-weight: 500; letter-spacing: -.01em; }
-.identity h2 span { padding: 3px 6px; border: 1px solid var(--v2-line); border-radius: 5px; background: transparent; font-size: 10px; font-weight: 500; }
-.identity-email { font-size: 13px; }
-.stats { padding: 12px 0; border-radius: 14px; }
-.stats button { min-height: 60px; }
-.stats span { font-size: 11px; }
-.stats strong { margin-top: 6px; font-size: 24px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.account { min-height: 80px; grid-template-columns: 44px 1fr auto; margin-top: 12px; padding: 16px; border-radius: 14px; box-shadow: none; }
-.account :deep(.exchange-logo) { width: 44px; height: 44px; }
-.account strong { font-size: 15px; font-weight: 500; }
-.account b { margin-top: 4px; font-size: 12px; font-weight: 400; }
-.menu-block h2 { margin: 24px 2px 8px; font-size: 12px; font-weight: 500; }
-.menu-list { border-radius: 14px; }
-.menu-list button { height: 52px; grid-template-columns: 24px 1fr auto 16px; gap: 10px; padding: 0 14px; }
-.menu-icon { width: 24px; height: 24px; border-radius: 0; background: transparent; color: var(--v2-muted); font-size: 17px; }
-.menu-list span { font-size: 14px; }
-.profile-page .logout-button { height: 44px; margin-top: 28px; border-radius: 9px; }
-</style>
-
-<style scoped>
-.profile-top{position:absolute;top:calc(16px + var(--safe-area-top));right:16px;display:flex;justify-content:flex-end}.profile-page{position:relative;padding-top:calc(16px + var(--safe-area-top))}.identity{min-height:58px;margin:0 54px 18px 2px;grid-template-columns:58px minmax(0,1fr);gap:13px}.identity-avatar,.identity-name,.identity-email{padding:0;border:0;background:transparent;color:var(--v2-text);text-align:left}.identity-avatar{width:58px;height:58px;border-radius:50%}.identity-copy{min-width:0;align-self:center}.identity-name{display:block;max-width:100%}.identity h2{overflow-wrap:anywhere}.identity-email-line{min-width:0;display:flex;align-items:center;gap:5px;margin-top:3px}.identity-email{min-width:0;max-width:100%;overflow:hidden;color:var(--v2-muted);font-size:14px;text-overflow:ellipsis;white-space:nowrap}.email-visibility{width:28px;height:28px;flex:0 0 28px;display:grid;place-items:center;padding:0;border:0;border-radius:8px;background:transparent;color:var(--v2-muted);font-size:17px}.profile-notifications{position:relative;display:grid;place-items:center;width:42px;height:42px;border:0;border-radius:12px;background:transparent;color:var(--v2-text);font-size:23px}.profile-notifications span{position:absolute;top:-3px;right:-3px;min-width:17px;padding:1px 4px;border-radius:10px;background:var(--v2-brand);color:var(--v2-on-brand);font-size:10px}.logout-button{margin-top:24px;border-radius:10px;height:46px}
-</style>
-
-<style scoped>
-.profile-page.profile-page { padding: calc(16px + var(--safe-area-top)) 16px 34px; }
-.profile-page .profile-top { top: calc(16px + var(--safe-area-top)); right: 16px; }
-.profile-page .profile-notifications { border: 0; border-radius: 0; }
-.profile-page .identity { margin: 0 52px 24px 0; }
-.profile-page .identity-avatar { border-color: #b08a42; }
-.profile-page .identity h2 { font-family: var(--font-sans); font-size: 22px; font-weight: 680; }
-.identity h2 span { border-color: #b08a42; color: #8b6526; }
-.stats { padding: 16px 0; border-block: 1px solid var(--v2-line); border-inline: 0; border-radius: 0; }
-.stats strong { font-family: var(--font-sans); }
-.account { min-height: 86px; margin-top: 22px; padding: 15px 0; border: 0; border-block: 1px solid var(--v2-line); border-radius: 0; box-shadow: none; }
-.account strong { font-family: var(--font-sans); font-size: 17px; }
-.menu-block h2 { margin: 28px 0 8px; padding-left: 10px; border-left: 3px solid #b08a42; color: var(--v2-text); font-size: 15px; }
-.menu-list { border: 0; border-top: 1px solid var(--v2-line); border-radius: 0; }
-.menu-list button { height: 56px; padding: 0; }
-.menu-list button > em { grid-column: 3; justify-self: end; }
-.menu-list button > .van-icon:last-child { grid-column: 4; justify-self: end; }
-.menu-icon { color: #8b6526; }
-.profile-page .logout-button { margin-top: 32px; border-radius: 0; border-color: var(--v2-line); color: var(--v2-red); background: transparent; }
-</style>
-
-<style scoped>
-@media (max-width: 430px) {
-  .profile-page.profile-page { padding: calc(12px + var(--safe-area-top)) 14px 28px; }
-  .profile-page .profile-top { top: calc(12px + var(--safe-area-top)); right: 14px; }
-  .profile-page .identity { margin-bottom: 14px; }
-  .stats { padding: 8px 0; }
-  .stats button { min-height: 44px; }
-  .stats strong { margin-top: 3px; font-size: 20px; }
-  .account { min-height: 64px; grid-template-columns: 40px 1fr auto; gap: 10px; margin-top: 8px; padding: 10px 0; }
-  .account :deep(.exchange-logo) { width: 40px; height: 40px; }
-  .account b, .account small { margin-top: 2px; }
-  .menu-block h2 { margin-top: 20px; }
-  .menu-list button { height: 50px; }
+.profile-page.profile-page {
+  width: 100%; max-width: 520px; min-height: 100%; margin: 0 auto;
+  padding: var(--safe-area-top, 0px) 16px 32px;
+  background: var(--v2-surface); color: var(--v2-text); font-family: var(--font-sans);
 }
-</style>
-
-<style scoped>
-.profile-page .profile-top { align-items: center; gap: 7px; }
-.profile-page .profile-theme-toggle { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 1px solid var(--v2-line); border-radius: 50%; background: var(--v2-surface); color: var(--accent-gold); }
-.profile-page .profile-theme-toggle:active { background: var(--accent-gold-soft); transform: scale(.96); }
-.profile-page .theme-icon { width: 20px; height: 20px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.profile-page .theme-icon-moon { fill: color-mix(in srgb, var(--accent-gold) 18%, transparent); }
-.profile-page .identity { margin-right: 100px; }
-@media (max-width: 430px) {
-  .profile-page .identity { margin-right: 96px; }
-  .profile-page .profile-theme-toggle { width: 38px; height: 38px; }
-  .profile-page .profile-notifications { width: 38px; height: 38px; }
-}
+.profile-top { display: flex; align-items: center; justify-content: space-between; min-height: 56px; border-bottom: 1px solid var(--hairline); }
+.profile-top h1 { margin: 0; font-size: var(--type-nav-title); font-weight: var(--weight-semibold); }
+.profile-tools { display: flex; align-items: center; gap: 4px; }
+.profile-theme-toggle, .profile-notifications { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--v2-muted); font-size: 22px; }
+.theme-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.profile-notifications span { position: absolute; top: 2px; right: 2px; min-width: 16px; padding: 1px 4px; border: 2px solid var(--v2-surface); border-radius: 12px; background: var(--v2-brand); color: var(--v2-on-brand); font-size: 10px; }
+.identity { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 16px; padding: 24px 0; }
+.identity-avatar, .identity-name, .identity-email { padding: 0; border: 0; background: transparent; color: var(--v2-text); text-align: left; }
+.identity-avatar, .identity img { width: 56px; height: 56px; border-radius: 50%; }
+.identity img { display: block; object-fit: cover; border: 1px solid var(--v2-line); }
+.identity-copy { min-width: 0; }
+.identity-name { display: block; max-width: 100%; }
+.identity h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.identity h2 span { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--v2-brand); font-size: 11px; font-weight: 500; }
+.identity-email-line { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+.identity-email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--v2-muted); font-size: 13px; }
+.email-visibility { flex: 0 0 32px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--v2-muted); font-size: 16px; }
+.stats { display: grid; grid-template-columns: 1.4fr 1fr 1fr; padding: 10px 0; border: 1px solid var(--v2-line); border-radius: 12px; background: var(--v2-surface-2); }
+.stats button { min-width: 0; min-height: 44px; padding: 0 8px; border: 0; background: transparent; color: var(--v2-text); }
+.stats button + button { border-left: 1px solid var(--v2-line); }
+.stats span, .stats strong { display: block; }
+.stats span { color: var(--v2-muted); font-size: 12px; line-height: 1.4; }
+.stats strong { margin-top: 4px; font-size: 20px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.account { display: grid; grid-template-columns: 36px minmax(0, 1fr) 16px; align-items: center; gap: 12px; width: 100%; min-height: 68px; margin-top: 12px; padding: 12px; border: 1px solid var(--v2-line); border-radius: 12px; background: transparent; color: var(--v2-text); text-align: left; }
+.account-logo { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--v2-surface-2); color: var(--v2-muted); font-size: 22px; }
+.account-copy { min-width: 0; }
+.account-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--v2-muted); font-size: 11px; line-height: 1.4; }
+.account-heading > span { min-width: 0; }
+.account-heading small { flex: 0 1 auto; max-width: 48%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10px; font-weight: 400; }
+.account-copy strong { display: block; margin-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 600; line-height: 1.4; }
+.account > .van-icon { color: var(--v2-soft); font-size: 14px; }
+.account:hover { border-color: var(--v2-soft); }
+.menu-list { margin-top: 12px; overflow: hidden; border: 1px solid var(--v2-line); border-radius: 12px; background: transparent; }
+.menu-list button { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto 16px; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 12px; border: 0; background: transparent; color: var(--v2-text); text-align: left; }
+.menu-list button + button { border-top: 1px solid var(--hairline); }
+.menu-icon { display: grid; place-items: center; width: 24px; height: 24px; color: var(--v2-muted); font-size: 20px; font-style: normal; }
+.menu-list span { font-size: var(--type-body); font-weight: var(--weight-regular); line-height: var(--leading-body); }
+.menu-list em { grid-column: 3; justify-self: end; max-width: 100px; color: var(--v2-muted); font-size: var(--type-meta); font-style: normal; }
+.menu-list button > .van-icon:last-child { grid-column: 4; justify-self: end; color: var(--v2-soft); font-size: 14px; }
+.profile-page .logout-button { height: 44px; margin-top: 24px; border: 1px solid var(--v2-line); border-radius: 10px; background: transparent; color: var(--v2-muted); font-size: 14px; font-weight: 400; }
+.profile-page button:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: -2px; }
+.profile-tools button:active, .menu-list button:active, .account:active { background: var(--v2-surface-2); }
+@media (max-width: 360px) { .stats strong { font-size: 20px; } .menu-list button { gap: 8px; } }
 </style>

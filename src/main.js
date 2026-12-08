@@ -4,7 +4,6 @@ import router from './router'
 import { pinia, useSettingsStore } from './stores'
 import i18n from './locales'
 
-import '@fontsource-variable/source-serif-4'
 import 'vant/lib/index.css'
 import './styles/index.css'
 import './styles/v2.css'
@@ -26,6 +25,7 @@ app.use(router)
 
 const settingsStore = useSettingsStore()
 settingsStore.setTheme(settingsStore.theme)
+settingsStore.setAccent(settingsStore.accent)
 if (import.meta.env.DEV && typeof window !== 'undefined') {
   const previewParams = new URLSearchParams(window.location.search)
   if (previewParams.get('preview') === '1') {
@@ -42,13 +42,11 @@ const syncStatusBar = async () => {
     await StatusBar.setOverlaysWebView({ overlay: false })
     const dark = settingsStore.theme === 'dark'
     await StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light })
-    await StatusBar.setBackgroundColor({ color: dark ? '#111713' : '#fbf7ef' })
+    await StatusBar.setBackgroundColor({ color: dark ? '#0b0b0b' : '#f4f6f8' })
   } catch (e) {
     console.warn('StatusBar not available:', e)
   }
 }
-
-localStorage.removeItem('accent')
 
 settingsStore.$subscribe((_mutation, state) => {
   settingsStore.setTheme(state.theme)

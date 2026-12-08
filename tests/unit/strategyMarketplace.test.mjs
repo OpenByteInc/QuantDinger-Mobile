@@ -9,7 +9,7 @@ test('recommended is the default for both assets and is sent unchanged to the ba
   const source = read('src/views/market/index.vue')
   const script = source.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '').replace('export default', 'result =')
   const requests = []
-  const scope = { ASSET_TYPES: { INDICATOR: 'indicator', SCRIPT_TEMPLATE: 'script_template' },
+  const scope = { AppPagination: {}, ASSET_TYPES: { INDICATOR: 'indicator', SCRIPT_TEMPLATE: 'script_template' },
     marketApi: { getIndicators: async params => { requests.push(params); return { data: { items: [], total: 0 } } } } }
   vm.runInNewContext(script, scope)
   const options = scope.result
@@ -40,6 +40,61 @@ test('mobile strategy market uses the same compatibility filter contract', () =>
   assert.doesNotMatch(source, /key: 'timeframe'/)
   assert.match(source, /activeStrategyFilterCount/)
 })
+
+for (const assetType of ['indicator', 'script_template']) {
+  test(`${assetType} pagination preserves filters, clamps boundaries, and returns the app scroller to the top`, async () => {
+    const source = read('src/views/market/index.vue')
+    const script = source.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '').replace('export default', 'result =')
+    const rows = Array.from({ length: 23 }, (_, index) => ({ id: index + 1 }))
+    const requests = []
+    const scrolls = []
+    const scope = {
+      AppPagination: {},
+      ASSET_TYPES: { INDICATOR: 'indicator', SCRIPT_TEMPLATE: 'script_template' },
+      window: { scrollTo() { assert.fail('The window is not the application scroll container') } },
+      marketApi: { getIndicators: async params => {
+        requests.push(params)
+        return { data: { items: rows.slice((params.page - 1) * params.page_size, params.page * params.page_size), total: rows.length } }
+      } }
+    }
+    vm.runInNewContext(script, scope)
+    const options = scope.result
+    const instance = {
+      $t: key => key,
+      $nextTick: callback => callback(),
+      $el: { closest: selector => {
+        assert.equal(selector, '.app-main')
+        return { scrollTo: position => scrolls.push(position.top) }
+      } }
+    }
+    for (const [key, fn] of Object.entries(options.methods)) instance[key] = fn.bind(instance)
+    Object.assign(instance, options.data.call(instance), { assetType, keyword: 'trend', pricing: 'paid', sort: 'newest' })
+    for (const key of ['pageCount', 'isStrategyAsset']) Object.defineProperty(instance, key, { get: () => options.computed[key].call(instance) })
+    await instance.loadPage()
+    assert.equal(instance.pageCount, 3)
+    assert.equal(instance.items.length, 10)
+    await instance.goPage(2)
+    assert.equal(instance.items[0].id, 11)
+    assert.equal(requests.at(-1).keyword, 'trend')
+    assert.equal(requests.at(-1).pricing_type, 'paid')
+    assert.equal(requests.at(-1).sort_by, 'newest')
+    assert.equal(requests.at(-1).asset_type, assetType)
+    await instance.goPage(99)
+    assert.equal(instance.page, 3)
+    assert.equal(instance.items.length, 3)
+    assert.equal(instance.items[0].id, 21)
+    await instance.goPage(4)
+    assert.equal(requests.length, 3)
+    await instance.goPage(0)
+    assert.equal(instance.page, 1)
+    assert.equal(instance.items[0].id, 1)
+    assert.deepEqual(scrolls, [0, 0, 0])
+    await instance.goPage(2)
+    await instance.reload()
+    assert.equal(instance.page, 1)
+    assert.equal(requests.at(-1).page, 1)
+  })
+}
 
 test('mobile strategy marketplace exposes execution and confirmation cadence', () => {
   const list = read('src/views/market/index.vue')

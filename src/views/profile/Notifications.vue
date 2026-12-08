@@ -7,7 +7,9 @@
       @click-left="$router.back()"
     >
       <template #right>
-        <button v-if="notifications.length" type="button" class="nav-link" @click="markAllRead">
+        <button v-if="notifications.length" type="button" class="nav-link"
+          :disabled="loading || markingAllRead || !notificationStore.unreadCount"
+          :aria-busy="markingAllRead" @click="markAllRead">
           {{ $t('notifications.mark_all_read') }}
         </button>
       </template>
@@ -18,19 +20,30 @@
         <button
           v-for="filter in categoryFilters"
           :key="filter.value"
+          :id="`notification-tab-${filter.value}`"
           type="button"
           role="tab"
+          aria-controls="notification-results"
           :aria-selected="activeCategory === filter.value"
+          :tabindex="activeCategory === filter.value ? 0 : -1"
           :class="{ active: activeCategory === filter.value }"
           @click="activeCategory = filter.value"
+          @keydown="onCategoryKeydown($event, filter.value)"
         >
           <span>{{ filter.label }}</span>
           <small>{{ filter.count }}</small>
         </button>
       </div>
-      <p class="notification-count">{{ $t('profile_detail.notificationLimit',{count:notifications.length}) }}</p>
-      <van-button v-if="loadFailed" block @click="loadNotifications">{{ $t('audit.loadFailed') }}</van-button>
-      <div class="notification-list">
+      <div ref="listStart" class="notification-count">
+        <span>{{ $t('profile_detail.notificationLimit', { count: notifications.length }) }}</span>
+        <span v-if="filteredUnreadCount" class="unread-count">{{ $t('profile_detail.notificationUnread', { count: filteredUnreadCount }) }}</span>
+      </div>
+      <van-button v-if="loadFailed" class="notification-retry" block @click="loadNotifications">{{ $t('audit.loadFailed') }}</van-button>
+      <div id="notification-results" class="notification-list" role="tabpanel"
+        :aria-labelledby="`notification-tab-${activeCategory}`" :aria-busy="loading">
+        <van-loading v-if="loading && !notifications.length" class="notification-loading" vertical>
+          {{ $t('common.loading') }}
+        </van-loading>
         <button
           v-for="item in displayedNotifications"
           :key="item.id"
@@ -38,27 +51,25 @@
           :class="['notification-item', { unread: !item.is_read && !item.read }]"
           @click="openNotification(item)"
         >
-          <div class="icon-wrapper" :class="getType(item)">
+          <div class="icon-wrapper" :class="getType(item)" aria-hidden="true">
             <van-icon :name="getIcon(item)" />
           </div>
           <div class="content">
             <div class="header">
+              <span v-if="!item.is_read && !item.read" class="unread-dot">
+                <span class="notification-sr-only">{{ $t('notifications.unread') }}</span>
+              </span>
               <span class="title">{{ getTitle(item) }}</span>
-              <span class="time">{{ formatTime(item.created_at) }}</span>
             </div>
             <p class="message">
               {{ getMessage(item) }}
             </p>
             <div class="meta">
-              <van-tag v-if="item._members?.length > 1" size="small" plain type="warning">
-                {{ $t('notifications.merged_count', { count: item._members.length }) }}
-              </van-tag>
-              <van-tag v-if="item.strategy_id" size="small" plain type="primary">
+              <span class="category-label" :class="getType(item)">{{ $t('notifications.category_' + getType(item)) }}</span>
+              <span v-if="item.strategy_id" class="strategy-reference">
                 {{ $t('notifications.strategy') }} #{{ item.strategy_id }}
-              </van-tag>
-              <van-tag v-if="!item.is_read && !item.read" size="small" plain type="warning">
-                {{ $t('notifications.unread') }}
-              </van-tag>
+              </span>
+              <span class="time" :title="fullTime(item.created_at)">{{ formatTime(item.created_at) }}</span>
             </div>
           </div>
         </button>
@@ -68,11 +79,17 @@
           :description="$t('notifications.empty')" image-size="56"
         />
       </div>
+      <div v-if="filteredNotifications.length" class="notification-pagination">
+        <AppPagination v-if="pageCount > 1" v-model="currentPage"
+          :total-items="filteredNotifications.length" :items-per-page="pageSize"
+          :disabled="loading" @change="onPageChange" />
+        <p role="status">{{ $t('profile_detail.notificationRange', {
+          start: (currentPage - 1) * pageSize + 1,
+          end: Math.min(currentPage * pageSize, filteredNotifications.length),
+          total: filteredNotifications.length
+        }) }}</p>
+      </div>
     </van-pull-refresh>
-
-    <van-loading v-if="loading" class="page-loading" vertical>
-      {{ $t('common.loading') }}
-    </van-loading>
 
     <van-popup
       v-model:show="showDetail"
@@ -118,6 +135,7 @@
 <script>
 import { strategyApi } from '@/api'
 import { useNotificationStore } from '@/stores'
+import AppPagination from '@/components/AppPagination.vue'
 import {notificationPayload, notificationFields, notificationCategory, notificationTime} from '@/utils/notificationDetail'
 
 const MESSAGE_PREVIEW_LIMIT = 220
@@ -171,6 +189,7 @@ function toPlainNotificationText(value, options = {}) {
 
 export default {
   name: 'Notifications',
+  components: { AppPagination },
 
   data() {
     return {
@@ -178,7 +197,11 @@ export default {
       refreshing: false,
       showDetail: false,
       selectedNotification: null,
-      activeCategory: 'all', loadFailed: false
+      activeCategory: 'all',
+      loadFailed: false,
+      markingAllRead: false,
+      currentPage: 1,
+      pageSize: 10
     }
   },
 
@@ -192,9 +215,19 @@ export default {
     groupedNotifications() {
       return [...this.notifications].sort((a,b)=>this.notificationTimestamp(b)-this.notificationTimestamp(a))
     },
-    displayedNotifications() {
+    filteredNotifications() {
       if (this.activeCategory === 'all') return this.groupedNotifications
       return this.groupedNotifications.filter((item) => this.getType(item) === this.activeCategory)
+    },
+    displayedNotifications() {
+      const start = (this.currentPage - 1) * this.pageSize
+      return this.filteredNotifications.slice(start, start + this.pageSize)
+    },
+    pageCount() {
+      return Math.max(1, Math.ceil(this.filteredNotifications.length / this.pageSize))
+    },
+    filteredUnreadCount() {
+      return this.filteredNotifications.filter((item) => !item.is_read && !item.read).length
     },
     categoryFilters() {
       const options = [
@@ -214,12 +247,36 @@ export default {
     }
   },
 
+  watch: {
+    activeCategory() {
+      this.currentPage = 1
+    },
+    pageCount(value) {
+      this.currentPage = Math.min(this.currentPage, value)
+    }
+  },
+
   mounted() {
     this.loadNotifications()
   },
 
   methods: {
+    onCategoryKeydown(event, category) {
+      const index = this.categoryFilters.findIndex((filter) => filter.value === category)
+      const count = this.categoryFilters.length
+      const next = { ArrowRight: (index + 1) % count, ArrowLeft: (index + count - 1) % count, Home: 0, End: count - 1 }[event.key]
+      if (next === undefined) return
+      event.preventDefault()
+      this.activeCategory = this.categoryFilters[next].value
+      event.currentTarget.parentElement.querySelectorAll('[role="tab"]')[next]?.focus()
+    },
+
+    onPageChange() {
+      this.$nextTick(() => this.$refs.listStart?.scrollIntoView({ block: 'start', behavior: 'instant' }))
+    },
+
     async loadNotifications() {
+      if (this.loading) return
       this.loading = true
       this.loadFailed = false
       try {
@@ -229,6 +286,7 @@ export default {
         ])
         this.notificationStore.setNotifications(listRes.data || [])
         this.notificationStore.setUnreadCount(unreadRes.data || 0)
+        this.currentPage = 1
       } catch (error) {
         this.loadFailed = true
         console.error('Load notifications failed:', error)
@@ -247,6 +305,8 @@ export default {
     fieldValue(field) { if(field.key==='method'){const methods={login_success:'passwordLogin',password_login:'passwordLogin',login:'passwordLogin',login_via_code:'codeLogin',mfa_login_success:'mfaLogin',oauth_login:'oauthLogin'};if(methods[field.value])return this.$t('profile_detail.'+methods[field.value])}if(field.key==='mode'&&['live','paper','signal'].includes(field.value))return this.$t(field.value==='live'?'credentials.environment_live':field.value==='paper'?'audit.paperMode':'notifications.category_signal');const key='notifications.action_label_'+field.value;return field.key==='signal'&&this.$te(key)?this.$t(key):field.value },
     fullTime(value) { return notificationTime(value)?.toLocaleString(this.$i18n.locale) || '—' },
     getIcon(item) {
+      const payload = notificationPayload(item)
+      if (payload.display?.template === 'security.login' || payload.event === 'security.login' || item.signal_type === 'security_login') return 'shield-o'
       const type = this.getType(item)
       const map = {
         signal: 'bell',
@@ -306,7 +366,7 @@ export default {
       if (diff < 24 * 60 * 60 * 1000) {
         return this.$t('notifications.hours_ago', { n: Math.floor(diff / 3600000) })
       }
-      return `${date.getMonth() + 1}/${date.getDate()}`
+      return date.toLocaleDateString(this.$i18n.locale, { month: 'numeric', day: 'numeric' })
     },
 
     async markRead(item) {
@@ -333,11 +393,15 @@ export default {
     },
 
     async markAllRead() {
+      if (this.loading || this.markingAllRead || !this.notificationStore.unreadCount) return
+      this.markingAllRead = true
       try {
         await strategyApi.markAllNotificationsRead()
         this.notificationStore.markAllAsRead()
       } catch (error) {
         console.error('Mark all notifications read failed:', error)
+      } finally {
+        this.markingAllRead = false
       }
     }
   }
@@ -361,129 +425,9 @@ export default {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 14px;
   font-weight: 600;
-}
-
-.notification-filters {
-  display: flex;
-  gap: 8px;
-  padding: 12px var(--page-gutter) 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.notification-filters::-webkit-scrollbar { display: none; }
-.notification-filters button {
-  min-height: 40px;
-  padding: 0 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: 0 0 auto;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-raised);
-  color: var(--text-2);
-  font-size: 12px;
-}
-.notification-filters button.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.notification-filters small { color: var(--text-3); }
-.notification-list { padding: 12px var(--page-gutter) 16px; }
-
-.notification-item {
-  width: 100%;
-  display: flex;
-  gap: 12px;
-  padding: 14px;
-  margin-bottom: 10px;
-  border-radius: var(--radius);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  color: inherit;
-  text-align: left;
-}
-
-.notification-item.unread {
-  border-color: transparent;
-  background: var(--accent-soft);
-}
-
-.icon-wrapper {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.icon-wrapper.signal {
-  background: var(--c-amber-soft);
-  color: var(--c-amber);
-}
-
-.icon-wrapper.trade {
-  background: var(--up-soft);
-  color: var(--up);
-}
-
-.icon-wrapper.alert {
-  background: var(--down-soft);
-  color: var(--down);
-}
-.icon-wrapper.system {
-  background: color-mix(in srgb, var(--c-blue) 14%, var(--surface-raised));
-  color: var(--c-blue);
-}
-
-.content {
-  flex: 1;
-  min-width: 0;
-}
-
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-
-.title {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.time {
-  font-size: 11px;
-  color: var(--text-3);
-  white-space: nowrap;
-}
-
-.message {
-  margin: 8px 0;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--text-2);
-}
-
-.meta {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.page-loading {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  color: var(--text);
 }
 
 .notifications-page :deep(.notification-detail-popup) {

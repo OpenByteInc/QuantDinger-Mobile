@@ -16,7 +16,7 @@ test('partial market coverage is localized independently of directional scores',
 })
 const script = source.match(/<script>([\s\S]*?)<\/script>/)[1]
   .replace(/^import\s+[\s\S]*?\s+from\s+['"][^'"]+['"]\s*$/gm, '')
-const scope = {}
+const scope = { ReportSummary: {} }
 runInNewContext(script.replace('export default', 'component ='), scope)
 const component = scope.component
 const flatten = (value, prefix = '') => Object.fromEntries(Object.entries(value).flatMap(([key, child]) => (

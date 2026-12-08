@@ -1216,4 +1216,13 @@ messages['zh-TW'].warning.news_content_limited = '新聞僅有標題線索，尚
 messages['en-US'].warning.news_content_limited = 'Only news headlines collected; article content unverified'
 messages['ja-JP'].warning.news_content_limited = 'ニュースは見出しのみで、本文は未検証'
 messages['ko-KR'].warning.news_content_limited = '뉴스 제목만 수집됨: 본문 미검증'
+const presentationCopy = {
+  'en-US': { report_label: 'Professional analysis', strength_short: 'Model strength', plan_unavailable: 'This report does not provide trading levels.', evidence_count: 'Evidence references ({count})' },
+  'zh-CN': { report_label: '专业分析报告', strength_short: '判断强度', plan_unavailable: '本报告暂未提供交易价位。', evidence_count: '证据引用（{count}）' },
+  'zh-TW': { report_label: '專業分析報告', strength_short: '判斷強度', plan_unavailable: '本報告暫未提供交易價位。', evidence_count: '證據引用（{count}）' },
+  'ja-JP': { report_label: '詳細分析レポート', strength_short: 'モデル判断の強さ', plan_unavailable: 'このレポートには取引価格の提示がありません。', evidence_count: '証拠の参照（{count}件）' },
+  'ko-KR': { report_label: '전문 분석 보고서', strength_short: '모델 판단 강도', plan_unavailable: '이 보고서에는 거래 가격이 제시되지 않았습니다.', evidence_count: '근거 참조 ({count}개)' }
+}
+for (const [locale, copy] of Object.entries(presentationCopy)) Object.assign(messages[locale], copy)
+
 export default messages

@@ -5,6 +5,7 @@ import router from '@/router'
 import { useUserStore } from '@/stores'
 import { getLocale, t } from '@/locales'
 import { apiErrorMessage } from '@/utils/apiError'
+import { authErrorMessage, isAuthFeedbackRequest } from '@/utils/authError'
 import { normalizeStrategyTrade as normalizeTrade } from '@/utils/strategyTrades'
 
 const http = axios.create({
@@ -171,23 +172,25 @@ http.interceptors.response.use(
     if (isSessionExpiredBusinessResponse(res) && !isAuthCredentialRequest(reqUrl)) {
       redirectToLoginIfNeeded(reqUrl)
     }
-    const message = localizedApiMessage(apiErrorMessage(res))
+    const message = isAuthFeedbackRequest(reqUrl)
+      ? authErrorMessage(res, t, { url: reqUrl, status: response.status })
+      : localizedApiMessage(apiErrorMessage(res))
     if (!response.config?.suppressErrorToast) showToast({ message, type: 'fail' })
     const error = new Error(message)
+    error.localizedMessage = message
     error.backendMessage = res?.msg || res?.message || ''
+    error.ai_usage = res?.ai_usage || res?.data?.ai_usage
     return Promise.reject(error)
   },
   (error) => {
     let message = t('api_errors.network_error')
     if (error.response) {
-      switch (error.response.status) {
+      if (isAuthFeedbackRequest(error.config?.url)) {
+        message = authErrorMessage(error.response.data, t, { url: error.config.url, status: error.response.status })
+      } else switch (error.response.status) {
         case 401:
-          if (isAuthCredentialRequest(error.config?.url)) {
-            message = localizedApiMessage(error.response.data?.message || error.response.data?.msg)
-          } else {
-            message = t('api_errors.unauthorized')
-            redirectToLoginIfNeeded(error.config?.url)
-          }
+          message = t('api_errors.unauthorized')
+          redirectToLoginIfNeeded(error.config?.url)
           break
         case 403:
           message = t('api_errors.forbidden')
@@ -211,6 +214,7 @@ http.interceptors.response.use(
     }
 
     if (!error.config?.suppressErrorToast) showToast({ message, type: 'fail' })
+    error.backendMessage = error.response?.data?.msg || error.response?.data?.message || ''
     error.localizedMessage = message
     return Promise.reject(error)
   }
@@ -597,6 +601,7 @@ export const marketApi = {
 }
 
 export const globalMarketApi = {
+  getAssetQuote: params => http.get('/api/market/price', { params, suppressErrorToast: true }),
   getOverview: async () => {
     const res = await http.get('/api/global-market/overview')
     return {
@@ -682,8 +687,12 @@ export const klineApi = {
 }
 
 export const aiChatApi = {
+  getModels: () => http.get('/api/billing/ai-models'),
+  getTask: id => http.get(`/api/ai/research-tasks/${encodeURIComponent(id)}`),
+  cancelTask: id => http.post(`/api/ai/research-tasks/${encodeURIComponent(id)}/cancel`),
+  approveTask: (id, token) => http.post(`/api/ai/research-tasks/${encodeURIComponent(id)}/approve`, { approval_token: token }),
   getPreflight: () => http.get('/api/ai/agent/preflight'),
-  sendMessage: (payload) => http.post('/api/ai/chat/message', payload, { timeout: 600000 }),
+  sendMessage: (payload) => http.post('/api/ai/chat/message', payload, { timeout: 600000, headers: { 'Idempotency-Key': payload.request_key } }),
   streamMessage: async (payload, onEvent) => {
     const language = payload?.language || 'zh-CN'
     const headers = {
@@ -692,6 +701,7 @@ export const aiChatApi = {
       'X-App-Lang': language,
       'Cache-Control': 'no-cache'
     }
+    if (payload.request_key) headers['Idempotency-Key'] = payload.request_key
     const token = localStorage.getItem('token')
     if (token) headers.Authorization = `Bearer ${token}`
 
@@ -702,11 +712,16 @@ export const aiChatApi = {
     })
     if (!response.ok || !response.body) {
       let message = `Stream API ${response.status}`
+      let usage = null
       try {
         const errorBody = await response.json()
         message = errorBody?.msg || errorBody?.message || message
+        usage = errorBody?.ai_usage || errorBody?.data?.ai_usage
       } catch (_) {}
-      throw new Error(message)
+      const error = new Error(message)
+      error.status = response.status
+      error.ai_usage = usage
+      throw error
     }
 
     const reader = response.body.getReader()

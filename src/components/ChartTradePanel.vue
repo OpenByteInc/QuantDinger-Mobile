@@ -11,29 +11,52 @@
       <div class="inline-ticket">
         <p v-if="orderError || dataError" class="data-error" role="alert">{{ orderError || dataError }}</p>
         <div class="ticket-mode">
-          <div class="dual-segment">
-            <button :class="{active:marketType==='spot'}" :disabled="selectedCredential?.market_scope==='swap' || submitting" @click="setMarketType('spot')">{{ $t('chart_trade.spot') }}</button>
-            <button :class="{active:marketType==='swap'}" :disabled="selectedCredential?.market_scope==='spot' || submitting" @click="setMarketType('swap')">{{ $t('chart_trade.swap') }}</button>
+          <div class="product-tabs">
+            <button :class="{active:marketType==='spot'}" :aria-pressed="marketType==='spot'" :disabled="selectedCredential?.market_scope==='swap' || submitting" @click="setMarketType('spot')">{{ $t('chart_trade.spot') }}</button>
+            <button :class="{active:marketType==='swap'}" :aria-pressed="marketType==='swap'" :disabled="selectedCredential?.market_scope==='spot' || submitting" @click="setMarketType('swap')">{{ $t('chart_trade.swap') }}</button>
           </div>
-          <div v-if="marketType==='swap'" ref="marginPicker" class="compact-select">
-            <button type="button" class="compact-select-trigger" :disabled="submitting" :aria-label="$t('chart_trade.market_type')" :aria-expanded="marginPickerOpen" @click="marginPickerOpen=!marginPickerOpen">
-              <span>{{ $t(form.margin_mode==='isolated'?'chart_trade.isolated':'chart_trade.cross') }}</span><van-icon :name="marginPickerOpen?'arrow-up':'arrow-down'"/>
-            </button>
-            <div v-if="marginPickerOpen" class="compact-select-menu" role="listbox">
-              <button v-for="mode in ['cross','isolated']" :key="mode" type="button" role="option" :aria-selected="form.margin_mode===mode" :class="{active:form.margin_mode===mode}" @click="selectMarginMode(mode)">
-                <span>{{ $t(mode==='cross'?'chart_trade.cross':'chart_trade.isolated') }}</span><van-icon v-if="form.margin_mode===mode" name="success"/>
-              </button>
-            </div>
-          </div>
+          <TradeOptionPicker v-if="marketType==='swap'" v-model="form.margin_mode" class="margin-option" align="end" :label="$t('chart_workspace.marginMode')" :disabled="submitting" :options="[{value:'cross',label:$t('chart_trade.cross')},{value:'isolated',label:$t('chart_trade.isolated')}]"/>
           <label v-if="marketType==='swap'" class="compact-leverage"><input v-model="form.leverage" :disabled="submitting" type="number" min="1" max="125" inputmode="numeric" :aria-label="$t('chart_trade.leverage')"/><b>x</b></label>
         </div>
-        <div class="order-kind" :aria-label="$t('chart_trade.order')">
-          <button v-for="type in ['market','limit']" :key="type" :aria-pressed="form.order_type===type" :class="{active:form.order_type===type}" :disabled="submitting" @click="form.order_type=type">{{ $t(type==='market'?'chart_trade.order_market':'chart_trade.order_limit') }}</button>
-        </div>
+        <div class="ticket-workspace" :class="{'without-depth':!selectedCredential}">
+        <div ref="orderForm" class="ticket-form" tabindex="-1">
+          <div class="direction-tabs" :aria-label="$t('chart_workspace.direction')">
+            <button v-for="side in ['buy','sell']" :key="side" type="button" :class="[side,{active:activeOrderSide===side}]" :aria-pressed="activeOrderSide===side" :disabled="submitting" @click="activeOrderSide=side">{{ $t(side==='buy'?(marketType==='swap'?'chart_trade.buy_long':'chart_trade.buy'):(marketType==='swap'?'chart_trade.sell_short':'chart_trade.sell')) }}</button>
+          </div>
+        <TradeOptionPicker v-model="form.order_type" class="order-type-field" :label="$t('chart_workspace.orderType')" :disabled="submitting" :options="[{value:'market',label:$t('chart_trade.order_market')},{value:'limit',label:$t('chart_trade.order_limit')}]"/>
         <label v-if="form.order_type==='limit'" class="ticket-field">
           <span>{{ $t('chart_trade.price') }}</span><div><input v-model="form.price" :disabled="submitting" inputmode="decimal" type="number" min="0"/><b>{{ quoteAsset }}</b></div>
         </label>
         <div v-else class="market-price-row"><span>{{ $t('chart_trade.live_price') }}</span><b>{{ formatPrice(livePrice) }} <small>{{ quoteAsset }}</small></b></div>
+
+        <label v-if="marketType==='swap'" class="ticket-field"><span>{{ $t('chart_trade.margin_amount') }}</span><div><input v-model="form.amount" :disabled="submitting" inputmode="decimal" type="number" min="0"/><b>{{ quoteAsset }}</b></div></label>
+        <div v-if="marketType==='swap'" class="amount-presets"><button v-for="pct in [25,50,75,100]" :key="pct" :disabled="submitting || !balanceReady || activeBalanceAvailable<=0" @click="setAmountByPercent(pct)">{{ pct }}%</button></div>
+        <div class="ticket-balance"><span>{{ $t('chart_trade.available') }}</span><strong>{{ balanceReady ? formatNumber(activeBalanceAvailable) : '—' }} <small>{{ quoteAsset }}</small></strong></div>
+        <p v-if="marketType==='swap'" class="notional-line">{{ $t('chart_trade.notional',{amount:formatNumber(estimatedNotional)}) }}</p>
+        <div v-if="marketType==='swap'" class="ticket-options"><van-checkbox v-model="riskEnabled" :disabled="submitting" icon-size="17px">{{ $t('chart_trade.risk_orders') }}</van-checkbox></div>
+        <div v-if="riskEnabled && marketType==='swap'" class="risk-grid">
+          <label class="ticket-field"><span>{{ $t('chart_trade.take_profit') }}</span><div><input v-model="form.tp_price" :disabled="submitting" type="number" min="0" inputmode="decimal"/><b>{{ quoteAsset }}</b></div></label>
+          <label class="ticket-field"><span>{{ $t('chart_trade.stop_loss') }}</span><div><input v-model="form.sl_price" :disabled="submitting" type="number" min="0" inputmode="decimal"/><b>{{ quoteAsset }}</b></div></label>
+        </div>
+        <div v-if="riskEnabled && protectionCapabilities.trailing" class="risk-grid">
+          <label class="ticket-field"><span>{{ $t('quickTrade.protection.trailingPercent') }}</span><div><input v-model="form.trailingPercent" :disabled="submitting" type="number" min="0" :max="protectionCapabilities.maxTrailing" step="0.1" inputmode="decimal"/><b>%</b></div></label>
+          <label v-if="protectionCapabilities.activation" class="ticket-field"><span>{{ $t('quickTrade.protection.activationPercent') }}</span><div><input v-model="form.trailingActivationPercent" :disabled="submitting" type="number" min="0" max="99" step="0.1" inputmode="decimal"/><b>%</b></div></label>
+        </div>
+        <div class="direct-orders">
+          <div v-for="side in [activeOrderSide]" :key="side" class="direct-order">
+            <div v-if="marketType==='spot'" class="quantity-basis">
+              <button v-for="mode in ['quantity','amount']" :key="mode" type="button" :class="{active:spotInputMode(side)===mode}" :aria-pressed="spotInputMode(side)===mode" :disabled="submitting" @click="setSpotInputMode(side,mode)">{{ $t(mode==='quantity'?'chart_trade.by_quantity':'chart_trade.by_amount') }}</button>
+            </div>
+            <label v-if="marketType==='spot'" class="ticket-field side-amount">
+              <span>{{ $t(spotInputLabel(side)) }}</span>
+              <div><input :value="spotInputValue(side)" :disabled="submitting" inputmode="decimal" type="number" min="0" @input="setSpotInputValue(side,$event.target.value)"/><b>{{ spotInputUnit(side) }}</b></div>
+            </label>
+            <div class="side-balance"><span>{{ $t(side==='buy'?'chart_trade.can_buy':'chart_trade.can_sell') }}</span><strong v-if="balanceReady&&marketType==='spot'">{{ spotInputMode(side)==='quantity' ? formatQuantity(availableForSide(side)) : formatNumber(availableForSide(side)) }} <small>{{ spotInputUnit(side) }}</small></strong><strong v-else>{{ balanceReady ? formatNumber(maxNotional(side)) : '—' }} <small>{{ quoteAsset }}</small></strong></div>
+            <div v-if="marketType==='spot'" class="amount-presets"><button v-for="pct in [25,50,75,100]" :key="pct" :disabled="submitting || !balanceReady || availableForSide(side)<=0" @click="setAmountByPercent(pct,side)">{{ pct }}%</button></div>
+            <div class="submit-row single"><button :class="side" :disabled="!canSubmitSide(side)" @click="submitOrder(side)">{{ $t(side==='buy'?(marketType==='swap'?'chart_trade.buy_long':'chart_trade.buy'):(marketType==='swap'?'chart_trade.sell_short':'chart_trade.sell')) }}<small v-if="marketType==='swap'">{{ form.leverage }}x</small></button></div>
+          </div>
+        </div>
+        </div>
         <section v-if="selectedCredential" class="liquidity-snapshot" :data-transport="orderBookUsingRestFallback ? 'rest' : (orderBookStreamStatus === 'live' ? 'websocket' : orderBookStreamStatus)" :aria-label="$t('chart_trade.liquidity_title')">
           <header>
             <div><i class="liquidity-status" :class="{ stale: orderBookError, fallback: orderBookUsingRestFallback, connecting: orderBookStreamStatus === 'connecting' || orderBookStreamStatus === 'reconnecting' }"></i><strong>{{ $t('chart_trade.liquidity_title') }}</strong></div>
@@ -43,7 +66,7 @@
             <div class="depth-mid"><strong>{{ formatPrice(orderBook?.mid || livePrice) }}</strong><span>{{ $t('chart_trade.spread') }} {{ formatSpread(orderBookSpreadBps) }}</span></div>
             <div class="depth-columns">
               <section class="depth-side bids">
-                <header><span>{{ $t('chart_trade.depth_size') }} · {{ $t('chart_trade.depth_price') }}</span><b>{{ $t('chart_trade.buy') }}</b></header>
+                <header><b>{{ $t('chart_trade.buy') }}</b><span>{{ $t('chart_trade.depth_price') }} · {{ $t('chart_trade.depth_size') }}</span></header>
                 <div v-for="row in orderBookBidRows" :key="`bid-${row.price}`" class="depth-row bid">
                   <i :style="{width:`${row.depthPercent}%`}"></i><span>{{ formatDepthValue(row.size) }}</span><b>{{ formatPrice(row.price) }}</b>
                 </div>
@@ -63,40 +86,14 @@
           <p v-else-if="orderBookError" class="liquidity-state">{{ $t('chart_trade.liquidity_unavailable') }}</p>
           <p v-else class="liquidity-state">{{ $t('chart_trade.liquidity_loading') }}</p>
         </section>
-        <label v-if="marketType==='swap'" class="ticket-field"><span>{{ $t('chart_trade.margin_amount') }}</span><div><input v-model="form.amount" :disabled="submitting" inputmode="decimal" type="number" min="0"/><b>{{ quoteAsset }}</b></div></label>
-        <div v-if="marketType==='swap'" class="amount-presets"><button v-for="pct in [25,50,75,100]" :key="pct" :disabled="submitting || !balanceReady || activeBalanceAvailable<=0" @click="setAmountByPercent(pct)">{{ pct }}%</button></div>
-        <div class="ticket-balance"><span>{{ $t('chart_trade.available') }}</span><strong>{{ balanceReady ? formatNumber(activeBalanceAvailable) : '—' }} <small>{{ quoteAsset }}</small></strong></div>
-        <p v-if="marketType==='swap'" class="notional-line">{{ $t('chart_trade.notional',{amount:formatNumber(estimatedNotional)}) }}</p>
-        <div v-if="marketType==='swap'" class="ticket-options"><van-checkbox v-model="riskEnabled" :disabled="submitting" icon-size="17px">{{ $t('chart_trade.risk_orders') }}</van-checkbox></div>
-        <div v-if="riskEnabled && marketType==='swap'" class="risk-grid">
-          <label class="ticket-field"><span>{{ $t('chart_trade.take_profit') }}</span><div><input v-model="form.tp_price" :disabled="submitting" type="number" min="0" inputmode="decimal"/><b>{{ quoteAsset }}</b></div></label>
-          <label class="ticket-field"><span>{{ $t('chart_trade.stop_loss') }}</span><div><input v-model="form.sl_price" :disabled="submitting" type="number" min="0" inputmode="decimal"/><b>{{ quoteAsset }}</b></div></label>
-        </div>
-        <div v-if="riskEnabled && protectionCapabilities.trailing" class="risk-grid">
-          <label class="ticket-field"><span>{{ $t('quickTrade.protection.trailingPercent') }}</span><div><input v-model="form.trailingPercent" :disabled="submitting" type="number" min="0" :max="protectionCapabilities.maxTrailing" step="0.1" inputmode="decimal"/><b>%</b></div></label>
-          <label v-if="protectionCapabilities.activation" class="ticket-field"><span>{{ $t('quickTrade.protection.activationPercent') }}</span><div><input v-model="form.trailingActivationPercent" :disabled="submitting" type="number" min="0" max="99" step="0.1" inputmode="decimal"/><b>%</b></div></label>
-        </div>
-        <div class="direct-orders">
-          <div v-for="side in ['buy','sell']" :key="side" class="direct-order">
-            <div v-if="marketType==='spot'" :class="['side-input-mode',side]">
-              <button v-for="mode in ['quantity','amount']" :key="mode" type="button" :class="{active:spotInputMode(side)===mode}" :disabled="submitting" @click="setSpotInputMode(side,mode)">{{ $t(mode==='quantity'?'chart_trade.by_quantity':'chart_trade.by_amount') }}</button>
-            </div>
-            <label v-if="marketType==='spot'" class="ticket-field side-amount">
-              <span>{{ $t(spotInputLabel(side)) }}</span>
-              <div><input :value="spotInputValue(side)" :disabled="submitting" inputmode="decimal" type="number" min="0" @input="setSpotInputValue(side,$event.target.value)"/><b>{{ spotInputUnit(side) }}</b></div>
-            </label>
-            <div class="side-balance"><span>{{ $t(side==='buy'?'chart_trade.can_buy':'chart_trade.can_sell') }}</span><strong v-if="balanceReady&&marketType==='spot'">{{ spotInputMode(side)==='quantity' ? formatQuantity(availableForSide(side)) : formatNumber(availableForSide(side)) }} <small>{{ spotInputUnit(side) }}</small></strong><strong v-else>{{ balanceReady ? formatNumber(maxNotional(side)) : '—' }} <small>{{ quoteAsset }}</small></strong></div>
-            <div v-if="marketType==='spot'" class="amount-presets"><button v-for="pct in [25,50,75,100]" :key="pct" :disabled="submitting || !balanceReady || availableForSide(side)<=0" @click="setAmountByPercent(pct,side)">{{ pct }}%</button></div>
-            <div class="submit-row single"><button :class="side" :disabled="!canSubmitSide(side)" @click="submitOrder(side)">{{ $t(side==='buy'?(marketType==='swap'?'chart_trade.buy_long':'chart_trade.buy'):(marketType==='swap'?'chart_trade.sell_short':'chart_trade.sell')) }}<small v-if="marketType==='swap'">{{ form.leverage }}x</small></button></div>
-          </div>
         </div>
         <p class="ticket-notice">{{ $t('chart_trade.live_warning') }}</p>
       </div>
       <div class="inline-activity">
-        <nav class="segmented"><button v-for="item in panelTabs" :key="item.value" :class="{active:activeTab===item.value}" @click="activeTab=item.value">{{ item.label }}<small v-if="item.value==='positions'">{{ positions.length }}</small><small v-if="item.value==='orders'">{{ openOrders.length }}</small></button></nav>
+        <nav class="activity-tabs"><button v-for="item in panelTabs" :key="item.value" :class="{active:activeTab===item.value}" @click="activeTab=item.value">{{ item.label }}<small v-if="item.value==='positions'">{{ positions.length }}</small><small v-if="item.value==='orders'">{{ openOrders.length }}</small></button></nav>
         <div v-if="refreshing && !balanceReady" class="activity-loading"><van-loading size="22" vertical>{{ $t('audit.loading') }}</van-loading></div>
         <div v-if="activeTab === 'positions'" class="trade-list">
-          <div v-if="marketType==='swap'" class="dual-segment"><button :class="{active:closeScope==='full'}" @click="closeScope='full'">{{ $t('audit.all') }}</button><button :class="{active:closeScope==='system_tracked'}" @click="closeScope='system_tracked'">{{ $t('audit.tracked') }}</button></div><p v-if="closeScope==='system_tracked'">{{ $t('audit.trackedHint') }}</p>
+          <div v-if="marketType==='swap'" class="position-scope"><van-icon name="filter-o" aria-hidden="true"/><TradeOptionPicker v-model="closeScope" align="end" :label="$t('profile_detail.positions')" :options="[{value:'full',label:$t('audit.all')},{value:'system_tracked',label:$t('audit.tracked')}]"/></div><p v-if="closeScope==='system_tracked'">{{ $t('audit.trackedHint') }}</p>
           <article v-for="position in positions" :key="`${position.symbol}-${position.side}`" class="position-item">
             <div class="position-title">
               <div><strong>{{ normalizeSymbol(position.symbol) }}</strong><span v-if="marketType==='swap'" :class="positionPnl(position) >= 0 ? 'up' : 'down'">{{ formatSigned(positionPnl(position)) }} {{ quoteAsset }} <small>({{ formatSigned(positionPnlPercent(position)) }}%)</small></span></div>
@@ -133,7 +130,7 @@
             </div>
           </article>
           <van-empty v-if="!positionHistory.length" :description="$t(positionHistorySupported?'chart_trade.no_position_history':'chart_trade.position_history_unsupported')" />
-          <van-pagination v-if="positionHistoryPageCount > 1" v-model="positionHistoryPage" class="activity-pagination" :total-items="positionHistory.length" :items-per-page="historyPageSize" :show-page-size="3" force-ellipses />
+          <AppPagination v-if="positionHistoryPageCount > 1" v-model="positionHistoryPage" class="activity-pagination" :total-items="positionHistory.length" :items-per-page="historyPageSize" :show-page-size="3" force-ellipses />
         </div>
         <div v-else class="trade-list history-list">
           <article v-for="item in visibleHistory" :key="item.id || `${item.symbol}-${item.created_at}`" class="history-item">
@@ -149,12 +146,12 @@
             <button v-if="activeTab==='orders' && item.status!=='cancel_pending'" class="cancel-order" :disabled="submitting" @click="cancelOrder(item)">{{ $t('audit.cancelOrder') }}</button>
           </article>
           <van-empty v-if="!visibleHistory.length" :description="$t('chart_trade.no_history')" />
-          <van-pagination v-if="activeTab==='history' && tradeHistoryPageCount > 1" v-model="tradeHistoryPage" class="activity-pagination" :total-items="history.length" :items-per-page="historyPageSize" :show-page-size="3" force-ellipses />
+          <AppPagination v-if="activeTab==='history' && tradeHistoryPageCount > 1" v-model="tradeHistoryPage" class="activity-pagination" :total-items="history.length" :items-per-page="historyPageSize" :show-page-size="3" force-ellipses />
         </div>
       </div>
     </template>
-    <ForthrightFuturesPanel v-else-if="market === 'Futures'" :symbol="symbol" @contract-change="$emit('contract-change', $event)" />
-    <StockTradePanel v-else-if="isStockMarket" :market="market" :symbol="symbol" :chart-price="chartPrice" />
+    <ForthrightFuturesPanel v-else-if="market === 'Futures'" ref="brokerPanel" :symbol="symbol" @contract-change="$emit('contract-change', $event)" />
+    <StockTradePanel v-else-if="isStockMarket" ref="brokerPanel" :market="market" :symbol="symbol" :chart-price="chartPrice" />
     <button v-else class="unavailable-row" @click="$router.push('/market')"><van-icon name="info-o"/><span>{{ $t('account_ui.unsupported') }}</span><van-icon name="arrow"/></button>
     <van-popup v-model:show="credentialPickerOpen" position="bottom" round teleport="body">
       <van-picker :columns="credentialActions" @cancel="credentialPickerOpen=false" @confirm="selectCredential"><template #option="option"><span class="credential-option"><ExchangeLogo :exchange="option.exchange" :size="24"/>{{ option.text }}</span></template></van-picker>
@@ -197,10 +194,12 @@
 </template>
 
 <script>
+import AppPagination from '@/components/AppPagination.vue'
 import {protectionCapabilities} from '@/utils/protectionCapabilities'
 import ExchangeLogo from '@/components/ExchangeLogo.vue'
 import StockTradePanel from '@/components/StockTradePanel.vue'
 import ForthrightFuturesPanel from '@/components/ForthrightFuturesPanel.vue'
+import TradeOptionPicker from '@/components/TradeOptionPicker.vue'
 import {buildOrder,validateOrder,tradeProductFields,isCryptoProduct,OPEN_ORDER_STATUSES} from '@/utils/tradeOrder'
 import {balanceIssue,localizedBalanceIssue} from '@/utils/balanceIssue'
 import ExchangeOrderBookWs from '@/utils/exchangeOrderBookWs'
@@ -213,7 +212,7 @@ const SUPPORTED_EXCHANGES = new Set(['binance', 'okx', 'bitget', 'bybit', 'gate'
 
 export default {
   name: 'ChartTradePanel',
-  components: { ExchangeLogo, StockTradePanel, ForthrightFuturesPanel },
+  components: { AppPagination, ExchangeLogo, StockTradePanel, ForthrightFuturesPanel, TradeOptionPicker },
   props: {
     market: { type: String, default: 'Crypto' },
     symbol: { type: String, default: 'BTC/USDT' },
@@ -240,8 +239,8 @@ export default {
       closePrice: '',
       closeSizeMode: 'full',
       closeValue: '',
-      marginPickerOpen: false,
       activeTab: 'positions',
+      activeOrderSide: 'buy',
       riskEnabled: false,
       submitting: false,
       pollTimer: null,
@@ -277,6 +276,7 @@ export default {
     }
   },
   computed: {
+    canOpenOrder() { return !this.submitting && (this.isCrypto || this.isStockMarket || this.market === 'Futures') },
     protectionCapabilities() { return protectionCapabilities(this.selectedCredential?.exchange_id,this.marketType,this.form.order_type) },
     credentialsStore() { return useCredentialsStore() },
     quickTradeStore() { return useQuickTradeStore() },
@@ -332,7 +332,7 @@ export default {
       const sizes=[...(this.orderBook?.bids||[]).slice(0,5),...(this.orderBook?.asks||[]).slice(0,5)].map(row=>Math.max(0,Number(row?.size)||0))
       return Math.max(...sizes,1)
     },
-    orderBookAskRows() { return this.buildOrderBookRows(this.orderBook?.asks,false) },
+    orderBookAskRows() { return this.buildOrderBookRows(this.orderBook?.asks,true) },
     orderBookBidRows() { return this.buildOrderBookRows(this.orderBook?.bids,false) },
     estimatedNotional() {
       const amount = Math.max(0, Number(this.form.amount) || 0)
@@ -364,12 +364,18 @@ export default {
   async mounted() {
     await this.bootstrap()
     this.startPolling()
-    document.addEventListener('pointerdown', this.closeMarginPicker)
   },
   activated() { this.startPolling() },
-  deactivated() { this.stopPolling();this.marginPickerOpen=false },
-  beforeUnmount() { this.stopPolling();this.clearPostTradeRefreshTimers();this.requestId++;this.orderBookRequestId++;document.removeEventListener('pointerdown',this.closeMarginPicker) },
+  deactivated() { this.stopPolling() },
+  beforeUnmount() { this.stopPolling();this.clearPostTradeRefreshTimers();this.requestId++;this.orderBookRequestId++ },
   methods: {
+    async openOrder(side) {
+      if (!this.canOpenOrder || !['buy', 'sell'].includes(side)) return
+      this.activeOrderSide = side
+      await this.$nextTick()
+      if (this.isCrypto) this.$refs.orderForm?.focus({ preventScroll: true })
+      else await this.$refs.brokerPanel?.openOrder(side)
+    },
     resetHistoryPagination() {
       this.tradeHistoryPage=1
       this.positionHistoryPage=1
@@ -422,13 +428,6 @@ export default {
       this.clearPostTradeRefreshTimers()
       this.postTradeRefreshTimers=[300,900,1800,3200].map(delay=>setTimeout(()=>{if(!document.hidden)this.refreshTradeData({freshPositions:true})},delay))
     },
-    closeMarginPicker(event) {
-      if(this.marginPickerOpen&&!this.$refs.marginPicker?.contains(event.target))this.marginPickerOpen=false
-    },
-    selectMarginMode(mode) {
-      this.form.margin_mode=mode
-      this.marginPickerOpen=false
-    },
     applyRequestedAccount() {
       const requested=this.credentials.find(item=>String(item.id)===String(this.$route.query.credential_id))
       if(!requested)return
@@ -480,7 +479,6 @@ export default {
     },
     setMarketType(value) {
       if(this.submitting)return
-      this.marginPickerOpen=false
       const scope=this.selectedCredential?.market_scope;if(['spot','swap'].includes(scope)&&scope!==value)return
       this.form.tp_price='';this.form.sl_price='';this.form.trailingPercent='';this.form.trailingActivationPercent=''
       this.quickTradeStore.setMarketType(value)
@@ -928,7 +926,7 @@ button:disabled { opacity: .38; }
 .spot-position-data{grid-template-columns:repeat(3,minmax(0,1fr))}
 .position-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.position-actions .protect-position{grid-column:1/-1}.close-position,.protect-position{width:100%;min-height:32px;border-radius:6px;font-size:11px;font-weight:800}.close-position{border:1px solid color-mix(in srgb,var(--down) 32%,var(--border));color:var(--down);background:var(--down-soft)}.close-position.limit-close{background:transparent}.protect-position{border:1px solid color-mix(in srgb,var(--accent) 34%,var(--border));color:var(--accent);background:var(--accent-soft)}
 .history-item { padding: 11px; }.history-item header { display:flex;align-items:flex-start;justify-content:space-between;gap:10px }.history-item header>div{display:flex;align-items:center;gap:7px}.history-item header>div:last-child{flex-direction:column;align-items:flex-end;gap:2px}.history-item header span{padding:2px 6px;border-radius:4px;background:var(--surface-deep);font-size:10px;font-weight:800}.history-item small,.history-item time { color: var(--text-3); font-size: 10px; }.history-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:11px;padding-top:10px;border-top:1px solid var(--hairline)}.history-metrics span{display:flex;min-width:0;flex-direction:column;gap:3px}.history-metrics b{overflow:hidden;color:var(--text);font-size:11px;font-variant-numeric:tabular-nums;text-overflow:ellipsis;white-space:nowrap}.history-error{margin:9px 0 0;color:var(--down);font-size:10px}.cancel-order{width:100%;min-height:30px;margin-top:9px;border:1px solid var(--border);border-radius:6px;background:transparent;color:var(--text-2)}
-.activity-pagination{grid-column:1/-1;margin-top:6px}.activity-pagination :deep(.van-pagination__item){min-width:36px;height:36px;color:var(--text-2);background:var(--bg-elevated);border-color:var(--border)}.activity-pagination :deep(.van-pagination__item--active){color:var(--text-on-accent);background:var(--accent)}
+.activity-pagination{grid-column:1/-1;margin-top:6px}
 .protection-popup{background:var(--bg-elevated)}.protection-sheet{padding:18px 18px calc(20px + var(--safe-area-bottom,0px));color:var(--text)}.protection-sheet>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.protection-sheet>header>div{display:flex;flex-direction:column;gap:4px}.protection-sheet>header strong{font-size:17px}.protection-sheet>header small{color:var(--text-3);font-size:11px}.protection-sheet>header button{border:0;background:transparent;color:var(--text-2);font-size:18px}.protection-orders{display:grid;gap:7px;margin-top:16px}.protection-orders article{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:10px 11px;border-radius:9px;background:var(--surface-raised)}.protection-orders span{color:var(--text-2);font-size:11px}.protection-orders strong{font-size:12px}.protection-orders button{border:0;background:transparent;color:var(--down);font-size:11px}.protection-empty{margin:18px 0;color:var(--text-3);font-size:12px;text-align:center}.protection-form{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}.protection-form .order-kind{grid-column:1/-1}.protection-form .ticket-field{margin:0}.save-protection{min-width:72px;border:0;border-radius:8px;background:var(--accent);color:var(--text-on-accent);font-size:12px;font-weight:750}.save-protection:disabled{opacity:.4}
 .close-size-kind{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:18px;padding:3px;border:1px solid var(--border);border-radius:8px;background:var(--surface-deep)}.close-size-kind button{min-height:36px;border:0;border-radius:6px;background:transparent;color:var(--text-3);font-size:11px;font-weight:700}.close-size-kind button.active{background:var(--surface-raised);color:var(--text);box-shadow:0 1px 4px color-mix(in srgb,var(--text) 9%,transparent)}.close-sheet>.ticket-field{margin-top:12px}.close-summary{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin-top:12px;color:var(--text-3);font-size:11px}.close-summary strong{color:var(--text);font-variant-numeric:tabular-nums}.close-summary small{grid-column:1/-1;color:var(--text-3)}.close-error{margin:10px 0 0;color:var(--down);font-size:11px;line-height:1.45}.submit-close{width:100%;min-height:44px;margin-top:12px;border:0;border-radius:8px;background:var(--down);color:#fff;font-size:13px;font-weight:800}.submit-close:disabled{opacity:.4}
 @media (min-width: 720px) { .trade-terminal { max-width: 720px; margin-left: auto; margin-right: auto; } }
@@ -1018,3 +1016,5 @@ button:disabled { opacity: .38; }
 <style>
 
 </style>
+
+<style scoped src="./chart-trade-workspace.css"></style>

@@ -139,7 +139,7 @@ TARGET = ctx.param("target_pct", 0.95, min=0, max=1, step=0.01)
 })
 
 test('mobile parity translations merge into existing strategy copy instead of replacing it', () => {
-  const source = read('../../src/locales/index.js')
+  const source = read('../../src/locales/messages.js')
   assert.match(source, /mergeLocale\(result, expandKeys\(strategyRuntime\[locale\]\)\)/)
   assert.match(source, /mergeLocale\(result, expandKeys\(mobileParity\[locale\]\)\)/)
   assert.doesNotMatch(source, /\.\.\.expandKeys\(mobileParity/)

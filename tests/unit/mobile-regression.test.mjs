@@ -111,8 +111,10 @@ test('all mobile audit copy is translated in all five languages',()=>{
 function loadPanel(api,dialog=async()=>{}){
  api={getPositionHistory:async()=>({data:{supported:true,positions:[]}}),getPositionProtection:async()=>({data:{supported:true,orders:[]}}),updatePositionProtection:async()=>({data:{}}),...api}
  const source=readFileSync(new URL('../../src/components/ChartTradePanel.vue',import.meta.url),'utf8').split('<script>')[1].split('</script>')[0].replace(/^import .*$/gm,'').replace('export default','return')
+ const components={AppPagination:{},TradeOptionPicker:{}}
+ const script='const {AppPagination,TradeOptionPicker}=components;'+source
  const store={selectedCredentialId:7,marketType:'swap',balance:null,history:[],positions:[],setBalance(value){this.balance=value},setHistory(value){this.history=value},setPositions(value){this.positions=value}}
- const options=new Function('quickTradeApi','showConfirmDialog','showToast','ExchangeLogo','StockTradePanel','ForthrightFuturesPanel','buildOrder','validateOrder','tradeProductFields','OPEN_ORDER_STATUSES','balanceIssue','localizedBalanceIssue',source)(api,dialog,()=>{},null,null,null,buildOrder,validateOrder,tradeProductFields,OPEN_ORDER_STATUSES,balanceIssue,localizedBalanceIssue)
+ const options=new Function('quickTradeApi','showConfirmDialog','showToast','ExchangeLogo','StockTradePanel','ForthrightFuturesPanel','buildOrder','validateOrder','tradeProductFields','OPEN_ORDER_STATUSES','balanceIssue','localizedBalanceIssue','components',script)(api,dialog,()=>{},null,null,null,buildOrder,validateOrder,tradeProductFields,OPEN_ORDER_STATUSES,balanceIssue,localizedBalanceIssue,components)
  const vm={...options.data(),quickTradeStore:store,selectedCredentialId:7,selectedCredential:{id:7,name:'Gate'},selectedCredentialLabel:'Gate',isCrypto:true,normalizedSymbol:'BTC/USDT',marketType:'swap',livePrice:65000,$t:key=>key,$te:()=>true,form:{...form},$emit:()=>{}}
  for(const [name,method] of Object.entries(options.methods))vm[name]=method.bind(vm)
  Object.defineProperty(vm,'activeBalanceAvailable',{get:()=>Number(store.balance?.available||0)})

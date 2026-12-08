@@ -1,107 +1,166 @@
 <template>
   <div class="login-page">
     <div class="login-shell">
-      <div class="login-toolbar">
+      <header class="login-header">
+        <div class="brand-lockup">
+          <img :src="logoUrl" :alt="$t('common.app_name')" class="logo-image" />
+          <div class="brand-copy"><h1>{{ $t('common.app_name') }}</h1></div>
+        </div>
         <button
           type="button"
           class="lang-btn"
           :aria-label="$t('login.language_switch')"
           @click="showLangSheet = true"
         >
-          {{ langButtonLabel }}
+          {{ langButtonLabel }}<van-icon name="arrow-down" aria-hidden="true" />
         </button>
-      </div>
-      <div class="login-header">
-        <div class="logo-wrap">
-          <img :src="logoUrl" alt="Logo" class="logo-image" />
+      </header>
+      <p class="subtitle">{{ $t('login.subtitle') }}</p>
+
+      <section class="auth-panel">
+        <div v-if="mode !== 'forgot'" class="tab-bar" role="tablist">
+          <button
+            v-for="tab in tabs"
+            :key="tab.value"
+            type="button"
+            role="tab"
+            :id="`auth-tab-${tab.value}`"
+            aria-controls="auth-form"
+            :aria-selected="mode === tab.value"
+            :tabindex="mode === tab.value ? 0 : -1"
+            :class="['tab', { active: mode === tab.value }]"
+            @click="switchMode(tab.value)"
+            @keydown="onTabKeydown($event)"
+          >
+            {{ tab.label }}
+          </button>
         </div>
-        <div class="brand-copy">
-          <h1>{{ $t('common.app_name') }}</h1>
-          <p class="subtitle">{{ $t('login.subtitle') }}</p>
+        <div v-else class="reset-heading">
+          <button type="button" class="back-link" @click="switchMode('login')"><van-icon name="arrow-left" />{{ $t('login.to_login') }}</button>
+          <h2>{{ $t('login.forgot_password') }}</h2>
         </div>
-      </div>
 
-      <div class="tab-bar" role="tablist">
-        <button
-          v-for="tab in tabs"
-          :key="tab.value"
-          type="button"
-          role="tab"
-          :aria-selected="mode === tab.value"
-          :class="['tab', { active: mode === tab.value }]"
-          @click="switchMode(tab.value)"
-        >
-          {{ tab.label }}
-        </button>
-      </div>
-
-      <div class="login-form">
-        <!-- Login -->
-        <template v-if="mode === 'login'">
-          <div class="login-method-switch">
-            <button
-              type="button"
-              :class="['method-pill', { active: loginMethod === 'password' }]"
-              @click="switchLoginMethod('password')"
-            >
-              {{ $t('login.password_login') }}
-            </button>
-            <button
-              type="button"
-              :class="['method-pill', { active: loginMethod === 'code' }]"
-              @click="switchLoginMethod('code')"
-            >
-              {{ $t('login.code_login') }}
-            </button>
-          </div>
-
-          <template v-if="loginMethod === 'password'">
-            <div class="form-item">
-              <div class="input-wrapper">
-                <van-icon name="user-o" class="input-icon" />
-                <input
-                  v-model="loginForm.username"
-                  type="text"
-                  :placeholder="$t('login.placeholder_username')"
-                  class="input"
-                  autocomplete="username"
-                />
-              </div>
+        <div id="auth-form" class="login-form" :role="mode !== 'forgot' ? 'tabpanel' : undefined" :aria-labelledby="mode !== 'forgot' ? `auth-tab-${mode}` : undefined">
+          <!-- Login -->
+          <template v-if="mode === 'login'">
+            <div class="login-method-switch">
+              <button
+                type="button"
+                :class="['method-pill', { active: loginMethod === 'password' }]"
+                :aria-pressed="loginMethod === 'password'"
+                @click="switchLoginMethod('password')"
+              >
+                {{ $t('login.password_login') }}
+              </button>
+              <button
+                type="button"
+                :class="['method-pill', { active: loginMethod === 'code' }]"
+                :aria-pressed="loginMethod === 'code'"
+                @click="switchLoginMethod('code')"
+              >
+                {{ $t('login.code_login') }}
+              </button>
             </div>
-            <div class="form-item">
-              <div class="input-wrapper">
-                <van-icon name="lock" class="input-icon" />
-                <input
-                  v-model="loginForm.password"
-                  :type="showPassword ? 'text' : 'password'"
-                  :placeholder="$t('login.placeholder_password')"
-                  class="input"
-                  autocomplete="current-password"
-                  @keyup.enter="handleLogin"
-                />
-                <van-icon
-                  :name="showPassword ? 'eye-o' : 'closed-eye'"
-                  class="eye-icon"
-                  @click="showPassword = !showPassword"
-                />
+
+            <template v-if="loginMethod === 'password'">
+              <div class="form-item">
+                <div class="input-wrapper">
+                  <van-icon name="user-o" class="input-icon" />
+                  <input
+                    v-model="loginForm.username"
+                    type="text"
+                    :placeholder="$t('login.placeholder_username')"
+                    :aria-label="$t('login.placeholder_username')"
+                    class="input"
+                    autocomplete="username"
+                  />
+                </div>
               </div>
-            </div>
-            <div class="row-between">
-              <van-checkbox v-model="rememberMe" shape="square" icon-size="16">
-                {{ $t('login.remember') }}
+              <div class="form-item">
+                <div class="input-wrapper">
+                  <van-icon name="lock" class="input-icon" />
+                  <input
+                    v-model="loginForm.password"
+                    :type="showPassword ? 'text' : 'password'"
+                    :placeholder="$t('login.placeholder_password')"
+                    :aria-label="$t('login.placeholder_password')"
+                    class="input"
+                    autocomplete="current-password"
+                    @keyup.enter="handleLogin"
+                  />
+                  <button type="button" class="password-toggle" :aria-label="$t(showPassword ? 'login.hide_password' : 'login.show_password')" :aria-pressed="showPassword" @click="showPassword = !showPassword"><van-icon :name="showPassword ? 'eye-o' : 'closed-eye'" aria-hidden="true" /></button>
+                </div>
+              </div>
+              <div class="row-between">
+                <van-checkbox v-model="rememberMe" shape="square" icon-size="16">
+                  {{ $t('login.remember') }}
+                </van-checkbox>
+                <button type="button" class="link" @click="switchMode('forgot')">{{ $t('login.forgot_password') }}</button>
+              </div>
+            </template>
+
+            <template v-else>
+              <div class="form-item">
+                <div class="input-wrapper">
+                  <van-icon name="envelop-o" class="input-icon" />
+                  <input
+                    v-model="codeLoginForm.email"
+                    type="email"
+                    :placeholder="$t('login.placeholder_email')"
+                    :aria-label="$t('login.placeholder_email')"
+                    class="input"
+                    autocomplete="email"
+                  />
+                </div>
+              </div>
+              <div class="form-item">
+                <div class="input-wrapper">
+                  <van-icon name="shield-o" class="input-icon" />
+                  <input
+                    v-model="codeLoginForm.code"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="6"
+                    :placeholder="$t('login.placeholder_code')"
+                    :aria-label="$t('login.placeholder_code')"
+                    class="input"
+                    autocomplete="one-time-code"
+                    @keyup.enter="handleLogin"
+                  />
+                  <button
+                    type="button"
+                    class="code-btn"
+                    :disabled="getCodeCountdown('login') > 0 || isSendingCode('login')"
+                    @click="sendCode('login')"
+                  >
+                    {{ getCodeBtnText('login') }}
+                  </button>
+                </div>
+              </div>
+            </template>
+
+            <div class="row-agreement">
+              <van-checkbox v-model="agreeTerms" shape="square" icon-size="16">
+                <span class="agree-line">
+                  {{ $t('login.agree_prefix') }}
+                  <button type="button" class="link-inline" @click.stop.prevent="openLegal('terms')">{{ $t('login.agree_terms_link') }}</button>
+                  {{ $t('login.agree_connector') }}
+                  <button type="button" class="link-inline" @click.stop.prevent="openLegal('disclaimer')">{{ $t('login.agree_disclaimer_link') }}</button>
+                </span>
               </van-checkbox>
-              <span class="link" @click="switchMode('forgot')">{{ $t('login.forgot_password') }}</span>
             </div>
           </template>
 
-          <template v-else>
+          <!-- Register -->
+          <template v-else-if="mode === 'register'">
             <div class="form-item">
               <div class="input-wrapper">
                 <van-icon name="envelop-o" class="input-icon" />
                 <input
-                  v-model="codeLoginForm.email"
+                  v-model="registerForm.email"
                   type="email"
                   :placeholder="$t('login.placeholder_email')"
+                  :aria-label="$t('login.placeholder_email')"
                   class="input"
                   autocomplete="email"
                 />
@@ -111,287 +170,222 @@
               <div class="input-wrapper">
                 <van-icon name="shield-o" class="input-icon" />
                 <input
-                  v-model="codeLoginForm.code"
+                  v-model="registerForm.code"
                   type="text"
                   inputmode="numeric"
                   maxlength="6"
                   :placeholder="$t('login.placeholder_code')"
+                  :aria-label="$t('login.placeholder_code')"
                   class="input"
                   autocomplete="one-time-code"
-                  @keyup.enter="handleLogin"
                 />
                 <button
                   type="button"
                   class="code-btn"
-                  :disabled="getCodeCountdown('login') > 0 || isSendingCode('login')"
-                  @click="sendCode('login')"
+                  :disabled="getCodeCountdown('register') > 0 || isSendingCode('register')"
+                  @click="sendCode('register')"
                 >
-                  {{ getCodeBtnText('login') }}
+                  {{ getCodeBtnText('register') }}
                 </button>
+              </div>
+            </div>
+            <div class="form-item">
+              <div class="input-wrapper">
+                <van-icon name="user-o" class="input-icon" />
+                <input
+                  v-model="registerForm.username"
+                  type="text"
+                  :placeholder="$t('login.username')"
+                  :aria-label="$t('login.username')"
+                  class="input"
+                  autocomplete="username"
+                />
+              </div>
+              <small class="field-hint">{{ $t('login.placeholder_new_username') }}</small>
+            </div>
+            <div class="form-item">
+              <div class="input-wrapper">
+                <van-icon name="lock" class="input-icon" />
+                <input
+                  v-model="registerForm.password"
+                  :type="showPassword ? 'text' : 'password'"
+                  :placeholder="$t('login.password')"
+                  :aria-label="$t('login.password')"
+                  class="input"
+                  autocomplete="new-password"
+                />
+                <button type="button" class="password-toggle" :aria-label="$t(showPassword ? 'login.hide_password' : 'login.show_password')" :aria-pressed="showPassword" @click="showPassword = !showPassword"><van-icon :name="showPassword ? 'eye-o' : 'closed-eye'" aria-hidden="true" /></button>
+              </div>
+              <small class="field-hint">{{ $t('login.placeholder_new_password') }}</small>
+            </div>
+            <div class="form-item">
+              <div class="input-wrapper">
+                <van-icon name="friends-o" class="input-icon" />
+                <input
+                  v-model="registerForm.referralCode"
+                  type="text"
+                  :placeholder="$t('login.placeholder_referral')"
+                  :aria-label="$t('login.placeholder_referral')"
+                  class="input"
+                />
+              </div>
+            </div>
+            <div class="row-agreement">
+              <van-checkbox v-model="agreeTerms" shape="square" icon-size="16">
+                <span class="agree-line">
+                  {{ $t('login.agree_prefix') }}
+                  <button type="button" class="link-inline" @click.stop.prevent="openLegal('terms')">{{ $t('login.agree_terms_link') }}</button>
+                  {{ $t('login.agree_connector') }}
+                  <button type="button" class="link-inline" @click.stop.prevent="openLegal('disclaimer')">{{ $t('login.agree_disclaimer_link') }}</button>
+                </span>
+              </van-checkbox>
+            </div>
+          </template>
+
+          <!-- Forgot Password -->
+          <template v-else-if="mode === 'forgot'">
+            <div class="form-item">
+              <div class="input-wrapper">
+                <van-icon name="envelop-o" class="input-icon" />
+                <input
+                  v-model="forgotForm.email"
+                  type="email"
+                  autocomplete="email"
+                  :placeholder="$t('login.placeholder_email')"
+                  :aria-label="$t('login.placeholder_email')"
+                  class="input"
+                />
+              </div>
+            </div>
+            <div class="form-item">
+              <div class="input-wrapper">
+                <van-icon name="shield-o" class="input-icon" />
+                <input
+                  v-model="forgotForm.code"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="6"
+                  :placeholder="$t('login.placeholder_code')"
+                  :aria-label="$t('login.placeholder_code')"
+                  class="input"
+                  autocomplete="one-time-code"
+                />
+                <button
+                  type="button"
+                  class="code-btn"
+                  :disabled="getCodeCountdown('forgot') > 0 || isSendingCode('forgot')"
+                  @click="sendCode('reset_password')"
+                >
+                  {{ getCodeBtnText('forgot') }}
+                </button>
+              </div>
+            </div>
+            <div class="form-item">
+              <div class="input-wrapper">
+                <van-icon name="lock" class="input-icon" />
+                <input
+                  v-model="forgotForm.newPassword"
+                  autocomplete="new-password"
+                  :type="showPassword ? 'text' : 'password'"
+                  :placeholder="$t('login.password')"
+                  :aria-label="$t('login.password')"
+                  class="input"
+                />
+                <button type="button" class="password-toggle" :aria-label="$t(showPassword ? 'login.hide_password' : 'login.show_password')" :aria-pressed="showPassword" @click="showPassword = !showPassword"><van-icon :name="showPassword ? 'eye-o' : 'closed-eye'" aria-hidden="true" /></button>
+              </div>
+              <small class="field-hint">{{ $t('login.placeholder_new_password') }}</small>
+            </div>
+            <div class="form-item">
+              <div class="input-wrapper">
+                <van-icon name="lock" class="input-icon" />
+                <input
+                  v-model="forgotForm.confirmPassword"
+                  autocomplete="new-password"
+                  :type="showPassword ? 'text' : 'password'"
+                  :placeholder="$t('login.confirm_password')"
+                  :aria-label="$t('login.confirm_password')"
+                  class="input"
+                />
               </div>
             </div>
           </template>
 
-          <div class="row-agreement">
-            <van-checkbox v-model="agreeTerms" shape="square" icon-size="16">
-              <span class="agree-line">
-                {{ $t('login.agree_prefix') }}
-                <span class="link-inline" role="button" tabindex="0" @click.stop.prevent="openLegal('terms')">{{
-                  $t('login.agree_terms_link')
-                }}</span>
-                {{ $t('login.agree_connector') }}
-                <span
-                  class="link-inline"
-                  role="button"
-                  tabindex="0"
-                  @click.stop.prevent="openLegal('disclaimer')"
-                  >{{ $t('login.agree_disclaimer_link') }}</span
-                >
+          <div v-if="securityConfig.turnstile_enabled" class="security-panel">
+            <div class="security-copy">
+              <span class="security-title">{{ $t('login.turnstile_title') }}</span>
+              <span class="security-desc">
+                {{ turnstileVerified ? $t('login.turnstile_verified') : $t('login.turnstile_desc') }}
               </span>
-            </van-checkbox>
-          </div>
-        </template>
-
-        <!-- Register -->
-        <template v-else-if="mode === 'register'">
-          <div class="form-item">
-            <div class="input-wrapper">
-              <van-icon name="envelop-o" class="input-icon" />
-              <input
-                v-model="registerForm.email"
-                type="email"
-                :placeholder="$t('login.placeholder_email')"
-                class="input"
-                autocomplete="email"
-              />
+            </div>
+            <div v-if="turnstileVerified" class="turnstile-verified">
+              <van-icon name="passed" />
+              <span>{{ $t('login.turnstile_verified') }}</span>
+            </div>
+            <div v-else class="turnstile-card">
+              <div ref="turnstileRef" class="turnstile-mount"></div>
+              <van-loading v-if="turnstileClearanceLoading" size="18" class="turnstile-loading">
+                {{ $t('login.turnstile_tip') }}
+              </van-loading>
+              <p v-if="turnstileError" class="turnstile-error">{{ turnstileError }}</p>
             </div>
           </div>
-          <div class="form-item">
-            <div class="input-wrapper">
-              <van-icon name="shield-o" class="input-icon" />
-              <input
-                v-model="registerForm.code"
-                type="text"
-                inputmode="numeric"
-                maxlength="6"
-                :placeholder="$t('login.placeholder_code')"
-                class="input"
-                autocomplete="one-time-code"
-              />
+
+          <van-button
+            type="primary"
+            block
+            :loading="loading"
+            :disabled="!canSubmit"
+            class="submit-btn"
+            @click="handleSubmit"
+          >
+            {{ submitLabel }}
+          </van-button>
+
+          <div
+            v-if="mode === 'login' && (oauthConfig.google_enabled || oauthConfig.github_enabled)"
+            class="oauth-section"
+          >
+            <div class="divider">
+              <span class="line"></span>
+              <span class="text">{{ $t('login.oauth_divider') }}</span>
+              <span class="line"></span>
+            </div>
+            <div class="oauth-buttons">
               <button
+                v-if="oauthConfig.google_enabled"
                 type="button"
-                class="code-btn"
-                :disabled="getCodeCountdown('register') > 0 || isSendingCode('register')"
-                @click="sendCode('register')"
+                class="oauth-btn"
+                :disabled="oauthLoading || !agreeTerms"
+                @click="handleOAuthLogin('google')"
               >
-                {{ getCodeBtnText('register') }}
+                <svg class="oauth-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                  <path fill="#FBBC05" d="M5.84 14.09A6.73 6.73 0 0 1 5.48 12c0-.72.13-1.42.36-2.09V7.07H2.18A11 11 0 0 0 1 12c0 1.77.42 3.45 1.18 4.93l3.66-2.84z"/>
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                </svg>
+                <span>{{ $t('login.continue_with_google') }}</span>
+              </button>
+              <button
+                v-if="oauthConfig.github_enabled"
+                type="button"
+                class="oauth-btn"
+                :disabled="oauthLoading || !agreeTerms"
+                @click="handleOAuthLogin('github')"
+              >
+                <svg class="oauth-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                  <path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.16c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.19 1.84 1.19 3.1 0 4.41-2.69 5.38-5.25 5.67.41.35.78 1.05.78 2.12v3.14c0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
+                </svg>
+                <span>{{ $t('login.continue_with_github') }}</span>
               </button>
             </div>
           </div>
-          <div class="form-item">
-            <div class="input-wrapper">
-              <van-icon name="user-o" class="input-icon" />
-              <input
-                v-model="registerForm.username"
-                type="text"
-                :placeholder="$t('login.placeholder_new_username')"
-                class="input"
-                autocomplete="username"
-              />
-            </div>
-          </div>
-          <div class="form-item">
-            <div class="input-wrapper">
-              <van-icon name="lock" class="input-icon" />
-              <input
-                v-model="registerForm.password"
-                :type="showPassword ? 'text' : 'password'"
-                :placeholder="$t('login.placeholder_new_password')"
-                class="input"
-                autocomplete="new-password"
-              />
-              <van-icon
-                :name="showPassword ? 'eye-o' : 'closed-eye'"
-                class="eye-icon"
-                @click="showPassword = !showPassword"
-              />
-            </div>
-          </div>
-          <div class="form-item">
-            <div class="input-wrapper">
-              <van-icon name="friends-o" class="input-icon" />
-              <input
-                v-model="registerForm.referralCode"
-                type="text"
-                :placeholder="$t('login.placeholder_referral')"
-                class="input"
-              />
-            </div>
-          </div>
-          <div class="row-agreement">
-            <van-checkbox v-model="agreeTerms" shape="square" icon-size="16">
-              <span class="agree-line">
-                {{ $t('login.agree_prefix') }}
-                <span class="link-inline" role="button" tabindex="0" @click.stop.prevent="openLegal('terms')">{{
-                  $t('login.agree_terms_link')
-                }}</span>
-                {{ $t('login.agree_connector') }}
-                <span
-                  class="link-inline"
-                  role="button"
-                  tabindex="0"
-                  @click.stop.prevent="openLegal('disclaimer')"
-                  >{{ $t('login.agree_disclaimer_link') }}</span
-                >
-              </span>
-            </van-checkbox>
-          </div>
-        </template>
 
-        <!-- Forgot Password -->
-        <template v-else-if="mode === 'forgot'">
-          <div class="form-item">
-            <div class="input-wrapper">
-              <van-icon name="envelop-o" class="input-icon" />
-              <input
-                v-model="forgotForm.email"
-                type="email"
-                :placeholder="$t('login.placeholder_email')"
-                class="input"
-              />
-            </div>
-          </div>
-          <div class="form-item">
-            <div class="input-wrapper">
-              <van-icon name="shield-o" class="input-icon" />
-              <input
-                v-model="forgotForm.code"
-                type="text"
-                inputmode="numeric"
-                maxlength="6"
-                :placeholder="$t('login.placeholder_code')"
-                class="input"
-                autocomplete="one-time-code"
-              />
-              <button
-                type="button"
-                class="code-btn"
-                :disabled="getCodeCountdown('forgot') > 0 || isSendingCode('forgot')"
-                @click="sendCode('reset_password')"
-              >
-                {{ getCodeBtnText('forgot') }}
-              </button>
-            </div>
-          </div>
-          <div class="form-item">
-            <div class="input-wrapper">
-              <van-icon name="lock" class="input-icon" />
-              <input
-                v-model="forgotForm.newPassword"
-                :type="showPassword ? 'text' : 'password'"
-                :placeholder="$t('login.placeholder_new_password')"
-                class="input"
-              />
-              <van-icon
-                :name="showPassword ? 'eye-o' : 'closed-eye'"
-                class="eye-icon"
-                @click="showPassword = !showPassword"
-              />
-            </div>
-          </div>
-          <div class="form-item">
-            <div class="input-wrapper">
-              <van-icon name="lock" class="input-icon" />
-              <input
-                v-model="forgotForm.confirmPassword"
-                :type="showPassword ? 'text' : 'password'"
-                :placeholder="$t('login.confirm_password')"
-                class="input"
-              />
-            </div>
-          </div>
-        </template>
-
-        <div v-if="securityConfig.turnstile_enabled" class="security-panel">
-          <div class="security-copy">
-            <span class="security-title">{{ $t('login.turnstile_title') }}</span>
-            <span class="security-desc">
-              {{ turnstileVerified ? $t('login.turnstile_verified') : $t('login.turnstile_desc') }}
-            </span>
-          </div>
-          <div v-if="turnstileVerified" class="turnstile-verified">
-            <van-icon name="passed" />
-            <span>{{ $t('login.turnstile_verified') }}</span>
-          </div>
-          <div v-else class="turnstile-card">
-            <div ref="turnstileRef" class="turnstile-mount"></div>
-            <van-loading v-if="turnstileClearanceLoading" size="18" class="turnstile-loading">
-              {{ $t('login.turnstile_tip') }}
-            </van-loading>
-            <p v-if="turnstileError" class="turnstile-error">{{ turnstileError }}</p>
+          <div v-if="securityConfig.turnstile_enabled" class="footer">
+            <p>{{ $t('login.footer_tip') }}</p>
           </div>
         </div>
-
-        <van-button
-          type="primary"
-          block
-          :loading="loading"
-          :disabled="!canSubmit"
-          class="submit-btn"
-          @click="handleSubmit"
-        >
-          {{ submitLabel }}
-        </van-button>
-
-        <div
-          v-if="mode === 'login' && (oauthConfig.google_enabled || oauthConfig.github_enabled)"
-          class="oauth-section"
-        >
-          <div class="divider">
-            <span class="line"></span>
-            <span class="text">{{ $t('login.oauth_divider') }}</span>
-            <span class="line"></span>
-          </div>
-          <div class="oauth-buttons">
-            <button
-              v-if="oauthConfig.google_enabled"
-              type="button"
-              class="oauth-btn"
-              :disabled="oauthLoading || !agreeTerms"
-              @click="handleOAuthLogin('google')"
-            >
-              <svg class="oauth-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                <path fill="#FBBC05" d="M5.84 14.09A6.73 6.73 0 0 1 5.48 12c0-.72.13-1.42.36-2.09V7.07H2.18A11 11 0 0 0 1 12c0 1.77.42 3.45 1.18 4.93l3.66-2.84z"/>
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-              </svg>
-              <span>{{ $t('login.continue_with_google') }}</span>
-            </button>
-            <button
-              v-if="oauthConfig.github_enabled"
-              type="button"
-              class="oauth-btn"
-              :disabled="oauthLoading || !agreeTerms"
-              @click="handleOAuthLogin('github')"
-            >
-              <svg class="oauth-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-                <path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.16c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.19 1.84 1.19 3.1 0 4.41-2.69 5.38-5.25 5.67.41.35.78 1.05.78 2.12v3.14c0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
-              </svg>
-              <span>{{ $t('login.continue_with_github') }}</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="alt-link">
-          <span v-if="mode === 'login'" class="link" @click="switchMode('register')">{{ $t('login.to_register') }}</span>
-          <span v-else class="link" @click="switchMode('login')">{{ $t('login.to_login') }}</span>
-        </div>
-
-        <div class="footer">
-          <p>{{ $t('login.footer_tip') }}</p>
-        </div>
-      </div>
+      </section>
     </div>
 
     <van-action-sheet
@@ -453,6 +447,7 @@
             inputmode="numeric"
             autocomplete="one-time-code"
             :placeholder="$t('login.mfa_placeholder')"
+            :aria-label="$t('login.mfa_placeholder')"
             class="input"
             @keyup.enter="handleMfaLoginVerify"
           />
@@ -477,6 +472,7 @@ import { authApi, getBaseUrl } from '@/api'
 import { useSettingsStore, useUserStore } from '@/stores'
 import { getOAuthRedirectUri } from '@/utils/oauthRedirect'
 import { buildOAuthStartUrl } from '@/utils/oauthUrl'
+import { authErrorMessage } from '@/utils/authError'
 import { getLegal } from '@/constants/legal'
 import logoUrl from '@/assets/slogo.png'
 
@@ -549,7 +545,7 @@ const ensureTurnstileScript = () => {
     const existing = document.querySelector(`script[src="${TURNSTILE_SCRIPT_SRC}"]`)
     if (existing) {
       existing.addEventListener('load', () => resolve(window.turnstile), { once: true })
-      existing.addEventListener('error', () => reject(new Error('Turnstile 脚本加载失败')), { once: true })
+      existing.addEventListener('error', () => reject(new Error('Turnstile script failed to load')), { once: true })
       return
     }
 
@@ -558,7 +554,7 @@ const ensureTurnstileScript = () => {
     script.async = true
     script.defer = true
     script.onload = () => resolve(window.turnstile)
-    script.onerror = () => reject(new Error('Turnstile 脚本加载失败'))
+    script.onerror = () => reject(new Error('Turnstile script failed to load'))
     document.head.appendChild(script)
   })
 
@@ -624,8 +620,7 @@ export default {
     tabs() {
       return [
         { value: 'login', label: this.$t('login.tab_login') },
-        { value: 'register', label: this.$t('login.tab_register') },
-        { value: 'forgot', label: this.$t('login.tab_forgot') }
+        { value: 'register', label: this.$t('login.tab_register') }
       ]
     },
     submitLabel() {
@@ -718,6 +713,18 @@ export default {
   },
 
   methods: {
+    authMessage(error, fallbackKey) {
+      return error?.localizedMessage || authErrorMessage(error, this.$t, { fallbackKey })
+    },
+    onTabKeydown(event) {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+      event.preventDefault()
+      const buttons = [...event.currentTarget.parentElement.querySelectorAll('[role="tab"]')]
+      const current = buttons.indexOf(event.currentTarget)
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (current + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length
+      buttons[next].click()
+      buttons[next].focus()
+    },
     switchLoginMethod(method) {
       if (this.loginMethod === method) return
       this.loginMethod = method
@@ -811,8 +818,7 @@ export default {
 
       if (err) {
         const key = OAUTH_ERROR_KEYS[err] || 'login.oauth_err_generic'
-        const fallback = this.$te(key) ? this.$t(key) : `OAuth: ${err}`
-        showToast({ message: fallback, type: 'fail' })
+        showToast({ message: this.$t(key), type: 'fail' })
         return
       }
 
@@ -864,8 +870,8 @@ export default {
         this.turnstileError = ''
         this.turnstileErrorCode = ''
       } catch (error) {
-        this.turnstileError = error?.localizedMessage || error?.message || this.$t('login.turnstile_fail')
         this.resetTurnstileWidget()
+        this.turnstileError = this.authMessage(error, 'login.turnstile_fail')
       } finally {
         this.turnstileClearanceLoading = false
       }
@@ -947,16 +953,16 @@ export default {
 
     getTurnstileErrorMessage(errorCode) {
       const code = String(errorCode || '')
-      const hostname = window.location.hostname || 'current host'
+      const hostname = window.location.hostname
 
       if (code === '110200') {
-        return `${hostname} is not allow-listed on Cloudflare Turnstile for the configured site key.`
+        return this.$t('login.turnstile_domain_error', { hostname })
       }
       if (code.startsWith('110')) {
-        return `Turnstile rejected (code ${code}). This is usually a domain / site-key misconfiguration.`
+        return this.$t('login.turnstile_config_error', { code })
       }
       return code
-        ? `Turnstile failed to load (code ${code}), please retry later.`
+        ? this.$t('login.turnstile_load_error', { code })
         : this.$t('login.turnstile_fail')
     },
 
@@ -1072,7 +1078,7 @@ export default {
           showToast({ message: this.$t('login.code_sent'), type: 'success' })
           this.startCountdown(stateKey, 60)
         } else {
-          showToast({ message: res.msg || this.$t('login.code_send_fail'), type: 'fail' })
+          showToast({ message: this.authMessage(res, 'login.code_send_fail'), type: 'fail' })
           this.handleTurnstileError(res.msg)
         }
       } catch (err) {
@@ -1122,7 +1128,7 @@ export default {
         await this.finalizeLogin(res.data.token, res.data.userinfo)
         return true
       }
-      showToast({ message: res?.msg || this.$t(fallbackKey), type: 'fail' })
+      showToast({ message: this.authMessage(res, fallbackKey), type: 'fail' })
       this.handleTurnstileError(res?.msg)
       return false
     },
@@ -1236,7 +1242,7 @@ export default {
           showToast({ message: this.$t('login.register_success'), type: 'success' })
           await this.finalizeLogin(res.data.token, res.data.userinfo)
         } else {
-          showToast({ message: res.msg || this.$t('login.register_fail'), type: 'fail' })
+          showToast({ message: this.authMessage(res, 'login.register_fail'), type: 'fail' })
         }
       } catch (err) {
         console.error('Register error:', err)
@@ -1278,7 +1284,7 @@ export default {
           this.forgotForm = { email: '', code: '', newPassword: '', confirmPassword: '' }
           this.switchMode('login')
         } else {
-          showToast({ message: res.msg || this.$t('login.reset_fail'), type: 'fail' })
+          showToast({ message: this.authMessage(res, 'login.reset_fail'), type: 'fail' })
         }
       } catch (err) {
         console.error('Reset error:', err)
@@ -1309,10 +1315,10 @@ export default {
           await this.finalizeLogin(res.data.token, res.data.userinfo)
           this.resetMfaLogin()
         } else {
-          this.mfaError = res.msg || this.$t('login.mfa_failed')
+          this.mfaError = this.authMessage(res, 'login.mfa_failed')
         }
       } catch (err) {
-        this.mfaError = err?.response?.data?.msg || err?.message || this.$t('login.mfa_failed')
+        this.mfaError = this.authMessage(err, 'login.mfa_failed')
       } finally {
         this.mfaLoading = false
       }
@@ -1331,1249 +1337,107 @@ export default {
 
 <style scoped>
 .login-page {
-  min-height: 100vh;
-  padding: 26px 18px 24px;
-  display: flex;
-  justify-content: center;
-  position: relative;
-  overflow: hidden;
-}
-
-.login-shell {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  max-width: 420px;
-  margin: 0 auto;
-  padding: 26px 18px 20px;
-  border-radius: 16px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  box-shadow: none;
-}
-
-.login-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin: -6px -4px 4px;
-}
-
-.lang-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  height: 36px;
-  padding: 0 12px;
-  border: none;
-  border-radius: 12px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  color: var(--text-2);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease;
-}
-
-.lang-btn:active {
-  background: var(--surface-raised-2);
-  color: var(--accent);
-}
-
-.login-header {
-  text-align: center;
-  margin-bottom: 20px;
-}
-
-.logo-wrap {
-  width: 92px;
-  height: 92px;
-  margin: 0 auto 14px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  overflow: hidden;
-}
-
-.logo-image {
-  width: 76px;
-  height: 76px;
-  border-radius: 50%;
-  object-fit: cover;
-  filter: none;
-}
-
-.subtitle {
-  color: var(--text-2);
-  font-size: 13px;
-  line-height: 1.55;
-  padding: 0 8px;
-}
-
-.tab-bar {
-  display: flex;
-  padding: 4px;
-  margin-bottom: 20px;
-  border-radius: 16px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-}
-
-.tab {
-  flex: 1;
-  text-align: center;
-  padding: 10px 0;
-  font-size: 13px;
-  color: var(--text-2);
-  border-radius: 12px;
-  transition: all 0.2s ease;
-  cursor: pointer;
-}
-
-.tab.active {
-  background: var(--accent);
-  color: var(--text-on-accent);
-  font-weight: 700;
-}
-
-.login-form {
-  display: flex;
-  flex-direction: column;
-}
-
-.login-method-switch {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  padding: 4px;
-  margin: -4px 0 16px;
-  border-radius: 14px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-}
-
-.method-pill {
-  height: 36px;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--text-2);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
-}
-
-.method-pill.active {
-  background: var(--accent);
-  color: var(--text-on-accent);
-  box-shadow: none;
-}
-
-.method-pill:active {
-  transform: scale(0.98);
-}
-
-.form-item {
-  margin-bottom: 14px;
-}
-
-.input-wrapper {
-  display: flex;
-  align-items: center;
-  min-height: 54px;
-  background: var(--surface-raised);
-  border-radius: 16px;
-  padding: 0 14px;
-  border: 1px solid var(--border);
-  transition: all 0.24s ease;
-}
-
-.input-wrapper:focus-within {
-  border-color: var(--accent);
-  background: var(--surface-raised-2);
-  box-shadow: 0 0 0 4px var(--accent-soft);
-}
-
-.input-icon {
-  color: var(--text-3);
-  font-size: 18px;
-  margin-right: 10px;
-}
-
-.input {
-  flex: 1;
-  min-width: 0;
-  height: 52px;
-  border: none;
-  background: transparent;
-  color: var(--text);
-  font-size: 15px;
-  outline: none;
-}
-
-.input::placeholder {
-  color: var(--text-3);
-}
-
-.eye-icon {
-  color: var(--text-3);
-  font-size: 18px;
-  padding: 8px;
-  margin-right: -6px;
-}
-
-.code-btn {
-  flex-shrink: 0;
-  height: 34px;
-  padding: 0 12px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border: 1px solid transparent;
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.code-btn:disabled {
-  color: var(--text-4);
-  background: var(--surface-raised);
-  border-color: var(--border);
-  cursor: not-allowed;
-}
-
-.row-between {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin: 6px 2px 16px;
-}
-
-.row-agreement {
-  margin: 4px 2px 16px;
-}
-
-.row-between :deep(.van-checkbox__label),
-.row-agreement :deep(.van-checkbox__label) {
-  color: var(--text-2);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.agree-line {
-  white-space: normal;
-}
-
-.link-inline {
-  color: var(--accent);
-  text-decoration: underline;
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.legal-popup-root :deep(.van-popup__content) {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.legal-popup {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  padding: 12px 14px 16px;
-  box-sizing: border-box;
-}
-
-.legal-popup__head {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 10px;
-  flex-shrink: 0;
-}
-
-.legal-tab {
-  flex: 1;
-  text-align: center;
-  padding: 10px 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-2);
-  border-radius: 12px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  cursor: pointer;
-}
-
-.legal-tab.active {
-  color: var(--text-on-accent);
-  background: var(--accent);
-  border-color: transparent;
-}
-
-.legal-popup__body {
-  flex: 1;
-  overflow: auto;
-  font-size: 13px;
-  line-height: 1.65;
-  color: var(--text-2);
-  white-space: pre-wrap;
-  padding: 4px 2px 12px;
-}
-
-.legal-popup__foot {
-  flex-shrink: 0;
-  padding-top: 4px;
-}
-
-.link {
-  font-size: 13px;
-  color: var(--accent);
-  cursor: pointer;
-}
-
-.security-panel {
-  margin-bottom: 16px;
-}
-
-.security-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 10px;
-}
-
-.security-title {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.security-desc {
-  font-size: 12px;
-  color: var(--text-3);
-}
-
-.turnstile-card {
-  padding: 14px 12px 10px;
-  border-radius: 16px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-}
-
-.turnstile-mount {
-  min-height: 70px;
-}
-
-.turnstile-loading,
-.turnstile-verified {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  color: var(--up);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.turnstile-loading {
-  color: var(--text-2);
-}
-
-.turnstile-error {
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--down);
-  line-height: 1.5;
-}
-
-.submit-btn {
-  height: 54px;
-  border-radius: 16px;
-  font-size: 16px;
-  font-weight: 700;
-  margin-top: 2px;
-}
-
-.submit-btn:disabled {
-  opacity: 0.45;
-}
-
-.oauth-section {
-  margin-top: 18px;
-}
-
-.divider {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.divider .line {
-  flex: 1;
-  height: 1px;
-  background: var(--border);
-}
-
-.divider .text {
-  color: var(--text-3);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.oauth-buttons {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.oauth-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  height: 50px;
-  padding: 0 16px;
-  border-radius: 16px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.oauth-btn:hover:not(:disabled) {
-  background: var(--surface-raised-2);
-  border-color: var(--border-strong);
-}
-
-.oauth-btn:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-.oauth-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.oauth-icon {
-  flex-shrink: 0;
-}
-
-.alt-link {
-  text-align: center;
-  margin-top: 16px;
-}
-
-.footer {
-  text-align: center;
-  margin-top: 14px;
-}
-
-.footer p {
-  color: var(--text-3);
-  font-size: 11px;
-  line-height: 1.6;
-}
-
-.mfa-popup-root {
-  background: var(--bg-elevated);
-  color: var(--text);
-}
-
-.mfa-popup {
-  padding: 24px 18px 18px;
-  text-align: center;
-}
-
-.mfa-icon {
-  width: 52px;
-  height: 52px;
-  margin: 0 auto 12px;
-  border-radius: 18px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--accent);
-  background: var(--accent-soft);
-  font-size: 24px;
-}
-
-.mfa-popup h3 {
-  margin: 0 0 8px;
-  color: var(--text);
-  font-size: 18px;
-  line-height: 1.3;
-}
-
-.mfa-popup p {
-  margin: 0 0 16px;
-  color: var(--text-2);
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-.mfa-input {
-  margin-bottom: 10px;
-  text-align: left;
-}
-
-.mfa-error {
-  margin: 2px 0 12px;
-  color: var(--down);
-  font-size: 12px;
-  line-height: 1.5;
-  text-align: left;
-}
-
-.mfa-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.mfa-actions :deep(.van-button) {
-  height: 44px;
-  border-radius: 14px;
-}
-
-.login-page {
-  --bg: #fbf7ef;
-  --bg-elevated: #fffdf8;
-  --bg-elevated-2: #f3ede2;
-  --surface-raised: rgba(127,95,39,.05);
-  --surface-raised-2: rgba(127,95,39,.08);
-  --border: rgba(127,95,39,.18);
-  --border-strong: rgba(127,95,39,.3);
-  --text: #18191d;
-  --text-2: #69645c;
-  --text-3: #8b8479;
-  --accent: #0e603f;
-  --accent-soft: rgba(14,96,63,.1);
-  --text-on-accent: #fffdf8;
-  min-height: 100dvh;
-  padding: max(18px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
-  align-items: flex-start;
-  background: var(--bg);
-  overflow-y: auto;
-}
-
-.login-shell {
-  max-width: 400px;
-  padding: 4px 0 24px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-.login-toolbar {
-  margin: 0 0 24px;
-}
-
-.lang-btn {
-  min-width: 42px;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-3);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
-}
-
-.lang-btn:hover,
-.lang-btn:focus-visible {
-  border-color: var(--border-strong);
-  background: var(--surface-raised);
-  color: var(--text);
-  outline: none;
-}
-
-.login-header {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 28px;
-  text-align: left;
-}
-
-.logo-wrap {
-  flex: 0 0 58px;
-  width: 58px;
-  height: 58px;
-  margin: 0;
-  border-radius: 14px;
-  background: var(--bg-elevated);
-  border-color: var(--border-strong);
-}
-
-.logo-image {
-  width: 50px;
-  height: 50px;
-  border-radius: 11px;
-}
-
-.brand-copy {
-  min-width: 0;
-}
-
-.brand-copy h1 {
-  margin: 0 0 4px;
-  color: var(--text);
-  font-size: 21px;
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-
-.subtitle {
-  margin: 0;
-  padding: 0;
-  color: var(--text-3);
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.tab-bar {
-  position: relative;
-  gap: 24px;
-  padding: 0;
-  margin-bottom: 24px;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  border-radius: 0;
-  background: transparent;
-}
-
-.tab {
-  position: relative;
-  flex: 0 0 auto;
-  padding: 0 0 11px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text-3);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 20px;
-  transition: color 160ms ease;
-}
-
-.tab::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 2px;
-  background: transparent;
-}
-
-.tab.active {
-  background: transparent;
-  color: var(--text);
-  font-weight: 600;
-}
-
-.tab.active::after {
-  background: var(--accent);
-}
-
-.tab:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
-}
-
-.login-method-switch {
-  display: flex;
-  grid-template-columns: none;
-  align-items: center;
-  gap: 8px;
-  padding: 0;
-  margin: 0 0 16px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-.method-pill {
-  position: relative;
-  flex: 0 0 auto;
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  color: var(--text-3);
-  font-weight: 500;
-  transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
-}
-
-.method-pill.active {
-  background: var(--surface-raised);
-  border-color: var(--border-strong);
-  color: var(--accent);
-  box-shadow: none;
-}
-
-.method-pill:active {
-  transform: none;
-}
-
-.method-pill:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.form-item {
-  margin-bottom: 12px;
-}
-
-.input-wrapper {
-  min-height: 50px;
-  padding: 0 13px;
-  border-radius: 10px;
-  background: var(--bg-elevated);
-  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
-}
-
-.input-wrapper:focus-within {
-  border-color: var(--accent);
-  background: var(--bg-elevated);
-  box-shadow: none;
-}
-
-.input-icon {
-  font-size: 17px;
-  margin-right: 11px;
-}
-
-.input {
-  height: 48px;
-  font-size: 14px;
-}
-
-.eye-icon {
-  padding: 12px 8px;
-}
-
-.code-btn {
-  height: 32px;
-  border-radius: 7px;
-  background: transparent;
-  border-color: var(--border-strong);
-  font-weight: 500;
-  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
-}
-
-.code-btn:not(:disabled):hover,
-.code-btn:not(:disabled):focus-visible {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  outline: none;
-}
-
-.row-between {
-  margin: 4px 2px 18px;
-}
-
-.row-agreement {
-  margin: 6px 2px 18px;
-}
-
-.link-inline {
-  font-weight: 500;
-  text-underline-offset: 2px;
-}
-
-.link {
-  font-weight: 500;
-  text-underline-offset: 3px;
-}
-
-.link:hover,
-.link:focus-visible {
-  text-decoration: underline;
-}
-
-.security-title,
-.turnstile-loading,
-.turnstile-verified {
-  font-weight: 600;
-}
-
-.turnstile-card {
-  border-radius: 10px;
-  background: var(--bg-elevated);
-}
-
-.submit-btn {
-  height: 50px;
-  margin-top: 0;
-  border-radius: 10px;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.oauth-section {
-  margin-top: 22px;
-}
-
-.divider {
-  margin-bottom: 16px;
-}
-
-.divider .text {
-  font-size: 11px;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.oauth-buttons {
-  gap: 8px;
-}
-
-.oauth-btn {
-  height: 46px;
-  border-radius: 10px;
-  background: var(--bg-elevated);
-  font-weight: 500;
-  transition: background 160ms ease, border-color 160ms ease;
-}
-
-.oauth-btn:active:not(:disabled) {
-  transform: none;
-}
-
-.alt-link {
-  margin-top: 18px;
-}
-
-.footer {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
-}
-
-.legal-popup {
-  padding: 14px 16px max(16px, env(safe-area-inset-bottom));
-}
-
-.legal-popup__head {
-  gap: 22px;
-  border-bottom: 1px solid var(--border);
-}
-
-.legal-tab {
-  position: relative;
-  padding: 8px 0 12px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  font-weight: 500;
-}
-
-.legal-tab.active {
-  color: var(--text);
-  background: transparent;
-}
-
-.legal-tab.active::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 2px;
-  background: var(--accent);
-}
-
-.mfa-popup-root {
-  border-radius: 14px;
-}
-
-.mfa-popup {
-  padding: 24px 20px 20px;
-}
-
-.mfa-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  font-size: 21px;
-}
-
-.mfa-popup h3 {
-  font-weight: 600;
-}
-
-.mfa-actions :deep(.van-button) {
-  border-radius: 9px;
-  font-weight: 500;
-}
-
-@media (min-width: 560px) {
-  .login-page {
-    align-items: center;
-    padding: 32px 20px;
-  }
-
-  .login-shell {
-    padding: 28px 30px 30px;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    background: var(--bg-elevated);
-  }
-
-  .input-wrapper,
-  .oauth-btn,
-  .turnstile-card {
-    background: var(--surface-raised);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lang-btn,
-  .tab,
-  .method-pill,
-  .input-wrapper,
-  .code-btn,
-  .oauth-btn {
-    transition: none;
-  }
-}
-</style>
-
-<style scoped>
-.login-page {
-  min-height: 100dvh;
-  padding: max(24px, env(safe-area-inset-top)) 20px max(32px, env(safe-area-inset-bottom));
-  align-items: flex-start;
-  overflow-y: auto;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-sans);
-}
-
-.login-shell {
-  width: 100%;
-  max-width: 464px;
-  margin: 0 auto;
-  padding: 0;
-  background: transparent;
-}
-
-.login-toolbar {
-  min-height: 32px;
-  margin: 0 0 24px;
-}
-
-.lang-btn {
-  min-width: 40px;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-2);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-  transition: color 160ms cubic-bezier(.22, 1, .36, 1), border-color 160ms cubic-bezier(.22, 1, .36, 1), background 160ms cubic-bezier(.22, 1, .36, 1);
-}
-
-.lang-btn:hover,
-.lang-btn:focus-visible {
-  border-color: var(--border-strong);
-  background: var(--surface-raised);
-  color: var(--text);
-  outline: none;
-}
-
-.login-header {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 32px;
-  text-align: left;
-}
-
-.logo-wrap {
-  width: 56px;
-  height: 56px;
-  flex-basis: 56px;
-  margin: 0;
-  border: 1px solid var(--accent-gold);
-  border-radius: 50%;
-  background: var(--bg-elevated);
-  box-shadow: none;
-}
-
-.logo-image {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-}
-
-.brand-copy h1 {
-  margin: 0 0 4px;
-  font-family: var(--font-display);
-  font-optical-sizing: auto;
-  font-size: 32px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: 0;
-}
-
-.subtitle {
-  max-width: 360px;
-  padding: 0;
-  color: var(--text-2);
-  font-size: 13px;
-  line-height: 20px;
-}
-
-.tab-bar {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0;
-  margin-bottom: 24px;
-  padding: 0;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  border-radius: 0;
-  background: transparent;
-}
-
-.tab {
-  position: relative;
-  min-height: 44px;
-  padding: 0 8px;
-  border-radius: 0;
-  color: var(--text-3);
-  font-size: 14px;
-  font-weight: 400;
-  transition: color 160ms cubic-bezier(.22, 1, .36, 1), background 160ms cubic-bezier(.22, 1, .36, 1);
-}
-
-.tab:hover,
-.tab:focus-visible {
-  color: var(--text);
-  background: var(--surface-raised);
-  outline: none;
-}
-
-.tab.active {
-  background: transparent;
-  color: var(--text);
-  font-weight: 500;
-}
-
-.tab.active::after {
-  display: block;
-  content: '';
-  position: absolute;
-  right: 16px;
-  bottom: -1px;
-  left: 16px;
-  height: 2px;
-  background: var(--accent-gold);
-}
-
-.login-method-switch {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  margin: 0 0 20px;
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface-raised);
-}
-
-.method-pill {
-  height: 40px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 6px;
-  color: var(--text-2);
-  font-size: 14px;
-  font-weight: 400;
-}
-
-.method-pill.active {
-  border: 0;
-  background: var(--bg-elevated);
-  color: var(--accent);
-  font-weight: 500;
-  box-shadow: 0 1px 2px rgba(31, 27, 22, .05);
-}
-
+  height: 100dvh; min-height: 100%; overflow-y: auto; box-sizing: border-box;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(32px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg); color: var(--text); font-family: var(--font-sans);
+}
+.login-shell { width: 100%; max-width: 440px; margin: 0 auto; }
+.login-header, .brand-lockup { display: flex; align-items: center; }
+.login-header { justify-content: space-between; gap: 12px; }
+.brand-lockup { min-width: 0; gap: 10px; }
+.logo-image { flex-shrink: 0; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 50%; background: var(--bg-elevated); object-fit: cover; }
+.brand-copy { min-width: 0; }
+.brand-copy h1 { margin: 0; font-family: var(--font-display); font-size: 23px; line-height: 1.3; font-weight: 600; letter-spacing: -.02em; }
+.lang-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font-size: 12px; }
+.lang-btn .van-icon { font-size: 10px; }
+.subtitle { margin: 12px 0 24px; color: var(--text-2); font-size: 13px; line-height: 1.6; }
+.auth-panel { padding: 4px 20px 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--bg-elevated); }
+.tab-bar { display: flex; gap: 24px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+.tab { position: relative; min-height: 52px; padding: 0 2px; border: 0; background: transparent; color: var(--text-2); font-size: 17px; font-weight: 400; }
+.tab.active { color: var(--text); font-weight: 600; }
+.tab.active::after { content: ''; position: absolute; right: 0; bottom: -1px; left: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent-gold); }
+.login-form { display: flex; flex-direction: column; }
+.login-method-switch { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
+.method-pill { min-height: 36px; padding: 0; border: 0; background: transparent; color: var(--text-2); font-size: 12px; font-weight: 400; }
+.method-pill + .method-pill { position: relative; padding-left: 13px; }
+.method-pill + .method-pill::before { position: absolute; content: ''; left: 0; top: 12px; bottom: 12px; width: 1px; background: var(--border); }
+.method-pill.active { color: var(--accent-ink); font-weight: 600; }
 .form-item { margin-bottom: 12px; }
-
-.login-page .login-shell .input-wrapper {
-  min-height: 52px;
-  padding: 0 14px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg-elevated);
-  box-shadow: none;
-  transition: border-color 160ms cubic-bezier(.22, 1, .36, 1), background 160ms cubic-bezier(.22, 1, .36, 1), box-shadow 160ms cubic-bezier(.22, 1, .36, 1);
-}
-
-.login-page .login-shell .input-wrapper:focus-within {
-  border-color: var(--accent);
-  background: var(--bg-elevated);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.input-icon {
-  width: 20px;
-  margin-right: 10px;
-  color: var(--text-3);
-  font-size: 17px;
-  text-align: center;
-}
-
-.login-page .input {
-  height: 50px;
-  color: var(--text);
-  font-size: 14px;
-  line-height: 20px;
-}
-
+.input-wrapper { display: flex; align-items: center; min-width: 0; min-height: 48px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); }
+.login-page .login-shell .input-wrapper { background: var(--bg-elevated); }
+.input-wrapper:focus-within { border-color: var(--accent-ink); box-shadow: 0 0 0 2px var(--accent-soft); }
+.input-icon { flex-shrink: 0; width: 18px; margin-right: 10px; color: var(--text-3); font-size: 18px; text-align: center; }
+.input { flex: 1; min-width: 0; width: 100%; height: 46px; padding: 0; border: 0; outline: none; background: transparent; color: var(--text); font-family: inherit; font-size: 14px; line-height: 1.4; }
 .input::placeholder { color: var(--text-3); }
-.eye-icon { color: var(--text-3); }
-
-.code-btn {
-  height: 32px;
-  padding: 0 0 0 12px;
-  border: 0;
-  border-left: 1px solid var(--border);
-  border-radius: 0;
-  background: transparent;
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.code-btn:disabled {
-  border-color: var(--border);
-  background: transparent;
-  color: var(--text-3);
-}
-
-.row-between {
-  margin: 4px 2px 16px;
-}
-
-.row-agreement {
-  margin: 8px 2px 20px;
-}
-
-.row-between,
-.row-agreement {
-  color: var(--text-2);
-}
-
-.row-between :deep(.van-checkbox__label),
-.row-agreement :deep(.van-checkbox__label) {
-  color: var(--text-2);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.row-between :deep(.van-checkbox__icon),
-.row-agreement :deep(.van-checkbox__icon) {
-  font-size: 16px;
-}
-
-.link,
-.link-inline {
-  color: var(--accent);
-  font-weight: 500;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-}
-
-.submit-btn {
-  height: 48px;
-  margin-top: 0;
-  border: 1px solid var(--accent);
-  border-radius: 10px;
-  background: var(--accent);
-  color: var(--text-on-dark);
-  font-size: 15px;
-  font-weight: 500;
-  box-shadow: none;
-}
-
-.submit-btn:disabled {
-  border-color: var(--border);
-  background: var(--surface-raised-2);
-  color: var(--text-3);
-  opacity: 1;
-}
-
-.turnstile-card,
-.oauth-btn {
-  border-color: var(--border);
-  border-radius: 10px;
-  background: var(--bg-elevated);
-}
-
-.oauth-btn {
-  height: 44px;
-  color: var(--text);
-  font-weight: 500;
-}
-
-.oauth-icon { color: var(--text-2); }
-.divider { color: var(--text-3); }
-.alt-link { margin-top: 20px; }
-
-.footer {
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
-  color: var(--text-3);
-  font-size: 11px;
-}
-
-.legal-popup,
-.mfa-popup-root { background: var(--bg-elevated); }
-
+.password-toggle { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 44px; margin-right: -10px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font-size: 18px; }
+.field-hint { display: block; margin: 6px 2px 0; color: var(--text-2); font-size: 11px; line-height: 1.5; }
+.code-btn { flex-shrink: 0; min-height: 44px; max-width: 48%; padding: 0 0 0 10px; border: 0; background: transparent; color: var(--accent-ink); font-size: 12px; font-weight: 500; line-height: 1.4; }
+.code-btn:disabled { color: var(--text-3); cursor: default; }
+.row-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; margin: -4px 0 8px; }
+.row-between :deep(.van-checkbox), .row-between .link { min-height: 40px; }
+.row-between :deep(.van-checkbox__label), .row-agreement :deep(.van-checkbox__label) { color: var(--text-2); font-size: 12px; line-height: 1.6; }
+.row-agreement { margin: 4px 0 16px; }
+.row-agreement :deep(.van-checkbox) { align-items: flex-start; }
+.row-agreement :deep(.van-checkbox__icon) { margin-top: 2px; }
+.agree-line { white-space: normal; }
+.link, .link-inline, .back-link { padding: 0; border: 0; background: transparent; color: var(--accent-ink); font-family: inherit; font-size: 12px; font-weight: 500; line-height: inherit; cursor: pointer; }
+.link-inline { display: inline; text-align: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.login-page .submit-btn { height: 46px; margin-top: 0; border-radius: 10px; font-size: 15px; font-weight: 600; }
+.login-page .submit-btn:disabled { opacity: 1; border: 1px solid var(--border) !important; background: var(--surface-raised-2) !important; color: var(--text-3) !important; cursor: default; }
+.reset-heading { padding: 8px 0 20px; }
+.back-link { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; color: var(--text-2); }
+.reset-heading h2 { margin: 4px 0 0; font-size: 18px; font-weight: 600; line-height: 1.4; }
+.oauth-section { margin-top: 20px; }
+.divider { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.divider .line { flex: 1; height: 1px; background: var(--border); }
+.divider .text { color: var(--text-2); font-size: 11px; }
+.oauth-buttons { display: grid; gap: 8px; }
+.oauth-btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: transparent; color: var(--text); font-size: 13px; font-weight: 500; }
+.oauth-btn:disabled { opacity: .5; }
+.oauth-icon { flex-shrink: 0; }
+.security-panel { margin: 0 0 16px; }
+.security-copy { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.security-title { color: var(--text); font-size: 12px; font-weight: 500; }
+.security-desc { color: var(--text-2); font-size: 11px; line-height: 1.5; }
+.turnstile-card { padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); }
+.turnstile-mount { min-height: 70px; }
+.turnstile-loading, .turnstile-verified { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; font-size: 12px; color: var(--up); }
+.turnstile-loading { color: var(--text-2); }
+.turnstile-error { margin: 8px 0 0; color: var(--down); font-size: 12px; line-height: 1.5; }
+.footer { margin-top: 16px; text-align: center; }
+.footer p { margin: 0; color: var(--text-3); font-size: 11px; line-height: 1.5; }
+.legal-popup { display: flex; flex-direction: column; height: 100%; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; background: var(--bg-elevated); }
+.legal-popup__head { display: flex; gap: 16px; flex-shrink: 0; margin-bottom: 12px; border-bottom: 1px solid var(--border); }
+.legal-tab { position: relative; padding: 10px 0; border: 0; background: transparent; color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; }
+.legal-tab.active { color: var(--text); }
+.legal-tab.active::after { position: absolute; content: ''; right: 0; bottom: -1px; left: 0; height: 2px; background: var(--accent); }
+.legal-popup__body { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 12px; color: var(--text-2); font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
+.legal-popup__foot { flex-shrink: 0; padding-top: 8px; }
+.legal-popup__foot :deep(.van-button) { height: 44px; border-radius: 10px; }
+.mfa-popup-root { background: var(--bg-elevated); color: var(--text); }
+.mfa-popup { padding: 28px 20px 20px; text-align: center; }
+.mfa-icon { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 auto 12px; border-radius: 12px; background: var(--surface-raised); color: var(--text-2); font-size: 22px; }
+.mfa-popup h3 { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
+.mfa-popup p { margin: 0 0 16px; color: var(--text-2); font-size: 13px; line-height: 1.6; }
+.mfa-input { margin-bottom: 12px; text-align: left; }
+.mfa-error { margin-bottom: 12px; text-align: left; color: var(--down); font-size: 12px; line-height: 1.5; }
+.mfa-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mfa-actions :deep(.van-button) { height: 44px; border-radius: 10px; }
+.login-page button { cursor: pointer; }
+.login-page button:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.lang-btn:hover, .oauth-btn:hover:not(:disabled) { background: var(--surface-raised); }
 @media (min-width: 560px) {
-  .login-page { padding-top: 40px; }
-  .login-shell {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-  }
+  .login-page { padding-top: 48px; }
+  .auth-panel { padding: 4px 24px 24px; }
 }
-
-@media (max-width: 380px) {
-  .login-page { padding-inline: 16px; }
-  .login-header { grid-template-columns: 48px minmax(0, 1fr); gap: 12px; }
-  .logo-wrap { width: 48px; height: 48px; flex-basis: 48px; }
-  .logo-image { width: 44px; height: 44px; }
-  .brand-copy h1 { font-size: 28px; }
-  .subtitle { font-size: 12px; line-height: 18px; }
+@media (max-width: 360px) {
+  .login-page { padding-inline: 12px; }
+  .brand-lockup { gap: 8px; }
+  .brand-copy h1 { font-size: 20px; }
+  .auth-panel { padding-inline: 14px; }
+  .input-wrapper { padding-inline: 10px; }
+  .input-icon { margin-right: 8px; }
+  .input { font-size: 13px; }
+  .code-btn { font-size: 11px; padding-left: 8px; }
 }
 </style>

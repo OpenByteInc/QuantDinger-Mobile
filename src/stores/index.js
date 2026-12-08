@@ -1,5 +1,6 @@
 import { createPinia, defineStore } from 'pinia'
 import { initialLocale, setLocale as applyLocale } from '@/locales'
+import { accentForeground, normalizeThemeColor, themeContrastColors, THEME_COLOR_STORAGE_KEY } from '@/utils/themeColors'
 
 export const pinia = createPinia()
 
@@ -18,6 +19,14 @@ const applyTheme = (theme) => {
   }
   if (typeof window !== 'undefined') window.localStorage.setItem('theme', nextTheme)
   return nextTheme
+}
+
+function readInitialAccent() {
+  try {
+    return normalizeThemeColor(JSON.parse(window.localStorage.getItem(THEME_COLOR_STORAGE_KEY)))
+  } catch {
+    return normalizeThemeColor()
+  }
 }
 
 const CRYPTO_EXCHANGE_IDS = new Set([
@@ -173,7 +182,8 @@ export const useDashboardStore = defineStore('dashboard', {
 export const useSettingsStore = defineStore('settings', {
   state: () => ({
     locale: initialLocale,
-    theme: readInitialTheme()
+    theme: readInitialTheme(),
+    accent: readInitialAccent()
   }),
 
   actions: {
@@ -184,6 +194,27 @@ export const useSettingsStore = defineStore('settings', {
 
     setTheme(theme) {
       this.theme = applyTheme(theme)
+    },
+
+    setAccent(value) {
+      this.accent = normalizeThemeColor(value)
+      if (typeof document !== 'undefined') {
+        const root = document.documentElement
+        root.style.setProperty('--pc-accent', this.accent)
+        root.style.setProperty('--pc-accent-text', accentForeground(this.accent))
+        const contrast = themeContrastColors(this.accent)
+        root.style.setProperty('--pc-action', contrast.action)
+        root.style.setProperty('--pc-action-text', contrast.onAction)
+        root.style.setProperty('--pc-accent-ink-light', contrast.inkLight)
+        root.style.setProperty('--pc-accent-ink-dark', contrast.inkDark)
+      }
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(THEME_COLOR_STORAGE_KEY, JSON.stringify(this.accent))
+        } catch {
+          // The current theme still applies when storage is unavailable.
+        }
+      }
     },
 
     toggleTheme() {

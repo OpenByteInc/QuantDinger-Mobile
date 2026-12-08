@@ -1,0 +1,122 @@
+export default {
+  'zh-CN': {
+    prompts: {
+      quick_diagnose: "请诊断 {target} 趋势，给出关键支撑阻力和失效条件。",
+      quick_news: "请检索 {target} 最近新闻和事件，区分事实、解读和不确定性。",
+      quick_risk: "帮我扫描 {target} 未来 24 小时机会和风险，给出触发条件。",
+      diagnose: "请诊断 {target}。从趋势、量能、支撑阻力、资金面、风险回报比和失效条件给出可执行判断。",
+      research: "请研究 {target} 当前市场状态：数据截止时间、趋势、相对强弱、主要驱动、风险和值得继续验证的问题。",
+      technical: "请对 {target} 做技术分析：趋势结构、动量、成交量、支撑阻力、多周期确认和失效条件。",
+      plan: "请为 {target} 制定一份非强制的交易计划：方向、触发条件、入场、止损、止盈、风险收益比、仓位风险和观望条件。",
+      chart: "我会上传一张 K 线图。请结合图形结构、趋势位置、量能、支撑阻力和风险回报比，判断目前是否适合进场，并给出止损、止盈和失效条件。",
+      news: "请检索 {target} 最近的新闻和事件，优先使用可靠且最新的来源，区分事实、市场解读和不确定性。",
+      macro: "请检查 CPI、FOMC、利率、GDP、PCE、就业、流动性等宏观数据，说明对 {target} 的潜在影响和关键风险。",
+      radar: "请扫描 {target} 未来 24 小时可能出现的机会，重点给出触发条件、确认信号、失效位和主要风险。",
+      follow_up: "基于 {target} 的专业分析报告，请进一步说明："
+    },
+    tryAsking: '试着问问',
+    diagnose: '看一下 {symbol} 的趋势',
+    news: '最近有什么消息值得关注？',
+    risk: '现在有哪些机会与风险？',
+    title: '今天想一起研究什么？',
+    subtitle: '聊行情、看策略，或从一个问题开始。',
+    placeholder: '说说你的研究任务…',
+    hint: '直接提问，或选择标的开始研究'
+  },
+  'zh-TW': {
+    prompts: {
+      quick_diagnose: "請診斷 {target} 趨勢，提供關鍵支撐阻力與失效條件。",
+      quick_news: "請搜尋 {target} 最近的新聞與事件，區分事實、解讀與不確定性。",
+      quick_risk: "請掃描 {target} 未來 24 小時的機會與風險，提供觸發條件。",
+      diagnose: "請診斷 {target}。從趨勢、量能、支撐阻力、資金面、風險報酬比與失效條件提出可執行的判斷。",
+      research: "請研究 {target} 目前的市場狀態：資料截止時間、趨勢、相對強弱、主要驅動因素、風險與值得繼續驗證的問題。",
+      technical: "請對 {target} 進行技術分析：趨勢結構、動能、成交量、支撐阻力、多週期確認與失效條件。",
+      plan: "請為 {target} 擬定一份非強制的交易計畫：方向、觸發條件、進場、停損、停利、風險報酬比、部位風險與觀望條件。",
+      chart: "我會上傳一張 K 線圖。請結合圖形結構、趨勢位置、量能、支撐阻力與風險報酬比，判斷目前是否適合進場，並提供停損、停利與失效條件。",
+      news: "請搜尋 {target} 最近的新聞與事件，優先使用可靠且最新的來源，區分事實、市場解讀與不確定性。",
+      macro: "請檢視 CPI、FOMC、利率、GDP、PCE、就業、流動性等總體經濟資料，說明對 {target} 的潛在影響與主要風險。",
+      radar: "請掃描 {target} 未來 24 小時可能出現的機會，著重觸發條件、確認訊號、失效價位與主要風險。",
+      follow_up: "根據 {target} 的專業分析報告，請進一步說明："
+    },
+    tryAsking: '試著問問',
+    diagnose: '看一下 {symbol} 的趨勢',
+    news: '最近有什麼消息值得關注？',
+    risk: '現在有哪些機會與風險？',
+    title: '今天想一起研究什麼？',
+    subtitle: '聊行情、看策略，或從一個問題開始。',
+    placeholder: '說說你的研究任務…',
+    hint: '直接提問，或選擇標的開始研究'
+  },
+  'en-US': {
+    prompts: {
+      quick_diagnose: "Diagnose {target}: trend, levels, and invalidation.",
+      quick_news: "Research recent news and events for {target}, separating facts from interpretation.",
+      quick_risk: "Scan {target} for opportunities and risks in the next 24 hours, with triggers.",
+      diagnose: "Diagnose {target}: trend, momentum, support/resistance, liquidity, risk/reward, and invalidation.",
+      research: "Research {target}: data cutoff, market regime, relative strength, key drivers, risks, and questions that still need verification.",
+      technical: "Analyze {target} technically: structure, momentum, volume, support/resistance, multi-timeframe confirmation, and invalidation.",
+      plan: "Build a non-mandatory trade plan for {target}: direction, triggers, entry, stop, targets, risk/reward, position risk, and when to wait.",
+      chart: "I will upload a chart image. Judge structure, trend, volume, support/resistance, risk/reward, entry, stop loss, take profit, and invalidation.",
+      news: "Search recent news and events for {target}. Prioritize reliable recent sources and separate facts, interpretation, and uncertainty.",
+      macro: "Analyze the macro backdrop for {target}: CPI, FOMC, rates, GDP, PCE, employment, liquidity, and market impact.",
+      radar: "Scan {target} for likely opportunities in the next 24 hours, with triggers, confirmation, invalidation, and risks.",
+      follow_up: "Based on the professional report for {target}, explain further: "
+    },
+    tryAsking: 'Start with a question',
+    diagnose: 'How is {symbol} trending?',
+    news: 'What recent news should I watch?',
+    risk: 'What are the opportunities and risks?',
+    title: 'What shall we research?',
+    subtitle: 'Explore markets, strategies, or a question.',
+    placeholder: 'Describe your research task…',
+    hint: 'Ask a question or choose an asset to begin'
+  },
+  'ja-JP': {
+    prompts: {
+      quick_diagnose: "{target} のトレンドを診断し、重要な支持線・抵抗線とシナリオの無効化条件を示してください。",
+      quick_news: "{target} の最新ニュースとイベントを調べ、事実、解釈、不確実な点を区別してください。",
+      quick_risk: "{target} の今後24時間の機会とリスクを調べ、発生条件を示してください。",
+      diagnose: "{target} を診断してください。トレンド、勢い、支持線・抵抗線、流動性、リスクリワード、無効化条件から実行可能な判断を示してください。",
+      research: "{target} の市場環境を調べてください。データの基準時点、トレンド、相対的な強さ、主な要因、リスク、追加検証が必要な点を示してください。",
+      technical: "{target} をテクニカル分析してください。構造、勢い、出来高、支持線・抵抗線、複数時間軸の確認、無効化条件を検討してください。",
+      plan: "{target} の参考用の取引計画を作成してください。方向、発動条件、エントリー、損切り、利確、リスクリワード、ポジションリスク、見送り条件を示してください。",
+      chart: "チャート画像をアップロードします。構造、トレンド、出来高、支持線・抵抗線、リスクリワードを確認し、エントリーの適否、損切り、利確、無効化条件を示してください。",
+      news: "{target} の最新ニュースとイベントを検索してください。信頼できる新しい情報源を優先し、事実、解釈、不確実な点を区別してください。",
+      macro: "{target} のマクロ環境を分析してください。CPI、FOMC、金利、GDP、PCE、雇用、流動性と市場への影響を確認してください。",
+      radar: "{target} の今後24時間に考えられる機会を調べ、発動条件、確認シグナル、無効化条件、主要リスクを示してください。",
+      follow_up: "{target} の専門分析レポートに基づき、次の点を詳しく説明してください："
+    },
+    tryAsking: 'こんな質問から',
+    diagnose: '{symbol} のトレンドは？',
+    news: '最近の注目ニュースは？',
+    risk: '今の機会とリスクは？',
+    title: '今日は何を調べますか？',
+    subtitle: '相場や戦略、気になる質問から始めましょう。',
+    placeholder: '調べたいことを入力…',
+    hint: '質問するか、銘柄を選んで始めましょう'
+  },
+  'ko-KR': {
+    prompts: {
+      quick_diagnose: "{target}의 추세를 진단하고 주요 지지·저항과 시나리오 무효화 조건을 알려주세요.",
+      quick_news: "{target}의 최근 뉴스와 이벤트를 조사하고 사실, 해석, 불확실성을 구분해주세요.",
+      quick_risk: "{target}의 향후 24시간 기회와 위험을 살펴보고 발생 조건을 알려주세요.",
+      diagnose: "{target}을 진단해주세요. 추세, 모멘텀, 지지·저항, 유동성, 위험 대비 수익, 무효화 조건을 바탕으로 실행 가능한 판단을 제시해주세요.",
+      research: "{target}의 현재 시장 상황을 조사해주세요. 데이터 기준 시점, 추세, 상대 강도, 주요 동인, 위험, 추가 검증이 필요한 질문을 알려주세요.",
+      technical: "{target}을 기술적으로 분석해주세요. 구조, 모멘텀, 거래량, 지지·저항, 여러 시간대의 확인 신호와 무효화 조건을 검토해주세요.",
+      plan: "{target}의 참고용 거래 계획을 작성해주세요. 방향, 발동 조건, 진입, 손절, 익절, 위험 대비 수익, 포지션 위험과 관망 조건을 알려주세요.",
+      chart: "차트 이미지를 업로드하겠습니다. 구조, 추세, 거래량, 지지·저항, 위험 대비 수익을 검토하고 진입 적합성, 손절, 익절, 무효화 조건을 알려주세요.",
+      news: "{target}의 최근 뉴스와 이벤트를 검색해주세요. 신뢰할 수 있는 최신 출처를 우선하고 사실, 해석, 불확실성을 구분해주세요.",
+      macro: "{target}의 거시경제 환경을 분석해주세요. CPI, FOMC, 금리, GDP, PCE, 고용, 유동성과 시장 영향을 검토해주세요.",
+      radar: "{target}의 향후 24시간에 예상되는 기회를 살펴보고 발동 조건, 확인 신호, 무효화 조건과 주요 위험을 알려주세요.",
+      follow_up: "{target}의 전문 분석 보고서를 바탕으로 다음 내용을 자세히 설명해주세요:"
+    },
+    tryAsking: '이렇게 질문해 보세요',
+    diagnose: '{symbol}의 추세는 어떤가요?',
+    news: '최근 주목할 뉴스가 있나요?',
+    risk: '현재 기회와 위험은 무엇인가요?',
+    title: '오늘 무엇을 살펴볼까요?',
+    subtitle: '시장, 전략 또는 궁금한 질문부터 시작하세요.',
+    placeholder: '분석하고 싶은 내용을 입력하세요…',
+    hint: '바로 질문하거나 종목을 선택해 시작하세요'
+  }
+}

@@ -23,6 +23,7 @@ export default defineConfig(({ mode }) => {
     'http://127.0.0.1:5000'
 
   return {
+    worker: { format: 'es' },
     define: {
       __APP_VERSION__: JSON.stringify(appVersion)
     },

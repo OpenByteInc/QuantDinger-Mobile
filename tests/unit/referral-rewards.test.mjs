@@ -5,7 +5,7 @@ import referralRewards from '../../src/locales/referral-rewards.js'
 
 const pageSource = await readFile(new URL('../../src/views/profile/Referral.vue', import.meta.url), 'utf8')
 const apiSource = await readFile(new URL('../../src/api/index.js', import.meta.url), 'utf8')
-const localeSource = await readFile(new URL('../../src/locales/index.js', import.meta.url), 'utf8')
+const localeSource = await readFile(new URL('../../src/locales/messages.js', import.meta.url), 'utf8')
 
 test('mobile referral activity exposes the reward summary and withdrawal API', () => {
   assert.match(apiSource, /getReferralRewards/)

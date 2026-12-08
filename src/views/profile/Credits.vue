@@ -1,14 +1,17 @@
 <template>
   <div class="credits-page account-page">
     <van-nav-bar fixed placeholder safe-area-inset-top
-      :title="$t('profile.credits_recharge')"
+      :title="$t('v2.profile.pointsMember')"
       :border="false"
       left-arrow
       @click-left="goBack"
     />
 
     <div class="balance-card">
-      <div class="balance-label">{{ $t('profile.credits') }}</div>
+      <div class="balance-heading">
+        <span class="balance-label">{{ $t('profile.credits') }}</span>
+        <button type="button" class="balance-history" @click="$refs.creditsHistory?.scrollIntoView({ block: 'start' })">{{ $t('profile.credits_log') }}<van-icon name="arrow" /></button>
+      </div>
       <div class="balance-value">{{ formatCredits(billing.credits) }}</div>
       <div class="balance-sub">
         <span v-if="isVip">{{ $t('profile.vip_active', { date: formatDate(billing.vip_expires_at) }) }}</span>
@@ -18,7 +21,8 @@
     </div>
 
     <div class="section plans-section">
-      <div class="section-title">{{ $t('profile.credits_recharge') }}</div>
+      <h2 class="section-title">{{ $t('membership.plansTitle') }}</h2>
+      <p class="section-description">{{ $t('membership.plansDescription') }}</p>
       <div v-if="loading && !planItems.length" class="plans-loading">
         <van-loading size="22" />
         <span>{{ tr('profile.pay_loading_plans', '正在加载套餐…') }}</span>
@@ -34,34 +38,26 @@
           :key="plan.key"
           type="button"
           class="plan-card"
-          :class="{ popular: plan.popular }"
-          :aria-label="`${plan.name}，${tr('profile.pay_choose_plan', '选择此套餐')}`"
-          @click="handlePurchase(plan)"
+          :class="{ selected: selectedPlan?.key === plan.key }"
+          :aria-pressed="selectedPlan?.key === plan.key"
+          @click="selectedPlanKey = plan.key"
         >
-          <div v-if="plan.popular" class="plan-badge">HOT</div>
-          <div class="plan-name">{{ plan.name }}</div>
+          <span class="plan-selection" aria-hidden="true"><van-icon v-if="selectedPlan?.key === plan.key" name="success" /></span>
+          <div class="plan-name">{{ plan.name }}<span v-if="plan.popular" class="plan-badge">{{ $t('profile.plan_recommended') }}</span></div>
           <div class="plan-price">
-            <span class="currency">$</span>
-            <span class="amount">{{ plan.price_usd || plan.price_cny || plan.price || 0 }}</span>
-            <span v-if="plan.price_usd" class="unit">USD</span>
-            <span v-else-if="plan.price_cny" class="unit">CNY</span>
+            <span class="amount">{{ planPrice(plan) }}</span>
           </div>
-          <div v-if="plan.credits" class="plan-credits">+{{ plan.credits }} {{ $t('profile.credits_unit') }}</div>
-          <div v-if="plan.vip_days" class="plan-vip">VIP {{ plan.vip_days }} {{ vipDaysUnit }}</div>
+          <div v-if="plan.credits" class="plan-credits">{{ $t(plan.raw?.credits_monthly && !plan.raw?.credits_once ? 'membership.monthlyCredits' : 'membership.includedCredits', { count: formatCredits(plan.credits) }) }}</div>
           <div v-if="plan.description || plan.strategy_limit" class="plan-desc">
             <div v-if="plan.description">{{ plan.description }}</div>
             <div v-if="plan.strategy_limit">{{ $t('profile.plan_strategy_limit', { count: plan.strategy_limit }) }}</div>
           </div>
-          <span class="plan-action">
-            {{ tr('profile.pay_choose_plan', '选择此套餐') }}
-            <van-icon name="arrow" />
-          </span>
         </button>
       </div>
       <van-empty v-else :description="tr('profile.pay_no_plans', '暂无可购买套餐')" />
     </div>
 
-    <div class="section">
+    <div ref="creditsHistory" class="section credits-history">
       <div class="section-head">
         <span class="section-title">{{ $t('profile.credits_log') }}</span>
       </div>
@@ -72,7 +68,7 @@
             <span class="name">{{ actionLabel(item.action) }}</span>
             <span class="sub">
               <span v-if="featureLabel(item.feature, item.action)">{{ featureLabel(item.feature, item.action) }}</span>
-              <span v-if="item.remark" class="remark">{{ item.remark }}</span>
+              <span v-if="visibleRemark(item.remark)" class="remark">{{ visibleRemark(item.remark) }}</span>
             </span>
             <span class="time">{{ formatTime(item.created_at) }}</span>
           </div>
@@ -85,7 +81,7 @@
         </div>
       </div>
       <van-empty v-else :description="$t('profile.credits_log_empty')" />
-      <van-pagination
+      <AppPagination
         v-if="logTotal > logPageSize"
         v-model="logPage"
         class="log-pagination"
@@ -96,6 +92,11 @@
         force-ellipses
         @change="loadCreditsLog"
       />
+    </div>
+
+    <div v-if="selectedPlan && !plansLoadError" class="purchase-bar">
+      <div class="purchase-summary"><span>{{ selectedPlan.name }}</span><strong>{{ planPrice(selectedPlan) }}</strong></div>
+      <van-button type="primary" :disabled="loading || stripeCreating || creatingOrder" @click="handlePurchase(selectedPlan)">{{ $t('membership.continuePurchase') }}<van-icon name="arrow" /></van-button>
     </div>
 
     <van-popup
@@ -112,6 +113,7 @@
             <van-icon name="cross" />
           </button>
         </div>
+        <div v-if="pendingPlan" class="checkout-plan"><span>{{ pendingPlan.name }}</span><strong>{{ planPrice(pendingPlan) }}</strong></div>
         <div class="method-list">
           <button v-for="method in availablePaymentMethods" :key="method.code" class="method-option" @click="choosePaymentMethod(method.code)">
             <span class="method-brand" :class="`brand-${method.code.toLowerCase()}`" aria-hidden="true">
@@ -292,6 +294,7 @@
 </template>
 
 <script>
+import AppPagination from '@/components/AppPagination.vue'
 import { showToast } from 'vant'
 import QRCode from 'qrcode'
 import { App as CapacitorApp } from '@capacitor/app'
@@ -305,6 +308,7 @@ import visaLogo from '@/assets/payment/visa.svg'
 import mastercardLogo from '@/assets/payment/mastercard.svg'
 
 export default {
+  components: { AppPagination },
   name: 'ProfileCredits',
   data() {
     return {
@@ -314,6 +318,7 @@ export default {
         vip_expires_at: null
       },
       plans: {},
+      selectedPlanKey: null,
       paymentMethods: [],
       log: [],
       logPage: 1,
@@ -357,12 +362,8 @@ export default {
       const ts = new Date(this.billing.vip_expires_at).getTime()
       return !Number.isNaN(ts) && ts > Date.now()
     },
-    vipDaysUnit() {
-      const loc = this.$i18n?.locale
-      if (loc === 'en-US') return 'days'
-      if (loc === 'ja-JP') return '日'
-      if (loc === 'ko-KR') return '일'
-      return '天'
+    selectedPlan() {
+      return this.planItems.find(plan => plan.key === this.selectedPlanKey) || this.planItems.find(plan => plan.popular) || this.planItems[0] || null
     },
     planItems() {
       const map = this.plans || {}
@@ -423,11 +424,11 @@ export default {
     this.load()
     if (Capacitor.isNativePlatform?.()) this.bindNativePaymentResume()
     if (this.$route.query.payment === 'stripe_success') {
-      showToast({ message: this.tr('profile.pay_stripe_success', '支付已完成，积分到账后将自动更新'), type: 'success' })
+      showToast({ message: this.$t('profile.pay_stripe_success'), type: 'success' })
       this.scheduleStripeRefreshes()
       this.clearStripeReturnQuery()
     } else if (this.$route.query.payment === 'stripe_cancelled') {
-      showToast({ message: this.tr('profile.pay_stripe_cancelled', '已取消银行卡支付'), type: 'fail' })
+      showToast({ message: this.$t('profile.pay_stripe_cancelled'), type: 'fail' })
       this.clearStripeReturnQuery()
     }
   },
@@ -446,17 +447,17 @@ export default {
     },
     paymentMethodTitle(code) {
       const titles = {
-        USDT: this.tr('profile.pay_method_usdt_title', 'USDT 稳定币'),
-        USDC: this.tr('profile.pay_method_usdc_title', 'USDC 稳定币'),
-        STRIPE: this.tr('profile.pay_method_card_title', '银行卡支付')
+        USDT: this.$t('profile.pay_method_usdt_title'),
+        USDC: this.$t('profile.pay_method_usdc_title'),
+        STRIPE: this.$t('profile.pay_method_card_title')
       }
       return titles[code] || code
     },
     paymentMethodDescription(code) {
       const descriptions = {
-        USDT: this.tr('profile.pay_method_usdt_desc', '通过链上钱包转账，支持多条网络'),
-        USDC: this.tr('profile.pay_method_usdc_desc', 'Circle 官方稳定币，支持 Ethereum 与 Solana'),
-        STRIPE: this.tr('profile.pay_method_card_desc', '支持 Visa、Mastercard 等银行卡，由 Stripe 安全处理')
+        USDT: this.$t('profile.pay_method_usdt_desc'),
+        USDC: this.$t('profile.pay_method_usdc_desc'),
+        STRIPE: this.$t('profile.pay_method_card_desc')
       }
       return descriptions[code] || ''
     },
@@ -580,8 +581,14 @@ export default {
      * the backend show up without a refresh, mirroring PC behaviour.
      */
     async handlePurchase(plan) {
+      if (!plan || this.loading || this.plansLoadError || this.creatingOrder || this.stripeCreating) return
       this.pendingPlan = plan
       this.methodPickerVisible = true
+    },
+    planPrice(plan) {
+      const currency = plan.price_usd != null ? 'USD' : 'CNY'
+      const amount = Number(plan.price_usd ?? plan.price_cny ?? 0)
+      return new Intl.NumberFormat(this.$i18n.locale, { style: 'currency', currency, currencyDisplay: 'code' }).format(amount)
     },
     closeMethodPicker() {
       this.methodPickerVisible = false
@@ -780,8 +787,13 @@ export default {
     featureLabel(feature, action) {
       const value = String(feature || '').trim()
       if (!value || value.toLowerCase() === String(action || '').trim().toLowerCase()) return ''
+      if (value.toLowerCase() === 'ai_tokens') return this.$t('profile.action_ai_tokens')
       const key = `audit.features.${value.toLowerCase()}`
       return this.$te(key) ? this.$t(key) : value
+    },
+    visibleRemark(value) {
+      const remark = String(value || '').trim()
+      return /^AI token (reservation|release)$/i.test(remark) ? '' : remark
     },
     formatCredits(value) {
       return new Intl.NumberFormat('en-US').format(Number(value || 0))
@@ -816,158 +828,52 @@ export default {
 <style scoped>
 .credits-page {
   min-height: 100vh;
-  padding: 0 0 calc(40px + var(--safe-area-bottom, 0px));
+  padding: 0 0 calc(112px + var(--safe-area-bottom, 0px));
 }
 
-.balance-card {
-  margin: 10px var(--page-gutter) 16px;
-  padding: 24px 22px;
-  border-radius: var(--radius-lg);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  color: var(--text);
-  position: relative;
-  overflow: hidden;
-}
-.balance-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: var(--bg-elevated);
-}
-.balance-card > * { position: relative; }
-
-.balance-label {
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  color: var(--text-3);
-  text-transform: uppercase;
-}
-.balance-value {
-  margin-top: 6px;
-  font-family: var(--font-display);
-  font-optical-sizing: auto;
-  font-size: 36px;
-  font-weight: 800;
-  color: var(--c-amber);
-  letter-spacing: -0.03em;
-}
-.balance-sub {
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--text-2);
-}
-
-.section { margin: 0 var(--page-gutter) 18px; }
-.section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-.section-title {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text);
-  margin-bottom: 10px;
-}
-.plans-loading,
-.plans-error {
-  min-height: 108px;
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-elevated);
-  color: var(--text-2);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  text-align: center;
-  font-size: 13px;
-}
+.balance-card { margin: 16px var(--page-gutter) 24px; padding: 16px; border-radius: 12px; background: var(--surface-raised); border: 1px solid var(--border); color: var(--text); }
+.balance-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.balance-label { font-size: 12px; color: var(--text-2); }
+.balance-history { display: inline-flex; align-items: center; gap: 4px; padding: 4px 0; border: 0; background: transparent; color: var(--text-2); font-size: 12px; }
+.balance-value { margin-top: 4px; font-size: 28px; line-height: 1.3; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.balance-sub { margin-top: 4px; font-size: 12px; color: var(--text-2); }
+.section { margin: 0 var(--page-gutter) 24px; }
+.section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.section-title { margin: 0 0 8px; font-size: 18px; font-weight: 600; color: var(--text); }
+.section-description { margin: 0 0 16px; font-size: 13px; color: var(--text-2); line-height: 1.6; }
+.section-head .section-title { margin-bottom: 0; }
+.plans-loading,.plans-error { min-height: 108px; padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-elevated); color: var(--text-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; font-size: 13px; }
 .plans-error > i { color: var(--warn); font-size: 22px; }
-
-.plan-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+.plan-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.plan-card { width: 100%; min-width: 0; position: relative; padding: 16px; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 6px; border-radius: 12px; background: var(--bg-elevated); border: 1px solid var(--border); cursor: pointer; color: inherit; font: inherit; text-align: left; appearance: none; }
+.plan-card:active { background: var(--surface-raised); }
+.plan-card:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.plan-card.selected { border-color: var(--action-color); background: color-mix(in srgb, var(--accent) 7%, var(--bg-elevated)); box-shadow: inset 0 0 0 1px var(--action-color); }
+.plan-selection { grid-column: 1; grid-row: 1 / span 3; align-self: start; display: grid; place-items: center; width: 20px; height: 20px; margin-top: 2px; border: 1px solid var(--border-strong); border-radius: 50%; color: var(--text-on-action); font-size: 13px; }
+.selected .plan-selection { border-color: var(--action-color); background: var(--action-color); }
+.plan-name { grid-column: 2; grid-row: 1; align-self: center; font-size: 15px; font-weight: 600; color: var(--text); line-height: 1.5; overflow-wrap: anywhere; }
+.plan-badge { display: inline-block; margin-left: 6px; padding: 2px 4px; border-radius: 4px; background: var(--action-color); color: var(--text-on-action); font-size: 11px; font-weight: 500; }
+.plan-price { grid-column: 3; grid-row: 1; align-self: center; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.plan-price .amount { font-size: 17px; font-weight: 600; }
+.plan-credits { grid-column: 2 / -1; font-size: 13px; color: var(--accent-ink); line-height: 1.5; font-weight: 500; }
+.plan-desc { grid-column: 2 / -1; font-size: 12px; color: var(--text-2); line-height: 1.6; overflow-wrap: anywhere; }
+.credits-history { padding-top: 8px; scroll-margin-top: calc(64px + var(--safe-area-top, 0px)); }
+.purchase-bar { position: fixed; z-index: 90; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 16px; width: 100%; max-width: 520px; margin: 0 auto; padding: 12px 16px calc(12px + var(--safe-area-bottom, 0px)); border-top: 1px solid var(--border); background: var(--bg-elevated); }
+.purchase-summary { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.purchase-summary span { color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }
+.purchase-summary strong { font-size: 20px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.purchase-bar .van-button { flex: 0 0 auto; min-width: 136px; height: 44px; }
+.purchase-bar .van-icon { margin-left: 8px; }
+.checkout-plan { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: var(--surface-raised); font-size: 14px; }
+.checkout-plan strong { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 360px) {
+  .plan-card { padding: 12px; column-gap: 8px; }
+  .plan-price { grid-column: 2 / -1; grid-row: 2; }
+  .plan-selection { grid-row: 1 / span 4; }
+  .purchase-bar { gap: 8px; }
+  .purchase-bar .van-button { min-width: 120px; padding: 0 12px; }
+  .purchase-summary strong { font-size: 18px; }
 }
-.plan-card {
-  width: 100%;
-  min-width: 0;
-  position: relative;
-  padding: 14px;
-  border-radius: var(--radius);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  cursor: pointer;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  appearance: none;
-  transition: transform .16s ease, border-color .16s ease, background .16s ease;
-}
-.plan-card:active { transform: scale(.985); border-color: var(--accent); }
-.plan-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.plan-card.popular {
-  background: var(--c-amber-soft);
-  border-color: transparent;
-}
-.plan-badge {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: var(--c-red);
-  color: #ffffff;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-}
-.plan-name {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text);
-}
-.plan-price { margin-top: 8px; color: var(--c-amber); }
-.plan-price .currency { font-size: 12px; margin-right: 2px; }
-.plan-price .amount { font-family: var(--font-display); font-optical-sizing: auto; font-size: 22px; font-weight: 800; }
-.plan-price .unit {
-  margin-left: 4px;
-  font-size: 10px;
-  color: var(--text-3);
-  letter-spacing: 0.04em;
-}
-.plan-credits,
-.plan-vip {
-  margin-top: 4px;
-  font-size: 11px;
-  color: var(--text-2);
-}
-.plan-desc {
-  margin-top: 6px;
-  font-size: 11px;
-  color: var(--text-3);
-  line-height: 1.4;
-}
-.plan-action {
-  min-height: 32px;
-  margin-top: 12px;
-  padding-top: 9px;
-  border-top: 1px solid var(--hairline);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 700;
-}
-
 .log-list {
   border-radius: var(--radius);
   background: var(--bg-elevated);
@@ -977,13 +883,12 @@ export default {
 .log-list.is-loading { opacity: .55; pointer-events: none; }
 .log-loading { min-height: 132px; display: grid; place-items: center; }
 .log-pagination { margin-top: 12px; }
-.log-pagination :deep(.van-pagination__item) { min-width: 36px; height: 36px; color: var(--text-2); background: var(--bg-elevated); border-color: var(--border); }
-.log-pagination :deep(.van-pagination__item--active) { color: var(--text-on-accent); background: var(--accent); }
 .log-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 0;
+  padding: 14px 0;
+  gap: 12px;
   border-top: 1px solid var(--hairline);
 }
 .log-row:first-child { border-top: none; }
@@ -1009,7 +914,7 @@ export default {
   white-space: nowrap;
 }
 .sub {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-3);
   display: flex;
   gap: 6px;
@@ -1021,20 +926,20 @@ export default {
   max-width: 160px;
 }
 .time {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-4);
 }
 .amount {
   font-family: var(--font-display);
   font-optical-sizing: auto;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .amount.up { color: var(--up); }
 .amount.down { color: var(--down); }
 .balance-tag {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--text-4);
 }
 
@@ -1096,7 +1001,7 @@ export default {
 .card-brand img { width: 20px; height: 12px; display: block; }
 .card-brand.visa { background: #1434cb; }
 .card-brand.mastercard { background: #eb001b; }
-.stripe-word { margin-left: 2px; color: #7d75ff; font-size: 11px; font-weight: 800; letter-spacing: -.02em; }
+.stripe-word { margin-left: 2px; color: #7d75ff; font-size: 12px; font-weight: 600; letter-spacing: -.02em; }
 
 /* Chain picker (v3.0.6+) */
 .chain-popup {
@@ -1110,7 +1015,7 @@ export default {
   position: relative;
 }
 .chain-head { margin-bottom: 14px; }
-.chain-title { font-size: 16px; font-weight: 700; color: var(--text); }
+.chain-title { font-size: 16px; font-weight: 600; color: var(--text); }
 .chain-desc { margin-top: 4px; font-size: 12px; color: var(--text-2); }
 .chain-close {
   position: absolute;
@@ -1177,14 +1082,14 @@ export default {
   align-items: center;
   gap: 8px;
   color: var(--text);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 14px;
 }
 .chain-tag {
   padding: 2px 6px;
   border-radius: 6px;
-  font-size: 10px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
   letter-spacing: 0.04em;
 }
 .chain-tag.recommended {
@@ -1192,7 +1097,7 @@ export default {
   background: var(--up-soft);
 }
 .picked-icon {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 18px;
 }
 .chain-meta {
@@ -1256,10 +1161,10 @@ export default {
 .usdt-head.is-usdc .usdt-logo { background: #2775ca; }
 .usdt-logo img { width: 23px; height: 23px; display: block; }
 .usdt-head-text { flex: 1; min-width: 0; }
-.usdt-title { font-size: 15px; font-weight: 700; color: var(--text); }
+.usdt-title { font-size: 15px; font-weight: 600; color: var(--text); }
 .usdt-desc {
   margin-top: 4px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-2);
   line-height: 1.45;
 }
@@ -1317,15 +1222,15 @@ export default {
 }
 .qr-amount {
   margin-top: 10px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--c-amber);
   font-variant-numeric: tabular-nums;
 }
 .qr-amount .num { font-size: 22px; }
-.qr-amount .cur { font-size: 11px; margin-left: 4px; color: var(--text-2); letter-spacing: 0.06em; }
+.qr-amount .cur { font-size: 12px; margin-left: 4px; color: var(--text-2); letter-spacing: 0.06em; }
 .qr-chain {
   margin-top: 4px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-3);
   letter-spacing: 0.04em;
 }
@@ -1346,7 +1251,7 @@ export default {
 }
 .info-row:first-child { border-top: none; }
 .info-label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-3);
   letter-spacing: 0.04em;
 }
@@ -1360,7 +1265,7 @@ export default {
 }
 .info-value.addr span {
   font-family: ui-monospace, Menlo, Consolas, monospace;
-  font-size: 11px;
+  font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1379,7 +1284,7 @@ export default {
   background: var(--warn-soft);
   border: 1px solid transparent;
   color: var(--warn);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
   display: flex;
   gap: 8px;
@@ -1394,8 +1299,4 @@ export default {
   padding-top: 10px;
   background: var(--bg-elevated);
 }
-</style>
-
-<style scoped>
-.plan-grid{gap:8px}.plan-card{padding:26px 9px 12px;display:flex;flex-direction:column;text-align:left}.plan-name{font-size:13px;min-height:20px}.plan-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px}.plan-price .amount{font-size:22px}.plan-price .unit{margin-left:0;font-size:9px}.plan-credits,.plan-vip,.plan-desc{font-size:10px;line-height:1.5;overflow-wrap:anywhere}.plan-desc{margin-bottom:10px}.plan-action{margin-top:auto;padding-top:10px;font-size:11px;gap:3px}.plan-badge{top:6px;right:6px;font-size:8px;padding:1px 4px}.plan-card.popular{border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--bg-elevated))}@media(max-width:350px){.plan-grid{gap:5px}.plan-card{padding-left:7px;padding-right:7px}.plan-name{font-size:12px}.plan-price .amount{font-size:19px}.plan-action{font-size:10px}}
 </style>

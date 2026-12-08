@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test:unit": "node --test tests/unit",
+    "test:unit": "node scripts/run-unit-tests.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "cap:sync": "npx cap sync",
@@ -16,9 +16,15 @@
     "cap:ios": "npx cap open ios",
     "build:android": "vite build && npx cap sync android",
     "build:ios": "vite build && npx cap sync ios",
-    "build:all": "vite build && npx cap sync"
+    "build:all": "vite build && npx cap sync",
+    "test:i18n": "node --test tests/unit/locale-completeness.test.mjs tests/unit/locale-integrity.test.mjs"
   },
   "dependencies": {
+    "exceljs": "4.4.0",
+    "fast-xml-parser": "5.12.1",
+    "fflate": "0.8.3",
+    "papaparse": "5.7.1",
+    "pdfjs-dist": "6.5.438",
     "@fontsource-variable/source-serif-4": "^5.3.1",
     "@capacitor/android": "^6.2.1",
     "@capacitor/app": "^6.0.3",
@@ -45,5 +51,8 @@
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.1",
     "vite": "^7.2.4"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

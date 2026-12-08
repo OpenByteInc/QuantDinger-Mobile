@@ -31,7 +31,7 @@ const ZH = {
 5. 若您不同意上述内容，请停止使用本服务。`
 }
 
-/** 繁體中文（台灣用語習慣） */
+/** Traditional Chinese (Taiwan). */
 const ZH_TW = {
   terms: `歡迎使用 QuantDinger（以下簡稱「本服務」）。在使用本服務前，請您仔細閱讀以下條款：
 

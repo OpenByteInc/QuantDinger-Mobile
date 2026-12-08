@@ -7,6 +7,8 @@ import jaJP from '../../src/locales/ja-JP.js'
 import koKR from '../../src/locales/ko-KR.js'
 import completeness from '../../src/locales/completeness.js'
 import appearance from '../../src/locales/appearance.js'
+import homeDesign from '../../src/locales/home-design.js'
+import marketDesign from '../../src/locales/market-design.js'
 import professionalReport from '../../src/locales/professional-report.js'
 import v2 from '../../src/locales/v2.js'
 import audit from '../../src/locales/audit.js'
@@ -15,6 +17,7 @@ import profileDetail from '../../src/locales/profile-detail.js'
 import aiChat from '../../src/locales/ai-chat.js'
 import strategyRuntime from '../../src/locales/strategy-runtime.js'
 import liveDetail from '../../src/locales/live-detail.js'
+import reviewChat from '../../src/locales/review-chat.js'
 import referralRewards from '../../src/locales/referral-rewards.js'
 import brokerMobile, { brokerAccountMessages } from '../../src/locales/broker-mobile.js'
 
@@ -30,7 +33,7 @@ const flatten = (value, prefix = '', target = {}) => {
 }
 
 const baseLocales = { 'zh-CN': zhCN, 'zh-TW': zhTW, 'en-US': enUS, 'ja-JP': jaJP, 'ko-KR': koKR }
-const modules = { appearance, professionalReport, v2, audit, accountUi, profileDetail, aiChat, strategyRuntime, liveDetail, referralRewards, brokerMobile, brokerAccountMessages }
+const modules = { appearance, homeDesign, marketDesign, professionalReport, v2, audit, accountUi, profileDetail, aiChat, strategyRuntime, liveDetail, reviewChat, referralRewards, brokerMobile, brokerAccountMessages }
 
 test('all base locales cover every English key', () => {
   const expected = Object.keys(flatten(enUS))

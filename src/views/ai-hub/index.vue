@@ -1,68 +1,46 @@
 <template>
   <div class="ai-copilot-page">
     <div class="top-bar">
+      <strong class="workspace-title">{{ text.title }}</strong>
       <button type="button" class="new-chat" :disabled="sending" :aria-label="text.newChat" @click="newChat"><van-icon name="plus" /></button>
-      <button type="button" class="context-chip" :aria-label="text.selectSymbol" @click="showSymbolPicker = true">
-        <span class="context-identity">
-          <strong>{{ context.symbol }}</strong>
-          <em>{{ context.market }} · {{ context.timeframe }}</em>
-        </span>
-        <span class="context-quote">
-          <strong v-if="contextQuote.price != null">{{ formatMarketPrice(contextQuote.price) }}</strong>
-          <em v-if="contextQuote.changePercent != null" :class="Number(contextQuote.changePercent) >= 0 ? 'up' : 'down'">
-            {{ Number(contextQuote.changePercent) >= 0 ? '+' : '' }}{{ Number(contextQuote.changePercent).toFixed(2) }}%
-          </em>
-        </span>
-        <span class="context-switch"><van-icon name="arrow-down" /></span>
-      </button>
       <button type="button" class="history-btn" :aria-label="text.sessions" @click="openHistoryDrawer">
         <van-icon name="clock-o" />
       </button>
     </div>
 
     <div :class="['copilot-body', { empty: !messages.length }]">
-      <div class="chat-panel">
-        <div v-if="!messages.length" class="welcome-card">
+      <div v-if="!messages.length" class="research-intro">
+        <div class="welcome-card">
           <div class="welcome-intro">
-            <div class="welcome-title-row">
-              <small>{{ text.workspaceEyebrow }}</small>
-              <span>{{ text.emptyTitle }}</span>
-              <em>{{ text.emptyDesc }}</em>
-            </div>
             <QuantCat ref="quantCat" :typing="composerFocused" />
+            <div class="welcome-title-row">
+              <h1>{{ $t('research_home.title') }}</h1>
+              <p>{{ $t('research_home.subtitle') }}</p>
+            </div>
           </div>
-          <button type="button" class="report-feature-card" :disabled="sending || !context.symbol" @click="confirmProfessionalAnalysis">
-            <span class="report-feature-icon"><van-icon name="description" /></span>
-            <span>
-              <strong>{{ text.professionalReport }}</strong>
-              <em>{{ text.professionalReportDesc }}</em>
-            </span>
-            <van-icon name="arrow" />
-          </button>
+        </div>
+        <div class="research-shortcuts">
+          <p class="research-hint">{{ $t('research_home.tryAsking') }}</p>
           <div class="starter-grid">
-            <button
-              v-for="example in examples"
-              :key="example.key"
-              type="button"
-              @click="selectExample(example)"
-            >
-              <span class="starter-icon"><van-icon :name="example.icon" /></span>
-              <span>
-                <strong>{{ example.title }}</strong>
-                <em>{{ example.description }}</em>
-              </span>
+            <button v-for="example in examples" :key="example.key" type="button" :title="example.description" @click="selectExample(example)">
+              <van-icon :name="example.icon" />
+              <span>{{ $t('research_home.' + example.key, { symbol: context.symbol }) }}</span>
+              <van-icon name="arrow" />
             </button>
           </div>
         </div>
-
-        <div v-else ref="messageList" class="message-list">
+      </div>
+      <div v-if="messages.length" class="chat-panel">
+        <div ref="messageList" class="message-list">
           <div
             v-for="msg in messages"
             :key="msg.localId || msg.id"
             :class="['message-row', msg.role]"
           >
+            <div class="message-avatar"><img v-if="msg.role === 'assistant'" src="@/assets/slogo.png" alt="QuantDinger" /><img v-else-if="userAvatar" :src="userAvatar" :alt="userName" @error="$event.target.style.display = 'none'" /><van-icon v-else name="user-o" /></div>
             <div class="bubble-wrap">
               <div :class="['bubble', { 'report-bubble': msg.report || msg.reportLoading || msg.reportError }]">
+                <div v-if="messageText(msg).items.length" class="sent-documents"><button v-for="(item, index) in messageText(msg).items" :key="index" type="button" @click="previewText = item"><van-icon name="description" /><strong>{{ item.name }}</strong><small>{{ item.format || 'TXT' }}<template v-if="item.coverage"> · {{ item.coverage.selected }}/{{ item.coverage.total }}</template></small></button></div>
                 <div v-if="msg.attachments?.length" class="attachment-preview">
                   <button
                     v-for="att in msg.attachments"
@@ -107,6 +85,7 @@
                     </button>
                   </div>
                   <template v-else>
+                    <div class="report-kicker"><van-icon name="description" />{{ $t('professional_report.report_label') }}</div>
                     <div class="report-head">
                       <div>
                         <span>{{ reportMarketLabel(msg.report) }}</span>
@@ -115,14 +94,17 @@
                           <small :class="['report-bias', reportBiasTone(msg.report)]">{{ reportBiasLabel(msg.report) }}</small>
                         </strong>
                       </div>
-                      <em>{{ reportConfidence(msg.report) }}</em>
+                      <div class="report-confidence" :title="$t('professional_report.model_strength')">
+                        <span>{{ $t('professional_report.strength_short') }}</span>
+                        <em>{{ reportConfidence(msg.report) }}</em>
+                      </div>
                     </div>
-                    <p class="report-summary">{{ reportSummary(msg.report) }}</p>
+                    <ReportSummary class="report-summary" :text="reportSummary(msg.report)" compact />
                     <div v-if="reportPlanIsCandidate(msg.report)" class="report-candidate-label">
                       <van-icon name="eye-o" />
                       {{ $t('professional_report.candidate_setup') }}
                     </div>
-                    <div class="report-plan">
+                    <div v-if="reportHasPlan(msg.report)" class="report-plan">
                       <div>
                         <span>{{ $t('ai_analysis.entry') }}</span>
                         <strong>{{ reportPlanValue(msg.report, 'entry') }}</strong>
@@ -140,17 +122,18 @@
                         <strong>{{ reportRiskReward(msg.report) }}</strong>
                       </div>
                     </div>
+                    <p v-else class="report-no-plan"><van-icon name="info-o" />{{ $t('professional_report.plan_unavailable') }}</p>
                     <div v-if="reportHasRrWarning(msg.report)" class="report-rr-warning">
                       <van-icon name="warning-o" />
                       <span>{{ text.riskRewardWarning }}</span>
                     </div>
                     <div class="report-scores">
-                      <span>{{ $t('ai_analysis.score_technical') }} {{ reportScore(msg.report, 'technical') }}</span>
-                      <span>{{ $t('professional_report.coverage') }} {{ reportQualityRatio(msg.report, 'coverage_ratio') }}</span>
-                      <span>{{ $t('professional_report.freshness') }} {{ reportQualityRatio(msg.report, 'freshness_ratio') }}</span>
+                      <span>{{ $t('ai_analysis.score_technical') }}<strong>{{ reportScore(msg.report, 'technical') }}</strong></span>
+                      <span>{{ $t('professional_report.coverage') }}<strong>{{ reportQualityRatio(msg.report, 'coverage_ratio') }}</strong></span>
+                      <span>{{ $t('professional_report.freshness') }}<strong>{{ reportQualityRatio(msg.report, 'freshness_ratio') }}</strong></span>
                     </div>
                     <div class="report-actions">
-                      <button type="button" @click="openFullReport(msg.report)">
+                      <button type="button" class="report-detail-button" @click="openFullReport(msg.report)">
                         <van-icon name="description" />
                         {{ $t('ai_analysis.detailed_title') }}
                       </button>
@@ -162,7 +145,7 @@
                   </template>
                 </div>
                 <div v-if="msg.content" class="markdown-body">
-                  <template v-for="(block, idx) in renderMarkdown(msg.content)" :key="idx">
+                  <template v-for="(block, idx) in renderMarkdown(messageText(msg).content)" :key="idx">
                     <div v-if="block.type === 'html'" v-html="block.html"></div>
                     <ResearchChart
                       v-else-if="block.type === 'chart'"
@@ -186,13 +169,9 @@
                   <span>{{ msg.streamWarning }}</span>
                 </div>
                 <van-loading v-if="msg.loading" size="18" />
+                <ResearchTaskCard v-if="taskId(msg)" :task-id="taskId(msg)" @answer="msg.content = $event; scrollToBottom()" @usage="msg.taskAiUsage = $event" />
               </div>
-              <div v-if="msg.role === 'assistant' && msg.content && !msg.loading" class="bubble-tools">
-                <button type="button" @click="copyText(msg.content)">
-                  <van-icon name="records" />
-                  {{ text.copy }}
-                </button>
-              </div>
+              <div class="message-footer"><AiUsageReceipt v-if="msg.role === 'assistant'" :usage="messageAiUsage(msg)" /><button v-if="msg.role === 'assistant' && msg.content && !msg.loading" type="button" :aria-label="text.copy" @click="copyText(msg.content)"><van-icon name="records" /></button><time v-if="msg.created_at">{{ formatTime(msg.created_at) }}</time></div>
               <div v-if="agentUsageItems(msg).length" class="agent-usage">
                 <span class="agent-usage-title">
                   <van-icon name="cluster-o" />
@@ -222,6 +201,12 @@
       </div>
 
       <div class="ask-card">
+        <button type="button" class="context-chip" :aria-label="text.selectSymbol" @click="showSymbolPicker = true">
+          <van-icon name="chart-trending-o" />
+          <strong>{{ context.symbol }}</strong>
+          <span>{{ context.timeframe }}</span>
+          <van-icon name="arrow-down" />
+        </button>
         <div v-if="draftReferencedReportId" class="report-reference-chip">
           <van-icon name="link-o" />
           <span>{{ text.reportReferenceReady }}</span>
@@ -231,8 +216,10 @@
         </div>
 
         <textarea
+          ref="composerInput"
           :value="composer"
-          :placeholder="text.placeholder"
+          :placeholder="$t('research_home.placeholder')"
+          :aria-label="$t('research_home.placeholder')"
           rows="2"
           inputmode="text"
           enterkeyhint="send"
@@ -246,7 +233,10 @@
           @compositionend="handleComposerCompositionEnd"
           @input="handleComposerInput"
           @keydown="handleComposerKeydown"
+          @paste="handlePaste"
         />
+
+        <ResearchDocuments ref="documents" v-model:items="documents" />
 
         <div v-if="attachments.length" class="pending-attachments">
           <span v-for="att in attachments" :key="att.name" class="pending-chip">
@@ -258,12 +248,14 @@
 
         <div class="composer-actions">
           <div class="left-actions">
-            <button type="button" class="icon-action image" @click="triggerImageUpload" :aria-label="text.uploadImage">
-              <van-icon name="photo-o" />
+            <button type="button" class="icon-action image" :disabled="sending" @click="triggerImageUpload" :aria-label="$t('ai_parity.attachment')">
+              <van-icon name="link-o" />
             </button>
-            <button type="button" class="memory-action" @click="openMemoryPanel">
-              <van-icon name="bulb-o" />
-              <span>{{ text.memoryTitle }}</span>
+            <AiModelPicker v-model="selectedModel" v-model:reasoning="reasoning" :disabled="sending" />
+            <button type="button" class="icon-action report-direct" :disabled="sending || !context.symbol" :title="$t('ai_parity.reportCost')" @click="confirmProfessionalAnalysis"><van-icon name="description" /><span>{{ $t('ai_parity.reportDirect') }}</span></button>
+            <button type="button" class="memory-action" :aria-label="text.memoryTitle" @click="openMemoryPanel">
+              <van-icon name="ellipsis" />
+              <span class="sr-only">{{ text.memoryTitle }}</span>
               <em v-if="hasSessionMemory" aria-hidden="true"></em>
             </button>
           </div>
@@ -275,7 +267,7 @@
             @click="sendMessage"
           >
             <van-loading v-if="sending" size="16" />
-            <template v-else>{{ text.send }}</template>
+            <van-icon v-else name="arrow-up" />
           </button>
         </div>
       </div>
@@ -284,10 +276,13 @@
     <input
       ref="fileInput"
       type="file"
-      accept="image/png,image/jpeg,image/webp"
+      accept="image/png,image/jpeg,image/webp,.pdf,.docx,.csv,.xlsx"
+      multiple
       hidden
       @change="onImageSelected"
     />
+
+    <van-popup :show="!!previewText" position="bottom" round teleport="body" class="text-preview-sheet" @update:show="!$event && (previewText = null)"><header><strong>{{ previewText?.name }}</strong><button type="button" :aria-label="$t('ai_parity.close')" @click="previewText = null"><van-icon name="cross" /></button></header><pre>{{ previewText?.text }}</pre></van-popup>
 
     <SymbolPicker
       v-model:show="showSymbolPicker"
@@ -415,21 +410,32 @@
 
 <script>
 import { showConfirmDialog, showImagePreview, showToast } from 'vant'
+import './mobile-parity.css'
 import {
   aiAnalysisApi,
   aiChatApi,
   klineApi
 } from '@/api'
-import { useAiAnalysisStore } from '@/stores'
+import { useAiAnalysisStore, useUserStore } from '@/stores'
+import AiModelPicker from '@/components/AiModelPicker.vue'
+import AiUsageReceipt from '@/components/AiUsageReceipt.vue'
+import ResearchDocuments from '@/components/ResearchDocuments.vue'
+import ResearchTaskCard from '@/components/ResearchTaskCard.vue'
+import { messageAiUsage } from '@/utils/aiUsageDisplay'
+import { createRequestKey } from '@/utils/requestKey'
+import { appendPastedText, splitPastedText, isLongPaste } from '@/utils/documents/pastedText.mjs'
+import { documentPayloads, DOCUMENT_LIMITS } from '@/utils/documents/documentChunks.mjs'
 import SymbolPicker from '@/components/SymbolPicker.vue'
 import QuantCat from '@/components/QuantCat.vue'
 import ResearchChart from '@/components/ResearchChart.vue'
+import ReportSummary from '@/components/ReportSummary.vue'
 import { renderMobileMarkdown } from '@/utils/mobileMarkdown.mjs'
 import { formatFuturesPrice } from '@/utils/futuresPricePrecision'
 import {
   professionalReportArtifact,
   professionalReportEnvelope,
   reportHasRiskRewardWarning,
+  reportHasTradingLevels,
   reportInstrument,
   reportRiskReward as professionalRiskReward
 } from '@/utils/professionalReport'
@@ -437,7 +443,7 @@ import {
 
 export default {
   name: 'AiHub',
-  components: { SymbolPicker, QuantCat, ResearchChart },
+  components: { SymbolPicker, QuantCat, ResearchChart, ReportSummary, AiModelPicker, AiUsageReceipt, ResearchDocuments, ResearchTaskCard },
   data() {
     return {
       context: {
@@ -449,6 +455,10 @@ export default {
       composerFocused: false,
       messages: [],
       attachments: [],
+      documents: [],
+      previewText: null,
+      selectedModel: '',
+      reasoning: '',
       sending: false,
       sessionId: null,
       sessionLoadToken: 0,
@@ -471,8 +481,10 @@ export default {
   },
   computed: {
     text() { return this.$tm('ai_chat') },
+    userAvatar() { return useUserStore().userInfo?.avatar || '' },
+    userName() { return useUserStore().userInfo?.nickname || useUserStore().userInfo?.username || '' },
     canSend() {
-      return Boolean((this.composer || '').trim() || this.attachments.length)
+      return !this.documents.some(item => item.status !== 'ready') && Boolean((this.composer || '').trim() || this.attachments.length || this.documents.length)
     },
     sessionMemorySummary() {
       return this.sessionMemory?.summary?.summary || this.sessionMemory?.summary || {}
@@ -496,21 +508,12 @@ export default {
       return this.contextUsage || this.sessionMemory?.recent_requests?.[0] || null
     },
     examples() {
-      const label = `${this.context.market}:${this.context.symbol}`
-      const locale = this.$i18n?.locale || 'zh-CN'
-      const isZh = locale.startsWith('zh')
-      if (isZh) {
-        return [
-          { key: 'diagnose', icon: 'chart-trending-o', title: this.text.quickDiagnose, description: this.text.quickDiagnoseDesc, prompt: `请诊断 ${label} 趋势，给出关键支撑阻力和失效条件。` },
-          { key: 'news', icon: 'newspaper-o', title: this.text.quickNews, description: this.text.quickNewsDesc, prompt: `请检索 ${label} 最近新闻和事件，区分事实、解读和不确定性。` },
-          { key: 'risk', icon: 'warning-o', title: this.text.quickRisk, description: this.text.quickRiskDesc, prompt: `帮我扫描 ${label} 未来 24 小时机会和风险，给出触发条件。` }
-        ]
-      }
+      const target = [this.context.market, this.context.symbol].filter(Boolean).join(':')
       return [
-        { key: 'diagnose', icon: 'chart-trending-o', title: this.text.quickDiagnose, description: this.text.quickDiagnoseDesc, prompt: `Diagnose ${label}: trend, levels, and invalidation.` },
-        { key: 'news', icon: 'newspaper-o', title: this.text.quickNews, description: this.text.quickNewsDesc, prompt: `Research recent news and events for ${label}, separating facts from interpretation.` },
-        { key: 'risk', icon: 'warning-o', title: this.text.quickRisk, description: this.text.quickRiskDesc, prompt: `Scan ${label} for opportunities and risks in the next 24 hours, with triggers.` }
-      ]
+        { key: 'diagnose', icon: 'chart-trending-o', title: this.text.quickDiagnose, description: this.text.quickDiagnoseDesc },
+        { key: 'news', icon: 'newspaper-o', title: this.text.quickNews, description: this.text.quickNewsDesc },
+        { key: 'risk', icon: 'warning-o', title: this.text.quickRisk, description: this.text.quickRiskDesc }
+      ].map(example => ({ ...example, prompt: this.$t('research_home.prompts.quick_' + example.key, { target }) }))
     }
   },
   mounted() {
@@ -531,12 +534,20 @@ export default {
     this.stopQuoteRefresh()
   },
   methods: {
+    messageAiUsage,
+    messageText(message) { return splitPastedText(message.content) },
+    taskId(message) { return String((message.actions || []).find(action => action.type === 'agent_task')?.payload?.task_id || '') },
+    handlePaste(event) {
+      const value = event.clipboardData?.getData('text/plain')
+      if (isLongPaste(value)) { event.preventDefault(); this.$refs.documents.addText(value) }
+    },
     reactCat(trigger) {
       this.$refs.quantCat?.react(trigger)
     },
     selectExample(example) {
       this.composer = example.prompt
       this.reactCat(example.key)
+      this.$nextTick(() => this.$refs.composerInput?.focus())
     },
     applyRouteContext() {
       const query = this.$route?.query || {}
@@ -574,7 +585,7 @@ export default {
       const digits = Math.abs(number) < 1 ? 6 : 2
       return number.toLocaleString(undefined, { maximumFractionDigits: digits })
     },
-    newChat() { if (this.sending) return; this.sessionId = null; this.messages = []; this.composer = ''; this.attachments = []; this.composerTask = null; this.draftReferencedReportId = null; this.sessionMemory = null; this.contextUsage = null; this.sessionLoadToken++ },
+    newChat() { if (this.sending) return; this.$refs.documents?.clear(); this.sessionId = null; this.messages = []; this.composer = ''; this.attachments = []; this.composerTask = null; this.draftReferencedReportId = null; this.sessionMemory = null; this.contextUsage = null; this.sessionLoadToken++ },
     renderMarkdown(content) {
       return renderMobileMarkdown(content, {
         series: this.text.chartSeries,
@@ -604,31 +615,9 @@ export default {
       }
     },
     taskPrompt(task) {
-      const label = `${this.context.market}:${this.context.symbol}`
-      const locale = this.$i18n?.locale || 'zh-CN'
-      const isZh = locale.startsWith('zh')
-      const prompts = isZh
-        ? {
-          diagnose: `请诊断 ${label}。从趋势、量能、支撑阻力、资金面、风险回报比和失效条件给出可执行判断。`,
-            research: `请研究 ${label} 当前市场状态：数据截止时间、趋势、相对强弱、主要驱动、风险和值得继续验证的问题。`,
-            technical: `请对 ${label} 做技术分析：趋势结构、动量、成交量、支撑阻力、多周期确认和失效条件。`,
-            plan: `请为 ${label} 制定一份非强制的交易计划：方向、触发条件、入场、止损、止盈、风险收益比、仓位风险和观望条件。`,
-            chart: '我会上传一张 K 线图。请结合图形结构、趋势位置、量能、支撑阻力和风险回报比，判断目前是否适合进场，并给出止损、止盈和失效条件。',
-            news: `请检索 ${label} 最近的新闻和事件，优先使用可靠且最新的来源，区分事实、市场解读和不确定性。`,
-            macro: `请检查 CPI、FOMC、利率、GDP、PCE、就业、流动性等宏观数据，说明对 ${label} 的潜在影响和关键风险。`,
-            radar: `请扫描 ${label} 未来 24 小时可能出现的机会，重点给出触发条件、确认信号、失效位和主要风险。`
-          }
-        : {
-          diagnose: `Diagnose ${label}: trend, momentum, support/resistance, liquidity, risk/reward, and invalidation.`,
-            research: `Research ${label}: data cutoff, market regime, relative strength, key drivers, risks, and questions that still need verification.`,
-            technical: `Analyze ${label} technically: structure, momentum, volume, support/resistance, multi-timeframe confirmation, and invalidation.`,
-            plan: `Build a non-mandatory trade plan for ${label}: direction, triggers, entry, stop, targets, risk/reward, position risk, and when to wait.`,
-            chart: 'I will upload a chart image. Judge structure, trend, volume, support/resistance, risk/reward, entry, stop loss, take profit, and invalidation.',
-            news: `Search recent news and events for ${label}. Prioritize reliable recent sources and separate facts, interpretation, and uncertainty.`,
-            macro: `Analyze the macro backdrop for ${label}: CPI, FOMC, rates, GDP, PCE, employment, liquidity, and market impact.`,
-            radar: `Scan ${label} for likely opportunities in the next 24 hours, with triggers, confirmation, invalidation, and risks.`
-          }
-      return prompts[task.key] || prompts.diagnose
+      const target = [this.context.market, this.context.symbol].filter(Boolean).join(':')
+      const key = ['diagnose', 'research', 'technical', 'plan', 'chart', 'news', 'macro', 'radar'].includes(task.key) ? task.key : 'diagnose'
+      return this.$t('research_home.prompts.' + key, { target })
     },
     handleComposerCompositionStart() {
       this.isComposerComposing = true
@@ -654,7 +643,9 @@ export default {
         if (!this.canSend) showToast({ message: this.text.promptNeeded, type: 'fail' })
         return
       }
-      const content = (this.composer || '').trim()
+      if (this.documents.some(item => !item.document?.selectedIds.length)) { showToast(this.$t('ai_parity.noSelection')); return }
+      const content = appendPastedText((this.composer || '').trim(), documentPayloads(this.documents.map(item => item.document)))
+      if (content.length > DOCUMENT_LIMITS.messageCharacters) { showToast(this.$t('ai_parity.textLimit')); return }
       const outboundAttachments = this.attachments.slice()
       const task = this.composerTask
       const referencedReportId = this.draftReferencedReportId
@@ -662,18 +653,21 @@ export default {
       const userMsg = {
         localId: `u-${Date.now()}`,
         role: 'user',
+        created_at: new Date().toISOString(),
         content: content || this.text.imageAttached,
         attachments: outboundAttachments
       }
       const pendingMsg = {
         localId: `a-${Date.now()}`,
         role: 'assistant',
+        created_at: new Date().toISOString(),
         content: this.text.sending,
         loading: true
       }
       this.messages.push(userMsg, pendingMsg)
       this.composer = ''
       this.attachments = []
+      this.$refs.documents?.clear()
       this.sending = true
       this.scrollToBottom()
       try {
@@ -686,6 +680,9 @@ export default {
           pendingMsg.reportError = ''
         } else {
           const payload = {
+            model: this.selectedModel || undefined,
+            reasoning_choice: this.reasoning || undefined,
+            request_key: createRequestKey(),
             session_id: this.sessionId,
             message: content,
             attachments: outboundAttachments,
@@ -705,7 +702,8 @@ export default {
           pendingMsg.reportError = err?.response?.data?.msg || err?.message || this.text.generateFailed
         } else {
           this.updatePendingMessage(pendingMsg, {
-            content: err?.message || this.text.generateFailed,
+            content: this.$t('ai_parity.requestFailed'),
+            ai_usage: err?.response?.data?.ai_usage || err?.ai_usage || null,
             loading: false
           })
         }
@@ -762,6 +760,7 @@ export default {
       let streamAccepted = false
       try {
         const streamResult = await aiChatApi.streamMessage(payload, async (event, data) => {
+          if (data?.ai_usage) this.updatePendingMessage(pendingMsg, { ai_usage: data.ai_usage })
           if (event === 'accepted' || event === 'meta') {
             streamAccepted = true
             this.sessionId = data?.session_id || this.sessionId
@@ -804,7 +803,7 @@ export default {
           if (event === 'done') {
             streamAccepted = true
             this.sessionId = data?.session_id || this.sessionId
-            this.updatePendingMessage(pendingMsg, { id: data?.message_id || pendingMsg.id })
+            this.updatePendingMessage(pendingMsg, { id: data?.message_id || pendingMsg.id, ai_usage: data?.ai_usage || pendingMsg.ai_usage })
             if (data?.context_usage || data?.contextUsage) {
               this.contextUsage = data.context_usage || data.contextUsage
             }
@@ -821,8 +820,11 @@ export default {
           }
           if (event === 'error') {
             streamAccepted = true
+            this.updatePendingMessage(pendingMsg, { ai_usage: data?.ai_usage || pendingMsg.ai_usage })
             const streamError = new Error(data?.msg || data?.message || this.text.generateFailed)
-            streamError.streamErrorType = data?.error_type || ''
+            streamError.streamErrorType = data?.msg === 'researchTask.routingUnavailable'
+              ? 'routing_unavailable'
+              : data?.error_type || ''
             throw streamError
           }
         })
@@ -847,17 +849,22 @@ export default {
       } catch (error) {
         if (error?.streamAccepted || error?.streamHasContent) {
           const hasContent = Boolean(String(pendingMsg.content || '').trim()) && pendingMsg.content !== this.text.sending
+          const routingUnavailable = error.streamErrorType === 'routing_unavailable'
+          const failureText = this.$t(routingUnavailable ? 'ai_parity.routingUnavailable' : 'ai_parity.requestFailed')
           this.updatePendingMessage(pendingMsg, {
-            content: hasContent ? pendingMsg.content : (error?.message || this.text.generateFailed),
+            content: hasContent ? pendingMsg.content : failureText,
             loading: false,
             streamWarning: hasContent ? this.text.streamInterrupted : ''
           })
-          showToast({
-            message: hasContent ? this.text.streamInterrupted : (error?.message || this.text.generateFailed),
-            type: 'fail'
-          })
+          if (!routingUnavailable) {
+            showToast({
+              message: hasContent ? this.text.streamInterrupted : (error?.message || this.text.generateFailed),
+              type: 'fail'
+            })
+          }
           return
         }
+        if (![404, 405, 501].includes(error?.status)) throw error
         this.updatePendingMessage(pendingMsg, {
           content: this.text.sending,
           loading: true,
@@ -879,6 +886,7 @@ export default {
       }
       this.updatePendingMessage(pendingMsg, {
         id: data.message_id || pendingMsg.id,
+        ai_usage: data.ai_usage || response.ai_usage || null,
         content: '',
         loading: false,
         actions: this.filterMobileActions(data.actions || [])
@@ -899,7 +907,7 @@ export default {
       return /backtest|generate[-_]?(code|strategy)|code[-_]?(edit|editor|generation)|source[-_]?edit|script[-_]?(edit|editor)|indicator[-_]?research|strategy[-_]?research|publish|compile|strategy-ide|indicator-ide|backtest-center/.test(signature)
     },
     filterMobileActions(actions) {
-      return (actions || []).filter((action) => action && !this.isUnsupportedMobileAction(action))
+      return (actions || []).filter((action) => action && (['agent_task', 'ai_usage_receipt'].includes(action.type) || !this.isUnsupportedMobileAction(action)))
     },
     agentUsageAction(message) {
       const actions = Array.isArray(message?.actions) ? message.actions : []
@@ -930,7 +938,7 @@ export default {
     },
     visibleMessageActions(message) {
       const actions = Array.isArray(message?.actions) ? message.actions : []
-      return actions.filter((action) => action?.type !== 'agent_usage')
+      return actions.filter((action) => !['agent_usage', 'agent_task', 'ai_usage_receipt'].includes(action?.type))
     },
     localizedActionLabel(action) {
       const type = String(action?.type || '').toLowerCase()
@@ -1037,6 +1045,7 @@ export default {
           reportError: message.reportError || '',
           reportErrorTone: message.reportErrorTone || '',
           intent: intent || message.meta || 'local_agent',
+          ai_usage: messageAiUsage(message),
           context: this.buildChatContext(message.reportTarget)
         })
         const data = res?.data || {}
@@ -1054,27 +1063,6 @@ export default {
         showToast({ message: this.$t('ai_analysis.symbol_placeholder'), type: 'fail' })
         return
       }
-      let cost = 10
-      try {
-        const res = await aiChatApi.getPreflight()
-        const data = res?.data || {}
-        const costs = data.costs || data.feature_costs || data.billing?.feature_costs || {}
-        cost = Number(costs.analysis || costs.ai_analysis || costs.fast_analysis || cost)
-      } catch (_) {}
-      const detail = this.text.reportConfirmDetail
-        .replace('{target}', `${target.market}:${target.symbol}`)
-        .replace('{cost}', String(cost))
-      try {
-        await showConfirmDialog({
-          title: this.text.reportConfirmTitle,
-          message: detail,
-          confirmButtonText: this.text.reportConfirmAction,
-          cancelButtonText: this.text.cancel,
-          confirmButtonColor: '#52c41a'
-        })
-      } catch (_) {
-        return
-      }
       await this.runProfessionalAnalysis(target)
     },
     async runProfessionalAnalysis(targetOverride = null) {
@@ -1087,11 +1075,13 @@ export default {
       const now = Date.now()
       const userMsg = {
         localId: `u-analysis-${now}`,
+        created_at: new Date().toISOString(),
         role: 'user',
         content: this.taskPrompt({ key: 'diagnose' })
       }
       const assistantMsg = {
         localId: `a-analysis-${now}`,
+        created_at: new Date().toISOString(),
         role: 'assistant',
         content: '',
         reportLoading: true,
@@ -1123,6 +1113,8 @@ export default {
         symbol: target.symbol,
         timeframe: target.timeframe || '1D',
         language: this.$i18n?.locale || 'zh-CN',
+        model: this.selectedModel || undefined,
+        reasoning_choice: this.reasoning || undefined,
         response_contract: 'professional_report_v1'
       })
       const envelope = professionalReportEnvelope(res)
@@ -1229,6 +1221,9 @@ export default {
     reportPlanIsCandidate(report) {
       return Boolean(professionalReportArtifact(report)?.risk_plan?.candidate_setup)
     },
+    reportHasPlan(report) {
+      return reportHasTradingLevels(report)
+    },
     reportRiskReward(report) {
       const artifact = professionalReportArtifact(report) || {}
       const plan = artifact.risk_plan?.candidate_setup || artifact.risk_plan || {}
@@ -1254,9 +1249,7 @@ export default {
       this.context.timeframe = report.evidence_snapshot?.timeframe || target.timeframe || this.context.timeframe
       this.draftReferencedReportId = reportId
       const label = [this.context.market, this.context.symbol].filter(Boolean).join(':')
-      this.composer = (this.$i18n?.locale || '').startsWith('zh')
-        ? `基于 ${label} 的专业分析报告，请进一步说明：`
-        : `Based on the professional report for ${label}, explain further: `
+      this.composer = this.$t('research_home.prompts.follow_up', { target: label })
     },
     reportScore(report, key) {
       const dimensions = professionalReportArtifact(report)?.dimensions || []
@@ -1290,24 +1283,29 @@ export default {
     triggerImageUpload() {
       this.$refs.fileInput?.click()
     },
-    onImageSelected(event) {
-      const file = event.target.files?.[0]
+    async onImageSelected(event) {
+      const files = Array.from(event.target.files || [])
+      const generation = this.sessionLoadToken
       event.target.value = ''
-      if (!file) return
+      for (const file of files) {
+      if (generation !== this.sessionLoadToken || this.sending) break
+      if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { await this.$refs.documents.addFiles([file]); continue }
       if (file.size > 3 * 1024 * 1024) {
         showToast({ message: this.text.imageTooLarge, type: 'fail' })
-        return
+        continue
       }
       const reader = new FileReader()
       reader.onload = () => {
-        this.attachments = [{
+        if (generation !== this.sessionLoadToken || this.sending || this.attachments.length >= 4) return
+        this.attachments.push({
           name: file.name,
           mime_type: file.type,
           data_url: String(reader.result || '')
-        }]
+        })
         showToast({ message: this.text.imageAdded, type: 'success' })
       }
       reader.readAsDataURL(file)
+      }
     },
     removeAttachment(att) {
       this.attachments = this.attachments.filter((item) => item !== att)
@@ -1346,6 +1344,8 @@ export default {
         this.sessionId = session.id
         this.messages = (res.data?.messages || []).map((msg) => ({
           id: msg.id,
+          created_at: msg.created_at || msg.createdAt,
+          ai_usage: msg.ai_usage || null,
           role: msg.role === 'assistant' ? 'assistant' : 'user',
           content: (msg.report || msg.reportError) ? '' : (msg.content || ''),
           attachments: msg.attachments || [],
@@ -1490,7 +1490,7 @@ export default {
       if (!val) return ''
       const d = typeof val === 'number' ? new Date(val > 1e12 ? val : val * 1000) : new Date(val)
       if (Number.isNaN(d.getTime())) return ''
-      return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+      return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`
     }
   }
 }
@@ -1876,227 +1876,6 @@ export default {
   background: var(--accent);
   color: var(--on-accent);
   border-color: transparent;
-}
-
-.analysis-report-card {
-  white-space: normal;
-  min-width: 0;
-  width: 100%;
-  overflow: hidden;
-  padding: 13px;
-  border-radius: 18px;
-  border: 1px solid color-mix(in srgb, var(--report-tone, #fbbf24) 22%, var(--border));
-  background:
-    linear-gradient(145deg, color-mix(in srgb, var(--report-tone, #fbbf24) 9%, transparent), transparent 44%),
-    color-mix(in srgb, var(--surface-raised) 88%, var(--bg));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-}
-
-.analysis-report-card.buy {
-  --report-tone: #22c55e;
-}
-
-.analysis-report-card.sell {
-  --report-tone: #fb7185;
-}
-
-.analysis-report-card.hold {
-  --report-tone: #fbbf24;
-}
-
-.report-loading,
-.report-error {
-  min-height: 126px;
-  padding: 14px 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  text-align: center;
-}
-
-.report-loading span,
-.report-error strong {
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 900;
-}
-
-.report-loading small,
-.report-error p {
-  margin: 0;
-  color: var(--text-3);
-  font-size: 11px;
-  line-height: 1.45;
-}
-
-.report-error .van-icon {
-  color: #fb7185;
-  font-size: 24px;
-}
-
-.report-error button {
-  height: 30px;
-  padding: 0 14px;
-  border: 1px solid color-mix(in srgb, #fb7185 44%, var(--border));
-  border-radius: 999px;
-  color: #fb7185;
-  background: rgba(251, 113, 133, 0.1);
-  font-size: 12px;
-  font-weight: 900;
-}
-
-.report-head {
-  padding: 0 0 10px;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.report-head div {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.report-head span {
-  color: var(--text-3);
-  font-size: 10px;
-  font-weight: 800;
-}
-
-.report-head strong {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
-  color: var(--text);
-  font-size: 22px;
-  font-weight: 950;
-  line-height: 1.08;
-}
-
-.report-head em {
-  min-width: 46px;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  color: var(--report-tone, #fbbf24);
-  background: color-mix(in srgb, var(--report-tone, #fbbf24) 14%, transparent);
-  font-size: 12px;
-  font-style: normal;
-  font-weight: 950;
-}
-
-.report-summary {
-  display: -webkit-box;
-  margin: 0 0 12px;
-  overflow: hidden;
-  color: var(--text-2);
-  font-size: 12.5px;
-  line-height: 1.62;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
-}
-
-.report-plan {
-  margin: 0 0 10px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.report-plan div {
-  min-width: 0;
-  padding: 9px 8px;
-  border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--surface-deep) 78%, transparent);
-}
-
-.report-plan span,
-.report-scores span {
-  display: block;
-  color: var(--text-3);
-  font-size: 10px;
-  font-weight: 800;
-}
-
-.report-plan strong {
-  display: block;
-  margin-top: 3px;
-  overflow: hidden;
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 950;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.report-rr-warning {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  margin: -2px 0 10px;
-  padding: 8px 9px;
-  border-radius: 10px;
-  border: 1px solid rgba(245, 158, 11, 0.26);
-  color: #fbbf24;
-  background: rgba(245, 158, 11, 0.09);
-  font-size: 11px;
-  line-height: 1.45;
-}
-
-.report-scores {
-  margin: 0 0 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.report-scores span {
-  width: max-content;
-  padding: 5px 8px;
-  border-radius: 999px;
-  color: var(--text-2);
-  background: color-mix(in srgb, var(--surface-deep) 72%, transparent);
-}
-
-.report-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-  padding: 0;
-}
-
-.report-actions button {
-  min-width: 0;
-  height: 38px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  color: var(--text);
-  background: color-mix(in srgb, var(--surface-deep) 78%, transparent);
-  font-size: 12px;
-  font-weight: 900;
-}
-
-.report-actions button:active {
-  border-color: color-mix(in srgb, var(--report-tone, #fbbf24) 42%, var(--border));
-  color: var(--report-tone, #fbbf24);
-}
-
-.report-actions button:disabled {
-  opacity: 0.46;
 }
 
 .bubble p {
@@ -2910,31 +2689,6 @@ export default {
   text-align: left;
 }
 
-.report-head .report-bias {
-  padding: 4px 7px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 850;
-  line-height: 1;
-}
-
-.report-bias.bias-bullish { color: var(--v2-green, #11a77b); background: color-mix(in srgb, var(--v2-green, #11a77b) 12%, transparent); }
-.report-bias.bias-bearish { color: var(--v2-red, #f04449); background: color-mix(in srgb, var(--v2-red, #f04449) 12%, transparent); }
-.report-bias.bias-neutral { color: var(--text-2); background: var(--surface-raised); }
-
-.report-candidate-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin: 0 0 8px;
-  padding: 5px 8px;
-  border-radius: 999px;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  font-size: 10px;
-  font-weight: 800;
-}
-
 .context-identity,
 .context-quote {
   display: grid;
@@ -3060,3 +2814,5 @@ export default {
   .report-feature-icon { width: 36px; height: 36px; }
 }
 </style>
+
+<style scoped src="./professional-report-card.css"></style>

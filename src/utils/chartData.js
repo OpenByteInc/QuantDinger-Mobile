@@ -30,7 +30,7 @@ export function signalPoints(signals, candles) {
         side: signalSide,
         anchor,
         text: signal.textData?.[index] || point?.text || signal.text || signal.name || signal.type || '',
-        color: point?.color || signal.color || (signalSide === 'buy' ? '#0e603f' : '#8b2437'),
+        color: point?.color || signal.color || (signalSide === 'buy' ? '#16a34a' : '#dc2626'),
         textColor: point?.textColor || signal.textColor,
         fillColor: point?.fillColor || signal.fillColor,
         borderColor: point?.borderColor || signal.borderColor,

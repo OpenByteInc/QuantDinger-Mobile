@@ -1,5 +1,5 @@
 <template>
-  <div class="market-chart-shell" :style="{height: `${height}px`}">
+  <div class="market-chart-shell" :style="{height: expanded ? '100%' : `${height}px`}">
     <div ref="container" class="market-chart" :aria-label="$t('indicator_chart.chart_label')" />
     <div v-if="legendItems.length" class="indicator-legend" aria-hidden="true">
       <span v-for="item in legendItems" :key="item.key"><i :style="{backgroundColor:item.color}"/>{{ item.title }}</span>
@@ -32,7 +32,7 @@ const props=defineProps({data:{type:Object,default:null},market:{type:String,def
 const {locale}=useI18n();const settingsStore=useSettingsStore();const container=ref(null);const theme=computed(()=>settingsStore.theme)
 const renderer=createPlotRenderer(theme);let chart;let observer;let overlays=[];let customPanes=[];let renderVersion=0;let priceFrame=0
 const normalizedOutput=computed(()=>normalizeIndicatorOutput(props.data,toCandles(props.data?.candles||[])))
-const height=computed(()=>props.expanded?Math.max(500,window.innerHeight-180):306+(props.lower?84:0)+(normalizedOutput.value.plots.some(p=>p.overlay===false)?110:0))
+const height=computed(()=>340+(props.lower?84:0)+(normalizedOutput.value.plots.some(p=>p.overlay===false)?110:0))
 const tablePositions=['top-left','top-right','bottom-left','bottom-right']
 const tablesAt=position=>normalizedOutput.value.tables.filter(table=>table.position===position)
 const tableCellStyle=cell=>({color:cell.color||undefined,backgroundColor:cell.backgroundColor||undefined,textAlign:['left','center','right'].includes(cell.align)?cell.align:undefined})
@@ -57,7 +57,14 @@ registerOverlay({name:'mobileZone',totalStep:2,needDefaultPointFigure:false,need
 registerOverlay({name:'mobileLine',totalStep:2,needDefaultPointFigure:false,needDefaultXAxisFigure:false,needDefaultYAxisFigure:false,createPointFigures:({coordinates,overlay,bounding})=>{
   if(coordinates.length<2)return [];const [a,b]=coordinates,d=overlay.extendData||{},color=d.color||'#e5a100',left=Number(bounding?.left||0),boundRight=left+Number(bounding?.width||0),lineStart={x:a.x,y:a.y};let lineEnd={x:b.x,y:b.y};if(d.extendRight===true&&Number.isFinite(boundRight)&&b.x!==a.x&&boundRight>b.x){const yPerPixel=(b.y-a.y)/(b.x-a.x);lineEnd={x:boundRight,y:b.y+yPerPixel*(boundRight-b.x)}}const figures=[{type:'line',attrs:{coordinates:[lineStart,lineEnd]},styles:{style:d.dashed?'dashed':'solid',color,size:Number(d.lineWidth||1),dashedValue:d.dashed?[5,5]:[]},ignoreEvent:true}];if(d.text){const centered=d.textPosition==='center',size=normalizeIndicatorLabelFontSize(d.fontSize),width=textWidth(d.text,size,0),rawX=centered?(a.x+b.x)/2:b.x+6,x=!centered&&d.keepTextVisible&&Number.isFinite(boundRight)?Math.max(left+4,Math.min(rawX,boundRight-width-4)):rawX,y=(centered?(a.y+b.y)/2:b.y)+(Number(d.textOffsetY)||0),isDark=theme.value==='dark';figures.push({type:'text',attrs:{x,y,text:String(d.text),align:centered?'center':'left',baseline:'middle'},styles:{color:resolveIndicatorLabelTextColor(d.textColor||color,isDark),size,weight:d.fontWeight||'600',backgroundColor:'transparent'},ignoreEvent:true})}return figures
 }})
-function applyTheme(){if(!chart)return;const light=theme.value==='light',lineOnly=normalizePriceChartType(props.chartType)==='line';chart.setStyles(light?'light':'dark');chart.setStyles({candle:{type:klineCandleType(props.chartType),tooltip:{showRule:'follow_cross',showType:'rect'},bar:{upColor:'#0e603f',downColor:'#8b2437',upBorderColor:'#0e603f',downBorderColor:'#8b2437',upWickColor:'#0e603f',downWickColor:'#8b2437'},area:{lineSize:2,lineColor:light?'#0e603f':'#7cb99b',value:'close',smooth:false,backgroundColor:lineOnly?'rgba(14,96,63,0)':[ {offset:0,color:light?'rgba(14,96,63,.16)':'rgba(124,185,155,.2)'},{offset:1,color:'rgba(14,96,63,.01)'}],point:{show:false,animation:false,animationDuration:0}}},indicator:{bars:[{upColor:'#0e603f',downColor:'#8b2437',noChangeColor:'#8b8479'}]},grid:{horizontal:{color:light?'#e7ded0':'#2b302d'},vertical:{color:light?'#e7ded0':'#2b302d'}}});chart.setLocale(locale.value.startsWith('zh')?'zh-CN':'en-US')}
+function applyTheme(){
+ if(!chart)return
+ const light=theme.value==='light',lineOnly=normalizePriceChartType(props.chartType)==='line',styles=getComputedStyle(document.documentElement)
+ const up=styles.getPropertyValue('--up').trim()||'#16a34a',down=styles.getPropertyValue('--down').trim()||'#dc2626',muted=styles.getPropertyValue('--text-3').trim()||'#8a94a3',line=styles.getPropertyValue('--border').trim()||(light?'#e2e8f0':'#30343b')
+ chart.setStyles(light?'light':'dark')
+ chart.setStyles({candle:{type:klineCandleType(props.chartType),tooltip:{showRule:'follow_cross',showType:'rect'},bar:{upColor:up,downColor:down,upBorderColor:up,downBorderColor:down,upWickColor:up,downWickColor:down},area:{lineSize:2,lineColor:up,value:'close',smooth:false,backgroundColor:lineOnly?withAlpha(up,0):[{offset:0,color:withAlpha(up,light?.16:.2)},{offset:1,color:withAlpha(up,.01)}],point:{show:false,animation:false,animationDuration:0}}},indicator:{bars:[{upColor:up,downColor:down,noChangeColor:muted}]},grid:{horizontal:{color:line},vertical:{color:line}}})
+ chart.setLocale(locale.value.startsWith('zh')?'zh-CN':'en-US')
+}
 function render(){
  if(!chart)return
  chart.setPriceVolumePrecision(futuresPriceDecimals(props.market,props.symbol)??2,chart.getPriceVolumePrecision().volume)
@@ -118,10 +125,10 @@ function updateBar(bar){if(!chart)return;if(usesDerivedPriceBars(props.chartType
 defineExpose({updateBar,resize})
 </script>
 <style scoped>
-.market-chart-shell{position:relative;width:100%;min-width:0;overflow:hidden}
-.market-chart{width:100%;height:100%;min-width:0;touch-action:pan-y}
-.indicator-legend{position:absolute;z-index:2;top:5px;left:8px;right:8px;display:flex;gap:4px 9px;overflow:hidden;pointer-events:none;color:var(--v2-muted);font-size:9px;line-height:1.35;white-space:nowrap}
-.indicator-legend span{display:flex;min-width:0;align-items:center;gap:4px;overflow:hidden;text-overflow:ellipsis}
+.market-chart-shell{position:relative;display:flex;flex-direction:column;width:100%;min-width:0;overflow:hidden}
+.market-chart{flex:1;width:100%;min-height:0;min-width:0;touch-action:pan-y}
+.indicator-legend{order:-1;flex-shrink:0;display:flex;gap:4px 12px;overflow-x:auto;padding:6px 8px;border-bottom:1px solid var(--v2-line);color:var(--v2-muted);font-size:10px;line-height:1.4;white-space:nowrap;scrollbar-width:none}
+.indicator-legend span{display:flex;flex-shrink:0;align-items:center;gap:4px}
 .indicator-legend i{width:6px;height:6px;flex:0 0 6px;border-radius:50%}
 .indicator-table-stack{position:absolute;z-index:3;display:flex;max-width:min(64%,270px);max-height:42%;flex-direction:column;gap:5px;overflow:auto;overscroll-behavior:contain}
 .indicator-table-stack--top-left{top:24px;left:7px}.indicator-table-stack--top-right{top:24px;right:7px}.indicator-table-stack--bottom-left{bottom:24px;left:7px}.indicator-table-stack--bottom-right{right:7px;bottom:24px}

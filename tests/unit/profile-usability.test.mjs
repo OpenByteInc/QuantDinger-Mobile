@@ -9,16 +9,18 @@ const languageSource = await readFile(new URL('../../src/views/profile/Language.
 const profileSource = await readFile(new URL('../../src/views/v2/ProfileHub.vue', import.meta.url), 'utf8')
 
 test('credit history uses backend pagination instead of a fixed first-page list', () => {
-  assert.match(creditsSource, /<van-pagination/)
+  assert.match(creditsSource, /<AppPagination/)
   assert.match(creditsSource, /page_size: this\.logPageSize/)
   assert.match(creditsSource, /async loadCreditsLog\(page = 1\)/)
   assert.match(creditsSource, /this\.logTotal = Number\(data\.total/)
 })
 
-test('language settings no longer expose obsolete appearance controls', () => {
-  assert.doesNotMatch(languageSource, /displayMode|accentColor|setTheme|setAccent/)
+test('language settings expose localized light, dark, and accent controls', () => {
+  assert.match(languageSource, /THEME_COLORS/)
+  assert.match(languageSource, /setAccent\(value\)/)
+  assert.match(languageSource, /setTheme\(mode\)/)
   for (const locale of ['zh-CN', 'zh-TW', 'en-US', 'ja-JP', 'ko-KR']) {
-    assert.ok(appearance[locale].language)
+    for (const key of ['language', 'mode', 'light', 'dark']) assert.ok(appearance[locale][key])
   }
 })
 

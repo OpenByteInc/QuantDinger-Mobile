@@ -11,17 +11,22 @@
 
     <template v-else>
       <header :class="['report-header', decisionTone]">
-        <div>
-          <span class="kicker">{{ $t('professional_report.title') }}</span>
-          <h2>{{ instrument.market }}:{{ instrument.canonical_symbol || instrument.symbol }}</h2>
-          <p>{{ instrument.name || instrument.symbol }} · {{ tierLabel }}</p>
+        <div class="report-identity">
+          <span class="kicker"><van-icon name="description" />{{ $t('professional_report.report_label') }}</span>
+          <h2>{{ instrument.canonical_symbol || instrument.symbol }}</h2>
+          <p>{{ instrument.market }}<template v-if="instrument.name && instrument.name !== instrument.symbol"> · {{ instrument.name }}</template> · {{ tierLabel }}</p>
         </div>
         <div class="decision-panel">
-          <small class="decision-heading">{{ $t('professional_report.market_bias') }}</small>
-          <strong>{{ marketBiasLabel }}</strong>
-          <span class="trade-action">{{ $t('professional_report.trade_action') }} · {{ decisionLabel }}</span>
-          <span class="confidence-value">{{ formatNumber(decision.confidence, 0) }}%</span>
-          <small>{{ $t('professional_report.model_strength') }}</small>
+          <div class="decision-outcome">
+            <small>{{ $t('professional_report.trade_action') }}</small>
+            <strong>{{ decisionLabel }}</strong>
+            <span class="bias-label">{{ $t('professional_report.market_bias') }} · {{ marketBiasLabel }}</span>
+          </div>
+          <div class="decision-confidence">
+            <small>{{ $t('professional_report.strength_short') }}</small>
+            <strong>{{ decision.confidence == null ? '--' : `${formatNumber(decision.confidence, 0)}%` }}</strong>
+            <small>{{ $t('professional_report.model_strength') }}</small>
+          </div>
         </div>
       </header>
 
@@ -42,24 +47,26 @@
 
       <article class="report-card summary-card">
         <h3><van-icon name="description" />{{ $t('professional_report.executive_summary') }}</h3>
-        <p>{{ cleanText(report.executive_summary || decision.rationale) || '--' }}</p>
+        <ReportSummary :text="cleanText(report.executive_summary || decision.rationale)" />
       </article>
 
       <van-collapse v-if="hasResearchBrief || hasResearchIntelligence" v-model="activeResearch" class="research-collapse">
         <van-collapse-item v-if="hasResearchBrief" :title="$t('broker_mobile.researchBrief')" name="brief">
           <section v-if="researchBrief.core_thesis" class="brief-block">
             <strong>{{ $t('broker_mobile.coreThesis') }}</strong>
-            <p>{{ researchNarrative(researchBrief.core_thesis) }}</p>
-            <small v-if="researchEvidence(researchBrief.core_thesis).length">
-              {{ $t('professional_report.evidence_references') }}: {{ researchEvidence(researchBrief.core_thesis).join(', ') }}
-            </small>
+            <ReportSummary :text="researchNarrative(researchBrief.core_thesis)" />
+            <details v-if="researchEvidence(researchBrief.core_thesis).length" class="evidence-refs">
+              <summary>{{ $t('professional_report.evidence_count', { count: researchEvidence(researchBrief.core_thesis).length }) }}</summary>
+              <small>{{ researchEvidence(researchBrief.core_thesis).join(', ') }}</small>
+            </details>
           </section>
           <section v-if="researchBrief.variant_view" class="brief-block">
             <strong>{{ $t('broker_mobile.variantView') }}</strong>
             <p>{{ researchNarrative(researchBrief.variant_view) }}</p>
-            <small v-if="researchEvidence(researchBrief.variant_view).length">
-              {{ $t('professional_report.evidence_references') }}: {{ researchEvidence(researchBrief.variant_view).join(', ') }}
-            </small>
+            <details v-if="researchEvidence(researchBrief.variant_view).length" class="evidence-refs">
+              <summary>{{ $t('professional_report.evidence_count', { count: researchEvidence(researchBrief.variant_view).length }) }}</summary>
+              <small>{{ researchEvidence(researchBrief.variant_view).join(', ') }}</small>
+            </details>
           </section>
           <section v-if="monitoringItems.length" class="brief-block">
             <strong>{{ $t('broker_mobile.monitoringChecklist') }}</strong>
@@ -200,12 +207,15 @@
           <van-icon name="info-o" />
           <span>{{ $t('professional_report.candidate_setup_desc') }}</span>
         </div>
+        <p v-if="!hasTradingLevels" class="plan-unavailable"><van-icon name="info-o" />{{ $t('professional_report.plan_unavailable') }}</p>
         <div class="risk-grid">
+          <template v-if="hasTradingLevels">
           <div><span>{{ $t('ai_analysis.entry') }}</span><strong>{{ money(displayRiskPlan.entry_price) }}</strong></div>
           <div><span>{{ $t('ai_analysis.stop_loss') }}</span><strong>{{ money(displayRiskPlan.stop_loss) }}</strong></div>
           <div><span>{{ $t('ai_analysis.take_profit') }}</span><strong>{{ money(displayRiskPlan.take_profit) }}</strong></div>
           <div><span>{{ $t('professional_report.gross_rr') }}</span><strong>{{ riskReward(displayRiskPlan.gross_risk_reward) }}</strong></div>
           <div :class="{ danger: hasLowRiskReward }"><span>{{ $t('professional_report.net_rr') }}</span><strong>{{ riskReward(displayRiskPlan.net_risk_reward) }}</strong></div>
+          </template>
           <div><span>{{ $t('professional_report.position_cap') }}</span><strong>{{ percent(riskPlan.recommended_position_pct) }}</strong></div>
           <div><span>{{ $t('professional_report.risk_budget') }}</span><strong>{{ percent(riskPlan.risk_budget_pct) }}</strong></div>
           <div><span>{{ $t('professional_report.cost') }}</span><strong>{{ bps(riskPlan.estimated_roundtrip_cost_bps) }}</strong></div>
@@ -220,7 +230,10 @@
         <section v-for="(claim, index) in claims" :key="claim.claim_id || index" class="claim-item">
           <span :class="['claim-kind', claim.kind]">{{ labelFor(claim.kind, 'claim') }}</span>
           <p>{{ cleanText(claim.text) }}</p>
-          <small>{{ $t('professional_report.evidence_references') }}: {{ (claim.evidence_refs || []).join(', ') }}</small>
+          <details v-if="claim.evidence_refs?.length" class="evidence-refs">
+            <summary>{{ $t('professional_report.evidence_count', { count: claim.evidence_refs.length }) }}</summary>
+            <small>{{ claim.evidence_refs.join(', ') }}</small>
+          </details>
         </section>
       </article>
 
@@ -250,17 +263,20 @@
 
 <script>
 import { formatFuturesPrice } from '@/utils/futuresPricePrecision'
+import ReportSummary from '@/components/ReportSummary.vue'
 import {
   evidenceProviderTokens,
   formatEvidenceObservation,
   professionalReportArtifact,
   reportChangePercent,
   reportCurrentPrice,
-  reportHasRiskRewardWarning
+  reportHasRiskRewardWarning,
+  reportHasTradingLevels
 } from '@/utils/professionalReport'
 
 export default {
   name: 'ProfessionalAnalysisReport',
+  components: { ReportSummary },
   emits: ['regenerate'],
   props: {
     value: { type: Object, default: null },
@@ -311,6 +327,7 @@ export default {
     claims() { return Array.isArray(this.report?.claims) ? this.report.claims : [] },
     riskPlan() { return this.report?.risk_plan || null },
     displayRiskPlan() { return this.riskPlan?.candidate_setup || this.riskPlan || {} },
+    hasTradingLevels() { return reportHasTradingLevels(this.report) },
     isCandidateSetup() { return Boolean(this.riskPlan?.candidate_setup) },
     riskWarnings() {
       return [...new Set([
@@ -361,9 +378,9 @@ export default {
       return Number.isFinite(ratio) ? Math.max(0, Math.min(100, Math.round(ratio * 100))) : 0
     },
     qualityColor() {
-      if (this.qualityPercent >= 85) return '#22c55e'
-      if (this.qualityPercent >= 65) return '#f59e0b'
-      return '#ef4444'
+      if (this.qualityPercent >= 85) return 'var(--up)'
+      if (this.qualityPercent >= 65) return 'var(--report-warning)'
+      return 'var(--down)'
     },
     safeDataAsOf() {
       const asOf = new Date(this.report?.as_of).getTime()
@@ -576,103 +593,4 @@ export default {
 }
 </script>
 
-<style scoped>
-.professional-report { display: grid; gap: 12px; }
-.report-header { display: flex; justify-content: space-between; gap: 14px; padding: 18px; border-radius: 16px; color: #fff; background: linear-gradient(140deg, #12243c, #1f4169); }
-.report-header > div:first-child { min-width: 0; }
-.report-header h2 { margin: 4px 0; color: #fff; font-size: 20px; overflow-wrap: anywhere; }
-.report-header p { margin: 0; color: rgb(255 255 255 / 68%); font-size: 12px; }
-.kicker { color: #8cc8ff; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-.decision-panel { display: grid; align-content: center; min-width: 118px; text-align: right; }
-.decision-panel strong { font-size: 18px; }
-.decision-panel small { color: rgb(255 255 255 / 60%); font-size: 9px; }
-.decision-panel .decision-heading { letter-spacing: .06em; text-transform: uppercase; }
-.decision-panel .trade-action { margin-top: 2px; color: rgb(255 255 255 / 82%); font-size: 11px; font-weight: 600; }
-.decision-panel .confidence-value { margin-top: 3px; color: #fff; font-size: 22px; font-weight: 800; }
-.bias-bullish .decision-panel strong { color: #6ee7b7; }
-.bias-bearish .decision-panel strong { color: #fca5a5; }
-.bias-neutral .decision-panel strong { color: #fcd34d; }
-.market-snapshot { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--border); border-radius: 13px; background: var(--border); }
-.market-snapshot div { display: grid; gap: 4px; min-width: 0; padding: 12px; background: var(--bg-elevated); }
-.market-snapshot span { color: var(--text-3); font-size: 9px; }
-.market-snapshot strong { color: var(--text); font-size: 12px; overflow-wrap: anywhere; }
-.report-card, .evidence-collapse, .research-collapse, .contract-warning { padding: 15px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-elevated); }
-.report-card h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 12px; color: var(--text); font-size: 15px; }
-.report-card h3 .van-icon { color: var(--accent); }
-.report-card p { margin: 7px 0 0; color: var(--text-2); font-size: 13px; line-height: 1.7; }
-.quality-top { display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: center; }
-.quality-grid, .risk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-.quality-grid div, .risk-grid div { display: grid; gap: 3px; padding: 9px; border-radius: 10px; background: var(--bg); }
-.quality-grid span, .risk-grid span { color: var(--text-3); font-size: 10px; }
-.quality-grid strong, .risk-grid strong { color: var(--text); font-size: 12px; overflow-wrap: anywhere; }
-.quality-meta { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; color: var(--text-3); font-size: 10px; }
-.quality-scope { margin: 12px 0 0; color: var(--text-2); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
-.quality-gate { display: flex; gap: 10px; padding: 13px; border: 1px solid rgb(245 158 11 / 35%); border-radius: 12px; color: #f59e0b; background: rgb(245 158 11 / 9%); }
-.candidate-notice { display: flex; gap: 7px; margin-bottom: 10px; padding: 9px; border-radius: 10px; color: #60a5fa; background: rgb(96 165 250 / 10%); font-size: 11px; line-height: 1.5; }
-.quality-gate p { margin: 4px 0 0; color: var(--text-2); font-size: 12px; line-height: 1.5; }
-.dimension-list, .scenario-list { display: grid; gap: 9px; }
-.event-status { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; color: var(--text-2); font-size: 11px; }
-.event-list { margin: 12px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
-.event-list li { padding: 9px 0; line-height: 1.5; }
-.event-list small { display: block; margin-top: 3px; color: var(--text-2); font-size: 10px; }
-.dimension-item, .scenario-item, .claim-item, .evidence-item { padding: 11px; border: 1px solid var(--border); border-radius: 11px; background: var(--bg); }
-.item-head { display: flex; justify-content: space-between; gap: 10px; align-items: start; }
-.item-head strong { color: var(--text); font-size: 13px; }
-.item-head span { color: var(--text-2); font-size: 12px; text-align: right; }
-.scenario-item { border-left-width: 3px; }
-.scenario-bull { border-left-color: #22c55e; }
-.scenario-base { border-left-color: #f59e0b; }
-.scenario-bear { border-left-color: #ef4444; }
-.scenario-levels { display: grid; gap: 3px; margin-top: 8px; color: var(--text-3); font-size: 11px; }
-.score-good { color: #22c55e !important; }
-.score-neutral { color: #60a5fa !important; }
-.score-weak, .danger strong { color: #fb7185 !important; }
-.tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
-.tag-list.compact, .risk-warnings { margin-top: 8px; }
-.data-tag, .claim-kind { padding: 4px 7px; border-radius: 999px; color: var(--text-2); background: var(--bg); font-size: 10px; }
-.data-tag.warning { color: #f59e0b; background: rgb(245 158 11 / 10%); }
-.claim-item { display: grid; gap: 5px; margin-top: 8px; }
-.claim-item p { margin: 0; }
-.claim-item small, .evidence-item small { color: var(--text-3); font-size: 9px; overflow-wrap: anywhere; }
-.claim-kind { width: fit-content; color: #60a5fa; background: rgb(96 165 250 / 10%); }
-.claim-kind.risk { color: #fb923c; background: rgb(251 146 60 / 10%); }
-.evidence-collapse, .research-collapse { padding: 0; overflow: hidden; }
-.evidence-collapse :deep(.van-cell), .research-collapse :deep(.van-cell) {
-  color: var(--text);
-  background: var(--bg-elevated);
-}
-.evidence-collapse :deep(.van-cell::after), .research-collapse :deep(.van-cell::after) { border-color: var(--border); }
-.evidence-collapse :deep(.van-cell__right-icon), .research-collapse :deep(.van-cell__right-icon) { color: var(--text-3); }
-.evidence-collapse :deep(.van-collapse-item__content), .research-collapse :deep(.van-collapse-item__content) {
-  color: var(--text);
-  background: var(--bg-elevated);
-}
-.brief-block + .brief-block { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
-.brief-block > strong { color: var(--text); font-size: 12px; }
-.brief-block p { margin: 6px 0 0; color: var(--text-2); font-size: 12px; line-height: 1.65; }
-.brief-block small { display: block; margin-top: 5px; color: var(--text-3); font-size: 9px; overflow-wrap: anywhere; }
-.monitoring-list { display: grid; gap: 8px; margin: 8px 0 0; padding-left: 18px; }
-.monitoring-list li { color: var(--text-2); font-size: 12px; line-height: 1.55; }
-.monitoring-list small { margin-top: 2px; }
-.research-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-.research-summary div { display: grid; gap: 3px; padding: 9px; border-radius: 10px; background: var(--bg); }
-.research-summary span { color: var(--text-3); font-size: 10px; }
-.research-summary strong { color: var(--text); font-size: 12px; overflow-wrap: anywhere; }
-.research-capabilities .data-tag { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }
-.evidence-item { margin-bottom: 8px; }
-.evidence-item a { display: inline-block; margin-top: 5px; color: var(--accent); font-size: 11px; }
-.evidence-item .evidence-observed, .evidence-item .item-head > span { font-variant-numeric: tabular-nums; }
-.report-footer { display: flex; flex-wrap: wrap; gap: 5px 12px; padding: 0 5px 14px; color: var(--text-3); font-size: 9px; overflow-wrap: anywhere; }
-.contract-warning { display: grid; justify-items: start; gap: 8px; color: #f59e0b; }
-.contract-warning .van-icon { font-size: 26px; }
-.contract-warning p { margin: 0; color: var(--text-2); font-size: 12px; line-height: 1.6; }
-@media (max-width: 360px) {
-  .report-header { display: grid; }
-  .report-header > div:first-child { min-width: 0; }
-  .report-header h2 { overflow-wrap: anywhere; }
-  .decision-panel { text-align: left; }
-  .quality-top { grid-template-columns: 1fr; }
-  .quality-grid, .risk-grid { grid-template-columns: 1fr; }
-  .market-snapshot { grid-template-columns: 1fr; }
-}
-</style>
+<style scoped src="./professional-analysis-report.css"></style>

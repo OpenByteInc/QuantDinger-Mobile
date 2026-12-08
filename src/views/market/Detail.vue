@@ -1,6 +1,6 @@
 <template>
   <div class="detail-page">
-    <van-nav-bar fixed placeholder safe-area-inset-top :title="indicator?.name || $t('market.title')" left-arrow @click-left="$router.back()" />
+    <van-nav-bar fixed placeholder safe-area-inset-top :title="$t(isStrategyAsset ? 'market_design.strategy_detail' : 'market_design.indicator_detail')" left-arrow @click-left="$router.back()" />
 
     <van-loading v-if="loading" class="loading" vertical>{{ $t('common.loading') }}</van-loading>
 
@@ -8,8 +8,8 @@
     <template v-else-if="indicator">
       <div class="hero">
         <div class="hero-main">
-          <div>
-            <div class="hero-title">{{ indicator.name }}</div>
+          <div class="hero-copy">
+            <h1 class="hero-title">{{ indicator.name }}</h1>
             <div class="hero-meta">
               <van-tag :type="indicator.pricing_type === 'paid' ? 'warning' : 'success'" plain>
                 {{ indicator.pricing_type === 'paid' ? $t('market.filter_paid') : $t('market.filter_free') }}
@@ -18,8 +18,8 @@
                 <van-icon name="gem-o" />
                 {{ $t('market.vip_free') }}
               </span>
-              <span class="meta">
-                <van-icon name="star" /> {{ Number(indicator.avg_rating || 0).toFixed(1) }}
+              <span class="meta" :class="{ 'rated': Number(indicator.avg_rating) > 0 }">
+                <van-icon name="star" /> {{ Number(indicator.avg_rating) > 0 ? Number(indicator.avg_rating).toFixed(1) : '—' }}
               </span>
               <span class="meta">
                 <van-icon name="cart-o" /> {{ indicator.purchase_count || 0 }}
@@ -33,8 +33,8 @@
             </div>
           </div>
           <div v-if="isStrategyAsset" class="hero-score">
-            <span>{{ $t('market.score_short') }}</span>
             <strong>{{ formatScore(performance?.score || indicator.score) }}</strong>
+            <span>{{ $t('market.score_short') }}</span>
           </div>
         </div>
         <div v-if="isStrategyAsset" class="hero-kpis">
@@ -44,6 +44,11 @@
           </div>
         </div>
       </div>
+
+      <figure v-if="!isStrategyAsset && indicator.preview_image && !previewFailed" class="indicator-preview">
+        <img :src="indicator.preview_image" :alt="$t('market_design.preview')" @error="previewFailed = true" />
+        <figcaption>{{ $t('market_design.preview') }}</figcaption>
+      </figure>
 
       <div class="card">
         <div class="card-title">{{ $t(isStrategyAsset ? 'market.detail_about_strategy' : 'market.detail_about_indicator') }}</div>
@@ -176,12 +181,13 @@
       </div>
     </template>
 
-    <div class="footer-bar" v-if="indicator">
+    <div :class="['footer-bar', { owned: isPurchased }]" v-if="indicator">
       <div class="price-line">
-        <span class="price-label">{{ $t('market.detail_price') }}</span>
+        <span class="price-label">{{ $t(isPurchased ? 'market.detail_purchased' : 'market.detail_price') }}</span>
         <span class="price-value">
           {{ priceText }}
         </span>
+        <span v-if="isVipFree && !isPurchased" class="price-benefit">{{ $t('market.vip_free') }}</span>
       </div>
       <van-button
         v-if="!isPurchased"
@@ -270,6 +276,7 @@ export default {
       reviewLoading: false,
       reviewSubmitting: false,
       performance: null,
+      previewFailed: false,
       showAdaptation: false,
       adaptationTarget: '',
       adaptationResult: null,
@@ -294,7 +301,7 @@ export default {
       const base = this.indicator?.pricing_type === 'paid'
         ? this.$t('market.price_credits', { price: this.indicator.price })
         : this.$t('market.price_free')
-      return this.isVipFree ? `${this.$t('market.vip_free')} / ${base}` : base
+      return base
     },
     assetType() {
       return getAssetType(this.indicator || {})
@@ -702,385 +709,4 @@ export default {
 }
 </script>
 
-<style scoped>
-.detail-page {
-  min-height: 100vh;
-  padding-bottom: calc(168px + var(--safe-area-bottom, 0px));
-}
-:deep(.van-nav-bar) { background: transparent; }
-:deep(.van-nav-bar .van-nav-bar__title),
-:deep(.van-nav-bar .van-icon) { color: var(--text); }
-.loading { margin-top: 80px; color: var(--text-2); }
-.hero {
-  margin: 8px var(--page-gutter) 14px;
-  padding: 18px 20px;
-  border-radius: var(--radius-lg);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  position: relative;
-  overflow: hidden;
-}
-.hero::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--bg-elevated);
-  pointer-events: none;
-}
-.hero-main {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-}
-.hero-title { font-size: 20px; font-weight: 800; color: var(--text); margin-bottom: 10px; position: relative; line-height: 1.3; }
-.hero-meta { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--text-2); position: relative; }
-.asset-meta {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--surface-raised);
-  color: var(--accent);
-  border: 1px solid var(--border);
-}
-.vip-free-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  color: #1f1300;
-  background: var(--bg-elevated);
-  border: 1px solid rgba(245, 158, 11, 0.36);
-  font-size: 11px;
-  font-weight: 900;
-}
-.hero-score {
-  flex: none;
-  width: 76px;
-  min-height: 76px;
-  border-radius: 20px;
-  background: var(--bg-elevated);
-  border: 1px solid rgba(250, 204, 21, 0.22);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-}
-.hero-score span {
-  font-size: 11px;
-  color: var(--text-3);
-}
-.hero-score strong {
-  margin-top: 3px;
-  color: var(--c-amber);
-  font-size: 24px;
-  line-height: 1;
-}
-.hero-kpis {
-  position: relative;
-  margin-top: 16px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.hero-kpi {
-  padding: 10px 8px;
-  border-radius: 14px;
-  background: rgba(15, 23, 42, 0.26);
-  border: 1px solid var(--hairline);
-}
-.hero-kpi span {
-  display: block;
-  color: var(--text-3);
-  font-size: 10px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.hero-kpi strong {
-  display: block;
-  margin-top: 5px;
-  color: var(--text);
-  font-size: 14px;
-  line-height: 1;
-}
-.hero-kpi strong.up,
-.perf-item .value.up { color: var(--up); }
-.hero-kpi strong.down,
-.perf-item .value.down { color: var(--down); }
-.hero-kpi strong.risk,
-.perf-item .value.risk { color: var(--c-amber); }
-.card {
-  margin: 0 var(--page-gutter) 12px;
-  padding: 16px 18px;
-  border-radius: var(--radius-lg);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-}
-.card-title { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 10px; }
-.publisher-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px 10px;
-  margin-top: 9px;
-  color: var(--text-3);
-  font-size: 10px;
-}
-.publisher-meta span { display: inline-flex; align-items: center; gap: 3px; }
-.contract-section { margin: 0 var(--page-gutter); padding: 18px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-.contract-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.contract-title-row .card-title { margin-bottom: 0; }
-.contract-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 7px;
-  border-radius: 999px;
-  color: var(--accent);
-  background: rgba(124, 92, 255, 0.12);
-  font-size: 9px;
-  font-weight: 700;
-}
-.contract-badge.binding { color: var(--c-amber); background: var(--c-amber-soft); }
-.contract-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; margin-top: 13px; }
-.contract-item { min-width: 0; }
-.contract-item span { display: block; color: var(--text-3); font-size: 10px; }
-.contract-item strong { display: block; margin-top: 4px; color: var(--text); font-size: 12px; overflow-wrap: anywhere; }
-.contract-logic { display: grid; gap: 11px; margin-top: 13px; }
-.contract-logic > div > span, .parameter-heading { display: block; margin-bottom: 7px; color: var(--text-3); font-size: 10px; font-weight: 700; }
-.parameter-list { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hairline); }
-.parameter-row { display: grid; grid-template-columns: minmax(0, 1.3fr) 1fr 1fr; gap: 8px; padding: 9px 0; border-top: 1px solid var(--hairline); }
-.parameter-row:first-of-type { border-top: 0; }
-.parameter-row div { min-width: 0; }
-.parameter-row strong, .parameter-row code { display: block; overflow-wrap: anywhere; }
-.parameter-row strong { color: var(--text); font-size: 11px; }
-.parameter-row code { margin-top: 2px; color: var(--text-3); font-size: 9px; }
-.parameter-row > span { color: var(--text-3); font-size: 9px; }
-.parameter-row b { display: block; margin-top: 3px; color: var(--text-2); font-size: 10px; }
-.adaptation-popup { background: var(--bg-elevated); }
-.adaptation-sheet { padding: 20px 18px calc(22px + var(--safe-area-bottom, 0px)); }
-.adaptation-head { display: flex; align-items: center; justify-content: space-between; color: var(--text); }
-.adaptation-head strong { font-size: 17px; }
-.adaptation-sheet > p { margin: 10px 0 15px; color: var(--text-2); font-size: 12px; line-height: 1.55; }
-.adaptation-sheet :deep(.van-cell) { border-radius: 12px; color: var(--text); background: var(--surface-raised); }
-.compatibility-result { display: flex; align-items: flex-start; gap: 7px; margin-top: 12px; padding: 11px 12px; border-radius: 12px; font-size: 12px; line-height: 1.45; }
-.compatibility-result.ok { color: var(--up); background: rgba(16, 185, 129, 0.1); }
-.compatibility-result.bad { color: var(--down); background: rgba(244, 63, 94, 0.1); }
-.adaptation-actions { display: grid; grid-template-columns: 1fr 1.35fr; gap: 10px; margin-top: 18px; }
-.card-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  align-items: flex-start;
-}
-.card-subtitle {
-  margin: -4px 0 10px;
-  color: var(--text-3);
-  font-size: 11px;
-  line-height: 1.45;
-}
-.sample-pill {
-  flex: none;
-  padding: 5px 8px;
-  border-radius: 999px;
-  color: var(--accent);
-  background: rgba(56, 189, 248, 0.12);
-  border: 1px solid rgba(56, 189, 248, 0.2);
-  font-size: 10px;
-  font-weight: 700;
-}
-.desc { font-size: 13px; color: var(--text-2); line-height: 1.7; white-space: pre-wrap; }
-.performance-card {
-  background: var(--bg-elevated);
-}
-.curve-panel {
-  margin: 8px 0 14px;
-  padding: 12px;
-  border-radius: 16px;
-  background: rgba(15, 23, 42, 0.28);
-  border: 1px solid var(--hairline);
-}
-.curve-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  color: var(--text-2);
-  font-size: 12px;
-  font-weight: 700;
-}
-.curve-head strong {
-  color: var(--text);
-  font-size: 13px;
-}
-.curve-head strong.up { color: var(--up); }
-.curve-head strong.down { color: var(--down); }
-.equity-svg {
-  display: block;
-  width: 100%;
-  height: 96px;
-  margin-top: 8px;
-}
-.curve-area {
-  fill: rgba(34, 197, 94, 0.12);
-}
-.curve-line {
-  fill: none;
-  stroke: var(--up);
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.perf-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-}
-.perf-grid.rich {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.perf-item {
-  padding: 12px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  border: 1px solid var(--hairline);
-}
-.perf-item .label { display: block; color: var(--text-3); font-size: 11px; margin-bottom: 4px; }
-.perf-item .value { color: var(--text); font-weight: 700; font-size: 16px; }
-.tag-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.mini-tag {
-  max-width: 140px;
-  padding: 5px 9px;
-  border-radius: 999px;
-  color: var(--text-2);
-  background: var(--surface-raised);
-  border: 1px solid var(--hairline);
-  font-size: 11px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.reviews-total {
-  margin-left: 6px;
-  font-weight: 500;
-  color: var(--text-3);
-  font-size: 12px;
-}
-.review-composer {
-  margin: 12px 0 4px;
-  padding: 14px;
-  border-radius: 16px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-}
-.review-composer-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-.review-composer-head strong,
-.review-composer-head span { display: block; }
-.review-composer-head strong { color: var(--text); font-size: 14px; }
-.review-composer-head > div > span { margin-top: 4px; color: var(--text-3); font-size: 11px; line-height: 1.45; }
-.review-edit-badge {
-  flex: none;
-  padding: 4px 8px;
-  border-radius: 999px;
-  color: var(--accent) !important;
-  background: var(--accent-soft);
-  font-size: 10px !important;
-  font-weight: 700;
-}
-.review-rating-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.review-rating-row > span { color: var(--text-2); font-size: 12px; font-weight: 600; }
-.review-composer :deep(.van-cell) {
-  margin-bottom: 12px;
-  padding: 11px 12px;
-  border-radius: 12px;
-  background: var(--bg-elevated) !important;
-  border: 1px solid var(--hairline);
-}
-.review-composer :deep(.van-field__word-limit) { color: var(--text-3); }
-.review-composer :deep(.van-button) { height: 42px; }
-.comments-loading { padding: 12px 0; text-align: center; }
-.comments-empty {
-  padding: 18px 0;
-  text-align: center;
-  color: var(--text-3);
-  font-size: 13px;
-}
-.comments-more {
-  margin-top: 10px;
-  display: flex;
-  justify-content: center;
-}
-.comment { padding: 12px 0; border-top: 1px solid var(--hairline); }
-.comment:first-child { border-top: none; padding-top: 0; }
-.comment-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-.comment .author { color: var(--text); font-weight: 600; font-size: 13px; }
-.comment .content { color: var(--text-2); font-size: 13px; line-height: 1.6; margin: 0; white-space: pre-wrap; }
-.comment-time {
-  display: block;
-  margin-top: 4px;
-  font-size: 11px;
-  color: var(--text-3);
-}
-.footer-bar {
-  position: fixed;
-  z-index: 90;
-  left: 0;
-  right: 0;
-  bottom: var(--shell-tabbar-height, calc(62px + var(--safe-area-bottom, 0px)));
-  padding: 10px 16px 12px;
-  background: var(--bg-elevated);
-  backdrop-filter: blur(22px);
-  border-top: 1px solid var(--border);
-  box-shadow: 0 -8px 24px rgba(0, 0, 0, .16);
-}
-.price-line { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 12px; }
-.price-label { color: var(--text-3); }
-.price-value { color: var(--accent); font-weight: 700; }
-.footer-actions {
-  display: flex;
-  gap: 10px;
-}
-.footer-actions :deep(.van-button) {
-  min-width: 0;
-}
-</style>
-
-<style scoped>
-.detail-page{color:var(--v2-text);background:var(--v2-bg)}
-:deep(.van-nav-bar){border-bottom:1px solid var(--v2-line);background:var(--v2-bg)!important}
-:deep(.van-nav-bar__title){font-size:16px;font-weight:650}
-.hero{margin:0 18px;padding:22px 0 18px;border:0;border-bottom:1px solid var(--v2-line);border-radius:0;background:transparent}
-.hero::before{display:none}.hero-title{font-size:24px;font-weight:680;letter-spacing:-.025em}
-.hero-score{width:62px;min-height:62px;border-color:var(--v2-line);border-radius:50%;background:transparent}.hero-score strong{color:var(--v2-orange);font-size:22px}
-.hero-kpis{gap:0;margin-top:18px;border-block:1px solid var(--v2-line)}
-.hero-kpi{padding:12px 10px;border:0;border-right:1px solid var(--v2-line);border-radius:0;background:transparent}.hero-kpi:last-child{border-right:0}
-.card{margin:0 18px;padding:18px 0;border:0;border-bottom:1px solid var(--v2-line);border-radius:0;background:transparent}
-.card-title{font-size:15px;font-weight:650}.desc{line-height:1.65}
-.contract-section{margin:0 18px;padding:18px 0;border-color:var(--v2-line)}
-.contract-badge,.sample-pill,.mini-tag,.review-edit-badge{border-radius:4px}
-.performance-card{background:transparent}.curve-panel{padding:12px 0;border:0;border-radius:0;background:transparent}
-.perf-grid.rich{gap:0;border:1px solid var(--v2-line)}.perf-item{padding:12px;border:0;border-right:1px solid var(--v2-line);border-bottom:1px solid var(--v2-line);border-radius:0;background:transparent}.perf-item:nth-child(2n){border-right:0}.perf-item:nth-last-child(-n+2){border-bottom:0}
-.review-composer{padding:14px 0;border:0;border-radius:0;background:transparent}
-.review-composer :deep(.van-cell){border-color:var(--v2-line);border-radius:7px;background:var(--v2-surface)!important}
-.adaptation-popup{color:var(--v2-text);background:var(--v2-surface)}.adaptation-sheet :deep(.van-cell){border-color:var(--v2-line);border-radius:7px;background:var(--v2-surface-2)}
-.footer-bar{background:color-mix(in srgb,var(--v2-surface) 96%,transparent);border-color:var(--v2-line);box-shadow:0 -8px 28px rgba(48,35,15,.08)}
-.footer-bar :deep(.van-button){border-radius:7px}
-@media (min-width:560px){.detail-page{width:100%;max-width:520px;margin-inline:auto;border-inline:1px solid var(--v2-line)}.footer-bar{right:auto;left:50%;width:520px;transform:translateX(-50%)}}
-</style>
+<style scoped src="./market-detail.css"></style>

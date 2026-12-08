@@ -21,15 +21,6 @@
       </div>
     </div>
 
-    <div v-if="!loading && !loadFailed && !status.system_enabled" class="hint-card warn">
-      <van-icon name="warning-o" />
-      <span>{{ $t('profile.mfa_system_disabled') }}</span>
-    </div>
-    <div v-else-if="!loading && !loadFailed" class="hint-card">
-      <van-icon name="info-o" />
-      <span>{{ $t('profile.mfa_mobile_hint') }}</span>
-    </div>
-
     <div class="feature-card">
       <div class="feature-row">
         <div class="feature-icon"><van-icon name="qr" /></div>
@@ -51,6 +42,15 @@
       <van-button v-else :disabled="loading || loadFailed" plain type="danger" block @click="disableVisible = true">
         {{ $t('profile.mfa_disable') }}
       </van-button>
+    </div>
+
+    <div v-if="!loading && !loadFailed && !status.system_enabled" class="hint-card warn">
+      <van-icon name="warning-o" />
+      <span>{{ $t('profile.mfa_system_disabled') }}</span>
+    </div>
+    <div v-else-if="!loading && !loadFailed" class="hint-card">
+      <van-icon name="info-o" />
+      <span>{{ $t('profile.mfa_mobile_hint') }}</span>
     </div>
 
     <van-popup v-model:show="setupVisible" position="center" round class="mfa-popup" :close-on-click-overlay="false">
@@ -313,13 +313,13 @@ export default {
   background: var(--up-soft);
 }
 .status-icon.off {
-  color: var(--c-indigo);
-  background: var(--c-indigo-soft);
+  color: var(--v2-muted);
+  background: var(--v2-surface-2);
 }
 .status-main { flex: 1; min-width: 0; }
 .status-title {
   font-size: 18px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--text);
 }
 .status-desc {
@@ -383,7 +383,7 @@ export default {
 .feature-copy { flex: 1; min-width: 0; }
 .feature-title {
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--text);
 }
 .feature-copy p {
@@ -417,7 +417,7 @@ export default {
 }
 .modal-title {
   font-size: 17px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--text);
 }
 .modal-head p {
@@ -463,7 +463,7 @@ export default {
   font-family: ui-monospace, Menlo, Consolas, monospace;
 }
 .manual-value .van-icon {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 18px;
 }
 .code-input {
@@ -473,6 +473,16 @@ export default {
   border: 1px solid var(--border);
   overflow: hidden;
 }
+.mfa-page .code-input { align-items: center; }
+.code-input :deep(.van-field__left-icon) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 20px;
+  margin-right: 10px;
+  color: var(--text-2);
+}
+.code-input :deep(.van-field__left-icon .van-icon) { font-size: 20px; line-height: 1; }
 .code-input :deep(.van-cell) { background: transparent; }
 .code-input :deep(.van-field__control) { color: var(--text); }
 .modal-actions {
@@ -513,7 +523,7 @@ export default {
 }
 .sheet-title {
   font-size: 17px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--text);
 }
 .sheet-desc {

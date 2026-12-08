@@ -1,5 +1,5 @@
 <template>
-  <div class="ai-page">
+  <div class="ai-page professional-report-page">
     <van-nav-bar
       fixed
       placeholder
@@ -36,14 +36,14 @@ export default {
 </script>
 
 <style scoped>
-.ai-page {
+.ai-page.professional-report-page {
   min-height: 100%;
   padding-bottom: 28px;
-  background: var(--v2-bg, var(--bg));
+  background: var(--bg-elevated);
 }
 
 :deep(.van-nav-bar) {
-  background: color-mix(in srgb, var(--v2-bg, var(--bg)) 94%, transparent);
+  background: var(--bg-elevated);
   border-bottom: 1px solid var(--v2-line, var(--border));
   backdrop-filter: blur(12px);
 }
@@ -54,7 +54,7 @@ export default {
 }
 
 .report-wrap {
-  margin: 12px var(--page-gutter);
+  margin: 8px var(--page-gutter);
 }
 
 .report-empty {
@@ -93,11 +93,13 @@ export default {
 }
 
 @media (min-width: 720px) {
-  .ai-page {
+  .ai-page.professional-report-page {
     width: 100%;
-    max-width: 960px;
+    max-width: 880px;
     margin: 0 auto;
     border-inline: 1px solid var(--v2-line, var(--border));
   }
+  .report-wrap { margin: 8px 28px; }
+  :deep(.van-nav-bar--fixed) { left: 50%; width: min(100%, 880px); transform: translateX(-50%); }
 }
 </style>

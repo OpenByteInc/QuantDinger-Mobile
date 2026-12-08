@@ -98,7 +98,7 @@ docker run -d --name quantdinger-mobile \
 
 | Tool | Version |
 |------|---------|
-| Node.js | Node 20.19+ or 22.12+. Node 22 LTS is recommended. |
+| Node.js | Node 22.13+ (required by pnpm 11). |
 | pnpm | pnpm 11, matching the `packageManager` field. Corepack is recommended. |
 | Backend | QuantDinger API reachable at `http://localhost:5000`, unless you override the dev proxy. |
 | Native builds | Android Studio for Android; macOS and Xcode for iOS. |
@@ -281,11 +281,14 @@ Before testing native OAuth on iOS, register `com.quantdinger.mobile://login` un
 ## Validation
 
 ```bash
+pnpm test:i18n
 pnpm test:unit
 pnpm build
 ```
 
 The unit suite covers locale completeness, trading payloads and guards, strategy parameters and marketplace boundaries, six-exchange WebSocket parsing, all 11 chart types, viewport persistence, theme configuration, AI report handling and native OAuth URL construction.
+
+The i18n check validates the merged runtime catalog for all five languages, interpolation parameters, message syntax, literal key references, and duplicate keys. Unit tests run on Windows, macOS and Linux. See [CONTRIBUTING.md](CONTRIBUTING.md) for source and repository hygiene guidelines.
 
 ## Project structure
 
@@ -345,6 +348,16 @@ QuantDinger-Mobile/
 | [QuantDinger](https://github.com/OpenByteInc/QuantDinger) | Backend API, Docker Compose, database services, deployment docs |
 | [QuantDinger-Vue](https://github.com/OpenByteInc/QuantDinger-Vue) | Desktop web frontend |
 | **QuantDinger-Mobile** | This repository: mobile and H5 frontend |
+
+## AI research parity
+
+The mobile research conversation supports model selection, usage receipts, report follow-ups, and persistent research task results. Professional analysis starts directly from the composer. Trading execution and the desktop source-code editor are not embedded in this screen.
+
+Long pasted text becomes an attachment card. Text PDF, DOCX, CSV and XLSX are parsed locally; only selected excerpts are sent with the message. Original files are not uploaded or stored in object storage. PDF pages and spreadsheet coordinates are retained. Scanned PDF OCR, legacy XLS and password-protected documents are not supported. Limits include 10 MB per file, five documents and 20,000 characters per message; large documents default to the first excerpt, not the entire file.
+
+Thanks to PDF.js (Apache-2.0), ExcelJS, Papa Parse, fflate and fast-xml-parser (MIT), and Lobe Icons (MIT) for the local document and model-brand capabilities. Model marks remain the property of their respective owners; attribution and the icon license are in `src/assets/model-logos/`.
+
+Use the pinned pnpm lockfile for reproducible installs. Native Android/iOS packages require a separate Capacitor build and device verification; an H5 deployment does not update an installed app.
 
 ## License
 

@@ -41,6 +41,7 @@ const script=readFileSync(new URL('../../src/components/AlpacaTradePanel.vue',im
 function panel(api) {
   return new Function('deps',`const {computed,reactive,ref,stockSymbolsMatch,stockFillRows,alpacaApi}=deps;
     const watch=()=>{},onMounted=()=>{},onBeforeUnmount=()=>{},onActivated=()=>{},onDeactivated=()=>{};
+    const defineExpose=()=>{};
     const defineProps=()=>({symbol:'BRK/B'}),defineEmits=()=>()=>{};
     const useI18n=()=>({t:key=>key,te:()=>false}),useRoute=()=>({query:{}}),useRouter=()=>({});
     ${script}
