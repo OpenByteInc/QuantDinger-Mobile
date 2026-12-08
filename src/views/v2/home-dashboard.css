@@ -3,7 +3,7 @@
   --muted: var(--v2-muted);
   --hairline: var(--v2-line);
   width: 100%; max-width: 520px; min-width: 0; margin: 0 auto;
-  padding: calc(20px + var(--safe-area-top)) 16px 24px;
+  padding: var(--safe-area-top, 0px) 16px 24px;
   background: var(--v2-surface); color: var(--ink); font-family: var(--font-sans);
 }
 .strategy-page button { color: inherit; cursor: pointer; }
@@ -11,13 +11,11 @@
 .strategy-page button:focus-visible {
   outline: 2px solid var(--v2-brand-strong) !important; outline-offset: 3px;
 }
-.market-pulse-head, .section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.market-pulse h1 { margin: 0; font-size: 22px; line-height: 1.3; font-weight: 650; letter-spacing: -.025em; }
-.market-pulse-head p { margin: 4px 0 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
-.market-refresh { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-height: 44px; padding: 0; border: 0; background: transparent; flex-shrink: 0; }
-.market-refresh .van-icon { font-size: 16px; color: var(--muted); }
-.market-refresh small { font-size: 11px; color: var(--muted); }
-.market-heatmap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin: 14px 0 0; padding: 0; list-style: none; border-radius: 12px; overflow: hidden; }
+.market-pulse-meta, .section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.market-pulse-meta { gap: 6px 12px; padding: 12px 0; color: var(--muted); line-height: 1.5; }
+.market-pulse-meta p { min-width: 0; margin: 0; font-size: 11px; }
+.market-pulse-meta small { flex-shrink: 0; font-size: 10px; white-space: nowrap; }
+.market-heatmap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; border-radius: 12px; overflow: hidden; }
 .heatmap-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 64px; padding: 7px 4px; border-radius: 2px; background: var(--v2-surface-2); background: color-mix(in srgb, var(--heat-color, var(--v2-surface-2)) var(--heat-strength, 0%), var(--v2-surface-2)); text-align: center; color: var(--ink); }
 .heatmap-name { display: flex; align-items: center; justify-content: center; min-height: 14px; font-size: 11px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
 .heatmap-change { margin-top: 3px; font-size: 17px; font-weight: 650; line-height: 1.2; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
@@ -113,8 +111,6 @@
 .risk-value { color: var(--v2-orange); }
 @media (max-width: 360px) {
   .strategy-page { padding-inline: 12px; }
-  .market-refresh { gap: 4px; }
-  .market-refresh small { font-size: 10px; }
   .market-heatmap { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .spotlight-content { padding: 12px; }
   .spotlight-metrics { gap: 8px; }

@@ -1,9 +1,14 @@
 <template>
   <div class="v2-page strategy-page">
+    <WorkspaceHeader :title="t('home_design.market')">
+      <template #actions>
+        <button type="button" class="workspace-header-action" :aria-label="t('home_design.refresh')" :title="t('home_design.refresh')" :disabled="indicesLoading" @click="loadGlobalIndices"><van-loading v-if="indicesLoading" size="20" /><van-icon v-else name="replay" /></button>
+      </template>
+    </WorkspaceHeader>
     <section class="market-pulse" aria-live="polite" :aria-busy="indicesLoading">
-      <div class="market-pulse-head">
-        <div><h1>{{ t('home_design.market') }}</h1><p>{{ t('home_design.marketSubtitle') }}</p></div>
-        <button type="button" class="market-refresh" :aria-label="t('home_design.refresh')" :disabled="indicesLoading" @click="loadGlobalIndices"><van-loading v-if="indicesLoading" size="16" /><van-icon v-else name="replay" /><small>{{ indicesUpdatedLabel || t('common.refresh') }}</small></button>
+      <div class="market-pulse-meta">
+        <p>{{ t('home_design.marketSubtitle') }}</p>
+        <small v-if="indicesUpdatedLabel">{{ indicesUpdatedLabel }}</small>
       </div>
       <div v-if="indicesLoading && !marketItems.length" class="market-heatmap heatmap-skeleton" aria-hidden="true"><i v-for="n in 12" :key="n"></i></div>
       <template v-else-if="marketItems.length">
@@ -105,6 +110,7 @@
   </div>
 </template>
 <script setup>
+import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AssetLogo from '@/components/AssetLogo.vue'
 import { computed, onActivated, ref, watch } from 'vue'

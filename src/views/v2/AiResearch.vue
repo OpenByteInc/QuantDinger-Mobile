@@ -46,29 +46,6 @@ onBeforeUnmount(unwatchViewport)
   --text-on-accent: var(--v2-on-brand);
 }
 .research-shell :deep(.ai-copilot-page) { height: 100%; min-height: 0; padding: 0; background: transparent; }
-.research-shell :deep(.top-bar) {
-  flex-shrink: 0;
-  display: flex;
-  gap: 4px;
-  min-height: 56px;
-  margin: 0;
-  border-bottom: 1px solid var(--v2-line);
-}
-.research-shell :deep(.workspace-title) { flex: 1; font-size: var(--type-nav-title); font-weight: var(--weight-semibold); }
-.research-shell :deep(.new-chat),
-.research-shell :deep(.history-btn) {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 10px;
-  color: var(--v2-muted);
-  background: transparent;
-  box-shadow: none;
-}
-.research-shell :deep(.top-bar .van-icon) { font-size: 20px; }
 .research-shell :deep(button:focus-visible) { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
 .research-shell :deep(.research-intro) {
   flex: 1;
@@ -101,7 +78,7 @@ onBeforeUnmount(unwatchViewport)
 .research-shell :deep(.cat-blink::before),
 .research-shell :deep(.cat-blink::after) { background: var(--v2-text); }
 .research-shell :deep(.welcome-title-row) { min-width: 0; gap: 8px; margin: 0; }
-.research-shell :deep(.welcome-title-row h1) {
+.research-shell :deep(.welcome-title-row h2) {
   margin: 0;
   font-family: var(--font-sans);
   color: var(--v2-text);
@@ -220,7 +197,7 @@ onBeforeUnmount(unwatchViewport)
   .research-shell { padding-inline: 12px; }
   .research-shell :deep(.welcome-intro) { gap: 10px; }
   .research-shell :deep(.welcome-intro .quant-cat) { width: 44px; flex-basis: 44px; }
-  .research-shell :deep(.welcome-title-row h1) { font-size: 20px; }
+  .research-shell :deep(.welcome-title-row h2) { font-size: 20px; }
   .research-shell :deep(.welcome-title-row p) { font-size: 11px; }
   .research-shell :deep(.ask-card) { padding: 10px; }
   .research-shell :deep(.left-actions) { gap: 2px; }
@@ -233,6 +210,7 @@ onBeforeUnmount(unwatchViewport)
   .research-shell :deep(.research-intro) { padding-top: 24px; }
   .research-shell :deep(.research-shortcuts) { margin-top: 24px; }
 }
+@media (min-width: 720px) { .research-shell { border-inline: 1px solid var(--v2-line); } }
 </style>
 
 <style>

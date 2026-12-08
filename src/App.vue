@@ -208,6 +208,8 @@ const goTab = (item) => {
   background: var(--bg);
 }
 
+.app-container.ivory-shell .app-main { scrollbar-gutter: stable both-edges; }
+
 .app-container.ivory-shell {
   --v2-bg: var(--bg);
   --v2-surface: var(--bg-elevated);

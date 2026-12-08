@@ -1,18 +1,14 @@
 <template>
   <div class="v2-page live-page">
-    <header class="running-heading">
-      <h1>{{ t('v2.nav.live') }}</h1>
-      <button type="button" class="create-button" @click="router.push('/trading/create')">
-        <van-icon name="plus" />
-        {{ t('v2.common.createStrategy') }}
-      </button>
-    </header>
+    <WorkspaceHeader :title="t('v2.nav.live')">
+      <template #actions>
+        <button type="button" class="workspace-header-action primary" :aria-label="t('v2.common.createStrategy')" :title="t('v2.common.createStrategy')" @click="router.push('/trading/create')"><van-icon name="plus" /></button>
+        <button type="button" class="workspace-header-action" :aria-label="t('audit.refresh')" :title="t('audit.refresh')" :disabled="loading" @click="loadData"><van-icon name="replay" :class="{ spinning: loading }" /></button>
+      </template>
+    </WorkspaceHeader>
     <div :class="['system-state', { warning: failed }]">
       <span class="system-status" role="status"><i aria-hidden="true"></i>{{ t(failed ? 'v2.live.systemDegraded' : 'v2.live.systemHealthy') }}</span>
-      <button type="button" class="refresh-button" :aria-label="t('audit.refresh')" :title="refreshedLabel" :disabled="loading" @click="loadData">
-        <van-icon name="replay" :class="{ spinning: loading }" />
-        <small>{{ refreshedLabel }}</small>
-      </button>
+      <small>{{ refreshedLabel }}</small>
     </div>
 
     <section class="strategy-section">
@@ -124,6 +120,7 @@
 </template>
 
 <script setup>
+import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'

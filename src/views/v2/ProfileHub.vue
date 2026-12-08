@@ -1,21 +1,20 @@
 <template>
   <div class="v2-page profile-page">
+    <WorkspaceHeader :title="t('v2.profile.title')">
+      <template #actions>
+        <button class="workspace-header-action profile-theme-toggle" type="button" :aria-label="t('sidebar.theme_toggle')" @click="settingsStore.toggleTheme()">
+          <svg v-if="settingsStore.theme === 'dark'" class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/>
+          </svg>
+          <svg v-else class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>
+          </svg>
+        </button>
+        <button class="workspace-header-action profile-notifications" type="button" :aria-label="t('profile.notifications')" @click="router.push('/profile/notifications')"><van-icon name="envelop-o"/><span v-if="notificationStore.unreadCount">{{ notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount }}</span></button>
+      </template>
+    </WorkspaceHeader>
     <van-button v-if="failed" block @click="loadData">{{ t('audit.loadFailed') }}</van-button>
-    <header class="profile-top">
-      <h1>{{ t('v2.profile.title') }}</h1>
-      <div class="profile-tools">
-      <button class="profile-theme-toggle" type="button" :aria-label="t('sidebar.theme_toggle')" @click="settingsStore.toggleTheme()">
-        <svg v-if="settingsStore.theme === 'dark'" class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="4"/>
-          <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/>
-        </svg>
-        <svg v-else class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>
-        </svg>
-      </button>
-      <button class="profile-notifications" type="button" :aria-label="t('profile.notifications')" @click="router.push('/profile/notifications')"><van-icon name="envelop-o"/><span v-if="notificationStore.unreadCount">{{ notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount }}</span></button>
-      </div>
-    </header>
     <section class="identity">
       <button class="identity-avatar" type="button" @click="router.push('/profile/account')"><img :src="avatarUrl" :alt="displayName" @error="onAvatarError"></button>
       <div class="identity-copy">
@@ -42,6 +41,7 @@
 </template>
 
 <script setup>
+import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
 import { computed,onActivated,reactive,ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute,useRouter } from 'vue-router'
@@ -86,10 +86,6 @@ function handleMenu(item){router.push(item.path)} function formatNumber(v){retur
   padding: var(--safe-area-top, 0px) 16px 32px;
   background: var(--v2-surface); color: var(--v2-text); font-family: var(--font-sans);
 }
-.profile-top { display: flex; align-items: center; justify-content: space-between; min-height: 56px; border-bottom: 1px solid var(--hairline); }
-.profile-top h1 { margin: 0; font-size: var(--type-nav-title); font-weight: var(--weight-semibold); }
-.profile-tools { display: flex; align-items: center; gap: 4px; }
-.profile-theme-toggle, .profile-notifications { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--v2-muted); font-size: 22px; }
 .theme-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .profile-notifications span { position: absolute; top: 2px; right: 2px; min-width: 16px; padding: 1px 4px; border: 2px solid var(--v2-surface); border-radius: 12px; background: var(--v2-brand); color: var(--v2-on-brand); font-size: 10px; }
 .identity { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 16px; padding: 24px 0; }
@@ -127,6 +123,6 @@ function handleMenu(item){router.push(item.path)} function formatNumber(v){retur
 .menu-list button > .van-icon:last-child { grid-column: 4; justify-self: end; color: var(--v2-soft); font-size: 14px; }
 .profile-page .logout-button { height: 44px; margin-top: 24px; border: 1px solid var(--v2-line); border-radius: 10px; background: transparent; color: var(--v2-muted); font-size: 14px; font-weight: 400; }
 .profile-page button:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: -2px; }
-.profile-tools button:active, .menu-list button:active, .account:active { background: var(--v2-surface-2); }
-@media (max-width: 360px) { .stats strong { font-size: 20px; } .menu-list button { gap: 8px; } }
+.menu-list button:active, .account:active { background: var(--v2-surface-2); }
+@media (max-width: 360px) { .profile-page.profile-page { padding-inline: 12px; } .stats strong { font-size: 20px; } .menu-list button { gap: 8px; } }
 </style>

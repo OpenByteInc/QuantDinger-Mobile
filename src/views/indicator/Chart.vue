@@ -1,19 +1,21 @@
 <template>
   <div class="terminal-page" :class="{expanded}">
-    <header class="market-head" :class="{'stock-market':isStockMarket}">
-      <div class="market-title-row">
-        <button v-if="expanded" class="icon-button close-chart" :aria-label="t('audit.exitFullscreen')" @click="expanded=false"><van-icon name="arrow-left"/></button>
-        <button class="symbol" @click="symbolPickerOpen=true"><span class="symbol-copy"><strong>{{ form.symbol }}</strong><small v-if="stockName" :title="stockName">{{ stockName }}</small></span><van-icon name="arrow-down"/></button>
-        <button v-if="!expanded" class="chart-toggle" :aria-expanded="!chartCollapsed" aria-controls="indicator-chart-workspace" @click="chartCollapsed=!chartCollapsed"><span>{{ t(chartCollapsed?'chart_workspace.expandChart':'chart_workspace.collapseChart') }}</span><van-icon :name="chartCollapsed?'arrow-down':'arrow-up'"/></button>
-        <button v-if="!expanded" class="icon-button" :aria-label="t('audit.fullscreen')" @click="expanded=true"><van-icon name="expand-o"/></button>
-        <button class="icon-button" :class="{refreshing:chartRefreshing}" :aria-label="t('common.refresh')" :disabled="loading || chartRefreshing" @click="loadChart()"><van-icon name="replay"/></button>
-      </div>
+    <section class="market-head" :class="{'stock-market':isStockMarket}">
+      <WorkspaceHeader class="chart-header">
+        <template v-if="expanded" #leading><button class="workspace-header-action" :aria-label="t('audit.exitFullscreen')" @click="expanded=false"><van-icon name="arrow-left"/></button></template>
+        <template #title><button class="symbol" @click="symbolPickerOpen=true"><span class="symbol-copy"><strong>{{ form.symbol }}</strong><small v-if="stockName" :title="stockName">{{ stockName }}</small></span><van-icon name="arrow-down"/></button></template>
+        <template #actions>
+          <button v-if="!expanded" class="chart-toggle" :aria-expanded="!chartCollapsed" aria-controls="indicator-chart-workspace" @click="chartCollapsed=!chartCollapsed"><span>{{ t(chartCollapsed?'chart_workspace.expandChart':'chart_workspace.collapseChart') }}</span><van-icon :name="chartCollapsed?'arrow-down':'arrow-up'"/></button>
+          <button v-if="!expanded" class="workspace-header-action" :aria-label="t('audit.fullscreen')" @click="expanded=true"><van-icon name="expand-o"/></button>
+          <button class="workspace-header-action" :class="{refreshing:chartRefreshing}" :aria-label="t('common.refresh')" :disabled="loading || chartRefreshing" @click="loadChart()"><van-icon name="replay"/></button>
+        </template>
+      </WorkspaceHeader>
       <button v-if="form.market.toLowerCase()==='crypto'" class="source" @click="sourceOpen=true"><span>{{ t('audit.source') }}</span><b>{{ EXCHANGE_BRANDS[form.exchangeId]?.name || form.exchangeId }} · {{ t(form.marketType==='swap'?'chart_trade.swap':'chart_trade.spot') }}</b><van-icon name="arrow-down"/></button>
       <div class="quote-overview">
         <div class="quote" :class="change===null?'':change<0?'down':'up'"><strong>{{ price(latestPrice) }}</strong><span>{{ change===null?'—':`${change>0?'+':''}${change.toFixed(2)}%` }}<small>{{ t('chart_workspace.candleChange', { timeframe: form.timeframe }) }}</small></span></div>
         <dl class="candle-facts"><div><dt>{{ t('chart_workspace.high') }}</dt><dd>{{ price(latestCandle?.high) }}</dd></div><div><dt>{{ t('chart_workspace.low') }}</dt><dd>{{ price(latestCandle?.low) }}</dd></div></dl>
       </div>
-    </header>
+    </section>
     <div id="indicator-chart-workspace" v-show="chartVisible" class="chart-workspace">
     <div class="timeframes"><button v-for="time in timeframes" :key="time" :class="{active:form.timeframe===time}" @click="form.timeframe=time;loadChart()">{{ time }}</button></div>
     <div class="indicator-select"><button class="indicator-button" @click="indicatorSheetOpen=true"><span>{{ selectedIndicator?.name || t('indicator_chart.choose_indicator') }}</span><van-icon name="arrow-down"/></button><button class="chart-type-button" @click="chartTypeSheetOpen=true"><van-icon name="bar-chart-o"/><span>{{ selectedChartTypeLabel }}</span></button><button v-if="parameters.length" class="parameter-button" @click="paramsOpen=true"><van-icon name="setting-o"/><b>{{ parameters.length }}</b></button></div>
@@ -68,6 +70,7 @@ import { useRoute,useRouter } from 'vue-router'
 import { EXCHANGE_BRANDS } from '@/constants/exchanges'
 import { indicatorApi,klineApi,watchlistApi } from '@/api'
 import MarketChart from '@/components/MarketChart.vue'
+import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
 import ChartTradePanel from '@/components/ChartTradePanel.vue'
 import SymbolPicker from '@/components/SymbolPicker.vue'
 import ExchangeKlineWs from '@/utils/exchangeWs'

@@ -1,12 +1,11 @@
 <template>
   <div class="ai-copilot-page">
-    <div class="top-bar">
-      <strong class="workspace-title">{{ text.title }}</strong>
-      <button type="button" class="new-chat" :disabled="sending" :aria-label="text.newChat" @click="newChat"><van-icon name="plus" /></button>
-      <button type="button" class="history-btn" :aria-label="text.sessions" @click="openHistoryDrawer">
-        <van-icon name="clock-o" />
-      </button>
-    </div>
+    <WorkspaceHeader :title="text.title">
+      <template #actions>
+        <button type="button" class="workspace-header-action" :disabled="sending" :aria-label="text.newChat" :title="text.newChat" @click="newChat"><van-icon name="plus" /></button>
+        <button type="button" class="workspace-header-action" :aria-label="text.sessions" :title="text.sessions" @click="openHistoryDrawer"><van-icon name="clock-o" /></button>
+      </template>
+    </WorkspaceHeader>
 
     <div :class="['copilot-body', { empty: !messages.length }]">
       <div v-if="!messages.length" class="research-intro">
@@ -14,7 +13,7 @@
           <div class="welcome-intro">
             <QuantCat ref="quantCat" :typing="composerFocused" />
             <div class="welcome-title-row">
-              <h1>{{ $t('research_home.title') }}</h1>
+              <h2>{{ $t('research_home.title') }}</h2>
               <p>{{ $t('research_home.subtitle') }}</p>
             </div>
           </div>
@@ -418,6 +417,7 @@ import {
 } from '@/api'
 import { useAiAnalysisStore, useUserStore } from '@/stores'
 import AiModelPicker from '@/components/AiModelPicker.vue'
+import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
 import AiUsageReceipt from '@/components/AiUsageReceipt.vue'
 import ResearchDocuments from '@/components/ResearchDocuments.vue'
 import ResearchTaskCard from '@/components/ResearchTaskCard.vue'
@@ -443,7 +443,7 @@ import {
 
 export default {
   name: 'AiHub',
-  components: { SymbolPicker, QuantCat, ResearchChart, ReportSummary, AiModelPicker, AiUsageReceipt, ResearchDocuments, ResearchTaskCard },
+  components: { WorkspaceHeader, SymbolPicker, QuantCat, ResearchChart, ReportSummary, AiModelPicker, AiUsageReceipt, ResearchDocuments, ResearchTaskCard },
   data() {
     return {
       context: {
@@ -1508,14 +1508,6 @@ export default {
   background: var(--bg);
 }
 
-.top-bar {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
 .copilot-body {
   flex: 1;
   min-height: 0;
@@ -1540,39 +1532,6 @@ export default {
   font-size: 11px;
   font-weight: 800;
 }
-
-.top-bar h1 {
-  display: none;
-}
-
-.top-bar p {
-  display: none;
-  margin: 6px 0 0;
-  color: var(--text-2);
-  font-size: 12px;
-  line-height: 1.35;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.new-chat,
-.history-btn {
-  flex-shrink: 0;
-  width: 38px;
-  height: 38px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface-raised);
-  color: var(--text-2);
-  font-size: 18px;
-}
-
-.new-chat:disabled { opacity: .45; }
 
 .ask-card,
 .recommend-sheet {
