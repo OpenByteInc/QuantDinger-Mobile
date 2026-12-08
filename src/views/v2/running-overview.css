@@ -2,28 +2,17 @@
 .running-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .running-heading h1 { margin: 0; font-size: 21px; font-weight: 650; }
 .create-button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--v2-brand); color: var(--v2-on-brand); font-size: 12px; font-weight: 600; }
-.system-state { display: flex; align-items: center; gap: 7px; min-height: 36px; color: var(--v2-muted); font-size: 11px; }
-.system-state > i { width: 6px; height: 6px; border-radius: 50%; background: var(--v2-green); }
-.system-state.warning > i { background: var(--v2-orange); }
-.system-state b { margin-left: auto; font-size: 11px; font-weight: 500; }
-.refresh-button { display: inline-flex; align-items: center; gap: 5px; min-width: 36px; min-height: 36px; padding: 0 0 0 6px; border: 0; color: var(--v2-muted); background: transparent; }
+.system-state { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--v2-muted); font-size: 11px; }
+.system-status { display: inline-flex; align-items: center; gap: 7px; min-width: 0; line-height: 1.5; }
+.system-status > i { flex-shrink: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--v2-green); }
+.system-state.warning .system-status > i { background: var(--v2-orange); }
+.refresh-button { display: inline-flex; align-items: center; justify-content: flex-end; flex-shrink: 0; gap: 5px; min-width: 44px; min-height: 44px; padding: 0; border: 0; color: var(--v2-muted); background: transparent; }
 .refresh-button .van-icon { font-size: 15px; }
 .refresh-button small { font-size: 10px; white-space: nowrap; }
 .spinning { animation: live-spin .8s linear infinite; }
-.overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; border: 1px solid var(--v2-line); border-radius: 12px; background: var(--v2-surface-2); overflow: hidden; }
-.overview-grid article { min-width: 0; padding: 12px 14px; }
-.overview-grid article:nth-child(even) { border-left: 1px solid var(--v2-line); }
-.overview-grid article:nth-child(n+3) { border-top: 1px solid var(--v2-line); }
-.overview-grid article > span { display: block; color: var(--v2-muted); font-size: 11px; }
-.overview-value { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; }
-.overview-value > strong { font-size: 25px; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
-.overview-value > small { color: var(--v2-muted); font-size: 10px; }
-.overview-value.multi-value { display: grid; gap: 5px; }
-.multi-value > strong { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 17px; }
-.multi-value small { color: var(--v2-muted); font-size: 9px; font-weight: 400; }
 .profit { color: var(--v2-green) !important; }
-.loss, .danger { color: var(--v2-red) !important; }
-.strategy-section { margin-top: 18px; }
+.loss { color: var(--v2-red) !important; }
+.strategy-section { margin-top: 4px; }
 .search-field { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: 1px solid transparent; border-radius: 8px; color: var(--v2-muted); background: var(--v2-surface-2); }
 .search-field:focus-within { border-color: var(--accent-ink); }
 .search-field input { width: 100%; min-width: 0; border: 0; outline: 0; color: var(--v2-text); background: transparent; font: inherit; font-size: 12px; }
@@ -70,4 +59,5 @@
 .live-page :deep(.van-empty__description) { margin-top: 12px; font-size: 12px; }
 .live-page button:focus-visible, .strategy-row:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 @keyframes live-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinning { animation: none; } }
 @media (max-width: 360px) { .live-page { padding-inline: 12px; } .refresh-button small { display: none; } .strategy-row { padding: 12px; } .strategy-row footer { flex-wrap: wrap; } .strategy-row footer time { width: 100%; } .mode-tabs { gap: 18px; } .strategy-metrics strong { font-size: 13px; } }

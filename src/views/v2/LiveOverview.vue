@@ -1,47 +1,19 @@
 <template>
   <div class="v2-page live-page">
-    <header class="running-heading"><h1>{{ t('v2.nav.live') }}</h1><button type="button" class="create-button" @click="router.push('/trading/create')">
-          <van-icon name="plus" />
-          {{ t('v2.common.createStrategy') }}
-        </button></header>
+    <header class="running-heading">
+      <h1>{{ t('v2.nav.live') }}</h1>
+      <button type="button" class="create-button" @click="router.push('/trading/create')">
+        <van-icon name="plus" />
+        {{ t('v2.common.createStrategy') }}
+      </button>
+    </header>
     <div :class="['system-state', { warning: failed }]">
-      <i></i>
-      <span>{{ t(failed ? 'v2.live.systemDegraded' : 'v2.live.systemHealthy') }}</span>
-      <b>{{ t('v2.live.strategyCount', { count: modeStrategies.length }) }}</b>
-      <button type="button" class="refresh-button" :disabled="loading" @click="loadData">
+      <span class="system-status" role="status"><i aria-hidden="true"></i>{{ t(failed ? 'v2.live.systemDegraded' : 'v2.live.systemHealthy') }}</span>
+      <button type="button" class="refresh-button" :aria-label="t('audit.refresh')" :title="refreshedLabel" :disabled="loading" @click="loadData">
         <van-icon name="replay" :class="{ spinning: loading }" />
         <small>{{ refreshedLabel }}</small>
       </button>
     </div>
-
-    <section class="overview-grid">
-      <article>
-        <span>{{ t('v2.live.running') }}</span>
-        <div class="overview-value"><strong>{{ runningCount }}</strong><small>/ {{ modeStrategies.length }}</small></div>
-      </article>
-      <article>
-        <span>{{ t('v2.live.sectionAttention') }}</span>
-        <div class="overview-value"><strong :class="{ danger: attentionCount > 0 }">{{ attentionCount }}</strong><small>{{ t(attentionCount ? 'v2.live.requiresReview' : 'v2.live.allClear') }}</small></div>
-      </article>
-      <article class="money-summary">
-        <span>{{ t('v2.live.todayPnl') }}</span>
-        <div v-if="todayRows.length" class="overview-value multi-value">
-          <strong v-for="row in todayRows" :key="row.currency" :class="pnlClass(row.value)">
-            {{ money(row.value) }} <small>{{ row.currency }}</small>
-          </strong>
-        </div>
-        <div v-else class="overview-value"><strong>—</strong></div>
-      </article>
-      <article class="money-summary">
-        <span>{{ t('v2.live.totalPnl') }}</span>
-        <div v-if="totalRows.length" class="overview-value multi-value">
-          <strong v-for="row in totalRows" :key="row.currency" :class="pnlClass(row.value)">
-            {{ money(row.value) }} <small>{{ row.currency }}</small>
-          </strong>
-        </div>
-        <div v-else class="overview-value"><strong>—</strong></div>
-      </article>
-    </section>
 
     <section class="strategy-section">
       <div class="filter-row">
@@ -179,10 +151,6 @@ const modeStrategies = computed(() => executionMode.value === 'all'
 const runningStrategies = computed(() => modeStrategies.value.filter(isRunning))
 const attentionStrategies = computed(() => modeStrategies.value.filter(needsAttention))
 const stoppedStrategies = computed(() => modeStrategies.value.filter(item => !isRunning(item) && !needsAttention(item)))
-const runningCount = computed(() => runningStrategies.value.length)
-const attentionCount = computed(() => attentionStrategies.value.length)
-const todayRows = computed(() => groupedPnlRows(modeStrategies.value, todayPnl))
-const totalRows = computed(() => groupedPnlRows(modeStrategies.value, totalPnl))
 const refreshedLabel = computed(() => refreshedAt.value
   ? t('v2.live.updatedAt', { time: refreshedAt.value.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })
   : t('audit.refresh'))
@@ -400,17 +368,6 @@ function activityLabel(item) {
   const timestamp = activityTimestamp(item)
   if (!timestamp) return t('v2.live.noRuntimeData')
   return t('v2.live.lastActive', { time: new Date(timestamp).toLocaleString([], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) })
-}
-
-function groupedPnlRows(items, getter) {
-  const groups = new Map()
-  items.forEach(item => {
-    const value = getter(item)
-    if (value == null) return
-    const currency = strategyCurrency(item)
-    groups.set(currency, (groups.get(currency) || 0) + value)
-  })
-  return [...groups.entries()].map(([currency, value]) => ({ currency, value }))
 }
 
 function money(value, signed = true) {
