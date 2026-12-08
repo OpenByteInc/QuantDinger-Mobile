@@ -20,9 +20,29 @@
       </div>
     </div>
 
-    <div class="section plans-section">
-      <h2 class="section-title">{{ $t('membership.plansTitle') }}</h2>
-      <p class="section-description">{{ $t('membership.plansDescription') }}</p>
+    <div v-if="topup.enabled" class="section custom-topup">
+      <h2 class="section-title">{{ $t('creditTopup.title') }}</h2>
+      <p class="section-description">{{ $t('creditTopup.hint') }}</p>
+      <label for="topup-amount">{{ $t('creditTopup.amount') }}</label>
+      <div v-if="topupPresets.length" class="topup-presets" role="group" :aria-label="$t('creditTopup.amount')">
+        <button v-for="amount in topupPresets" :key="amount" type="button" :aria-pressed="Number(topupAmount) === amount" @click="topupAmount = String(amount)">{{ $t('creditTopup.currencySymbol') }}{{ amount }}</button>
+      </div>
+      <div class="topup-amount-field">
+        <span aria-hidden="true">{{ $t('creditTopup.currencySymbol') }}</span>
+        <input id="topup-amount" :value="topupAmount" type="text" inputmode="numeric" pattern="[0-9]*" :aria-invalid="topupAmount !== '' && !validTopup" @input="onTopupAmountInput">
+      </div>
+      <p class="section-description">{{ $t('creditTopup.range', { min: topup.min_usd, max: topup.max_usd }) }}</p>
+      <div class="topup-preview" aria-live="polite"><span>{{ $t('creditTopup.receive') }}</span><strong>{{ formatCredits(topupCredits) }}</strong></div>
+      <p class="section-description">{{ $t('creditTopup.rate', { rate: formatCredits(topup.credits_per_usd) }) }}</p>
+      <van-button block type="primary" :disabled="!validTopup || loading || plansLoadError || stripeCreating || creatingOrder" @click="purchaseTopup">{{ $t('creditTopup.recharge') }}</van-button>
+    </div>
+    <div v-if="hasCreditPlans" class="product-tabs" role="group" :aria-label="$t('creditTopup.type')">
+      <button type="button" :aria-pressed="productType === 'membership'" @click="productType = 'membership'">{{ $t('creditTopup.membership') }}</button>
+      <button v-if="topup.enabled || hasCreditPlans" type="button" :aria-pressed="productType === 'credits'" @click="productType = 'credits'">{{ $t('creditTopup.title') }}</button>
+    </div>
+    <div v-if="productType === 'membership' || planItems.length" class="section plans-section">
+      <h2 class="section-title">{{ $t(productType === 'credits' ? 'creditTopup.title' : 'membership.plansTitle') }}</h2>
+      <p class="section-description">{{ $t(productType === 'credits' ? 'creditTopup.hint' : 'membership.plansDescription') }}</p>
       <div v-if="loading && !planItems.length" class="plans-loading">
         <van-loading size="22" />
         <span>{{ tr('profile.pay_loading_plans', '正在加载套餐…') }}</span>
@@ -96,7 +116,7 @@
 
     <div v-if="selectedPlan && !plansLoadError" class="purchase-bar">
       <div class="purchase-summary"><span>{{ selectedPlan.name }}</span><strong>{{ planPrice(selectedPlan) }}</strong></div>
-      <van-button type="primary" :disabled="loading || stripeCreating || creatingOrder" @click="handlePurchase(selectedPlan)">{{ $t('membership.continuePurchase') }}<van-icon name="arrow" /></van-button>
+      <van-button type="primary" :disabled="loading || stripeCreating || creatingOrder" @click="handlePurchase(selectedPlan)">{{ $t(productType === 'credits' ? 'creditTopup.recharge' : 'creditTopup.subscribe') }}<van-icon name="arrow" /></van-button>
     </div>
 
     <van-popup
@@ -318,6 +338,9 @@ export default {
         vip_expires_at: null
       },
       plans: {},
+      productType: 'membership',
+      topup: { enabled: false },
+      topupAmount: 10,
       selectedPlanKey: null,
       paymentMethods: [],
       log: [],
@@ -362,6 +385,13 @@ export default {
       const ts = new Date(this.billing.vip_expires_at).getTime()
       return !Number.isNaN(ts) && ts > Date.now()
     },
+    hasCreditPlans() { return Object.values(this.plans).some(plan => plan.product_type === 'credits') },
+    topupPresets() { return [10, 50, 100, 200, 500].filter(amount => amount >= this.topup.min_usd && amount <= this.topup.max_usd) },
+    validTopup() {
+      const amount = Number(this.topupAmount)
+      return this.topup.enabled && /^\d+$/.test(String(this.topupAmount)) && Number.isSafeInteger(amount) && amount > 0 && amount >= this.topup.min_usd && amount <= this.topup.max_usd
+    },
+    topupCredits() { return this.validTopup ? Math.floor((Number(this.topupAmount) * Number(this.topup.credits_per_usd) + 1e-8) * 100) / 100 : 0 },
     selectedPlan() {
       return this.planItems.find(plan => plan.key === this.selectedPlanKey) || this.planItems.find(plan => plan.popular) || this.planItems[0] || null
     },
@@ -370,6 +400,7 @@ export default {
       const entries = Object.entries(map)
       if (!entries.length) return []
       return entries
+        .filter(([, value]) => (value.product_type || 'membership') === this.productType)
         .sort(([, a], [, b]) => Number(a?.sort_order || 0) - Number(b?.sort_order || 0))
         .map(([key, value]) => ({
           key,
@@ -511,12 +542,15 @@ export default {
       else this.$router.replace('/profile')
     },
     planName(key, value) {
+      if (value?.product_type === 'credits') return value.name || key
       return this.tr(`profile.plan_${key}_name`, value?.name || value?.title || key)
     },
     planDescription(key, value) {
+      if (value?.product_type === 'credits') return value.description || this.$t('creditTopup.hint')
       return this.tr(`profile.plan_${key}_desc`, value?.description || value?.subtitle || '')
     },
     strategyLimit(value) {
+      if (value?.product_type === 'credits') return null
       const limit = Number(value?.strategy_limit)
       return Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : null
     },
@@ -535,6 +569,8 @@ export default {
         }
         if (plansRes.status === 'fulfilled' && plansRes.value?.data) {
           const d = plansRes.value.data
+          this.topup = d.topup || { enabled: false }
+          if (this.topup.enabled && !this.validTopup) this.topupAmount = this.topup.min_usd
           this.plans = d.plans || {}
           this.paymentMethods = d.payment_methods || []
           if (d.billing) this.billing = { ...this.billing, ...d.billing }
@@ -580,6 +616,15 @@ export default {
      * We re-fetch the chain list each time so newly-enabled chains on
      * the backend show up without a refresh, mirroring PC behaviour.
      */
+    onTopupAmountInput(event) {
+      const value = event.target.value
+      if (/^\d*$/.test(value)) this.topupAmount = value
+      else event.target.value = String(this.topupAmount)
+    },
+    purchaseTopup() {
+      if (!this.validTopup) return
+      this.handlePurchase({ key: 'credits_custom', name: this.$t('creditTopup.title'), price_usd: Number(this.topupAmount), amount_usd: String(Number(this.topupAmount)), raw: this.topup })
+    },
     async handlePurchase(plan) {
       if (!plan || this.loading || this.plansLoadError || this.creatingOrder || this.stripeCreating) return
       this.pendingPlan = plan
@@ -607,10 +652,11 @@ export default {
         }
         if (checkoutWindow) checkoutWindow.opener = null
         const planKey = this.pendingPlan?.key
+        const amountUsd = this.pendingPlan?.amount_usd
         this.pendingPlan = null
         this.stripeCreating = true
         try {
-          const res = await billingApi.createStripeCheckout(planKey)
+          const res = await billingApi.createStripeCheckout(planKey, amountUsd)
           if (res?.code === 1 && res?.data?.checkout_url) {
             if (isNative) {
               await Browser.open({ url: res.data.checkout_url, presentationStyle: 'fullscreen' })
@@ -662,7 +708,7 @@ export default {
       if (!this.pendingPlan || !this.selectedChain) return
       this.creatingOrder = true
       try {
-        const res = await billingApi.createCryptoOrder(this.pendingPlan.key, this.selectedChain, this.selectedCurrency)
+        const res = await billingApi.createCryptoOrder(this.pendingPlan.key, this.selectedChain, this.selectedCurrency, this.pendingPlan.amount_usd)
         if (res?.code === 1 && res?.data) {
           this.order = res.data
           this.chainPickerVisible = false
@@ -776,6 +822,7 @@ export default {
         refund: 'profile.action_refund',
         membership_bonus: 'profile.action_membership_bonus',
         membership_monthly: 'profile.action_membership_monthly',
+        credits_topup: 'creditTopup.title',
         membership_purchase: 'profile.action_membership_purchase',
         vip_grant: 'profile.action_vip_grant',
         vip_revoke: 'profile.action_vip_revoke'
@@ -864,6 +911,20 @@ export default {
 .purchase-summary strong { font-size: 20px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .purchase-bar .van-button { flex: 0 0 auto; min-width: 136px; height: 44px; }
 .purchase-bar .van-icon { margin-left: 8px; }
+.product-tabs { display: flex; gap: 8px; margin: 16px; }
+.product-tabs button { flex: 1; min-height: 44px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-raised); color: var(--text-2); font: inherit; }
+.product-tabs button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+.custom-topup label { display: block; margin: 16px 0 8px; color: var(--text); }
+.topup-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.topup-presets button { flex: 1; min-width: 44px; min-height: 44px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-raised); color: var(--text-2); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
+.topup-presets button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.topup-presets button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.custom-topup input { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-raised); color: var(--text); font: inherit; box-sizing: border-box; }
+.topup-amount-field { position: relative; }
+.topup-amount-field > span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-2); pointer-events: none; }
+.topup-amount-field input { padding-left: 30px; }
+.topup-preview { display: grid; gap: 8px; margin-top: 20px; color: var(--text-2); }
+.topup-preview strong { color: var(--text); font-size: 28px; font-variant-numeric: tabular-nums; }
 .checkout-plan { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: var(--surface-raised); font-size: 14px; }
 .checkout-plan strong { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
 @media (max-width: 360px) {

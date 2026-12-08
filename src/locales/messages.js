@@ -1,3 +1,4 @@
+import creditTopup from './credit-topup.js'
 import forthrightMessages from './forthright.js'
 import zhCN from './zh-CN.js'
 import zhTW from './zh-TW.js'
@@ -71,6 +72,7 @@ const buildLocale = (base, locale) => {
     live_detail: liveDetail[locale],
     appearance: appearance[locale],
     membership: membership[locale],
+    creditTopup: creditTopup[locale],
     chart_workspace: chartWorkspace[locale],
     ai_chat: { ...aiChat['en-US'], ...aiChat[locale] },
     research_home: researchHome[locale],
@@ -82,7 +84,14 @@ const buildLocale = (base, locale) => {
   result = mergeLocale(result, expandKeys(reviewChat[locale]))
   result = mergeLocale(result, expandKeys(strategyRuntime[locale]))
   result = mergeLocale(result, expandKeys(mobileParity[locale]))
-  return mergeLocale(result, expandKeys(strategyLaunch[locale]))
+  result = mergeLocale(result, expandKeys(strategyLaunch[locale]))
+  return mergeLocale(result, {
+    v2: { profile: { pointsMember: creditTopup[locale].pageTitle } },
+    profile: {
+      credits_recharge: creditTopup[locale].pageTitle,
+      credits_recharge_desc: creditTopup[locale].pageDescription
+    }
+  })
 }
 
 export const messages = {

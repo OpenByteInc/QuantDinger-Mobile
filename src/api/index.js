@@ -919,15 +919,16 @@ export const billingApi = {
       data: res.data || {}
     }
   },
-  createCryptoOrder: (plan, chain, currency = 'USDT') => http.post('/api/billing/crypto/create', {
+  createCryptoOrder: (plan, chain, currency = 'USDT', amountUsd) => http.post('/api/billing/crypto/create', {
     plan,
     chain,
-    currency
+    currency,
+    amount_usd: amountUsd
   }),
   getCryptoOrder: (orderId, refresh = true) => http.get(`/api/billing/crypto/order/${orderId}`, {
     params: { refresh: refresh ? 1 : 0 }
   }),
-  createStripeCheckout: (plan) => http.post('/api/billing/stripe/create', { plan, client: 'mobile' })
+  createStripeCheckout: (plan, amountUsd) => http.post('/api/billing/stripe/create', { plan, client: 'mobile', amount_usd: amountUsd })
 }
 
 export default http
