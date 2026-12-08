@@ -44,9 +44,9 @@ async function act(kind) {
   catch { if (alive) error.value = true }
   finally { pending.value = false }
 }
-watch(() => props.taskId, () => { task.value = null; expanded.value = false; refresh() }, { immediate: true })
+watch(() => props.taskId, () => { task.value = null; expanded.value = false; void refresh() }, { immediate: true })
 onDeactivated(() => { alive = false; sequence++; clearTimeout(timer) })
-onActivated(() => { if (!alive) { alive = true; refresh() } })
+onActivated(() => { if (!alive) { alive = true; void refresh() } })
 onBeforeUnmount(() => { alive = false; sequence++; clearTimeout(timer) })
 </script>
 <style scoped>

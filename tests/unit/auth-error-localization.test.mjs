@@ -36,6 +36,9 @@ function harness(locale = 'zh-CN') {
 
 const cases = [
   ['login', 401, 'Invalid credentials', 'auth_errors.invalid_credentials'],
+  ['login', 400, 'Missing username/email or password', 'auth_errors.missing_credentials'],
+  ['login', 400, 'This account was created with email verification code and has no password set. Please use email code login or set a password first in your profile settings.', 'auth_errors.email_code_login_required'],
+  ['login', 400, 'auth_errors.password_not_set', 'auth_errors.email_code_login_required'],
   ['login', 403, 'Account is disabled', 'auth_errors.account_disabled'],
   ['login-code', 403, 'Account is pending activation', 'auth_errors.account_pending'],
   ['register', 400, 'Email already registered', 'auth_errors.email_registered'],
@@ -43,6 +46,8 @@ const cases = [
   ['register', 403, 'Registration is disabled', 'auth_errors.registration_disabled'],
   ['send-code', 500, 'Email service is not configured', 'auth_errors.email_unavailable'],
   ['reset-password', 400, 'Verification code has expired', 'auth_errors.code_expired'],
+  ['reset-password', 400, 'Failed to reset password', 'login.reset_fail'],
+  ['reset-password', 400, 'Password reset failed', 'login.reset_fail'],
   ['mfa/verify-login', 401, 'Invalid or already used verification code', 'auth_errors.code_used'],
   ['mfa/verify-login', 401, 'MFA challenge expired or invalid', 'login.mfa_expired'],
   ['turnstile-clearance', 400, 'turnstile_clearance_expired', 'login.turnstile_fail']

@@ -263,7 +263,7 @@ function start(){
  },15000)
 }
 function visibilityChanged(){if(!pageActive)return;if(document.hidden)stopStream();else startStream()}
-onMounted(()=>{bootstrap();document.addEventListener('visibilitychange',visibilityChanged);document.addEventListener('keydown',handleChartKey)});onActivated(start);onDeactivated(stop);onBeforeUnmount(()=>{stop();paramsRequest++;document.removeEventListener('visibilitychange',visibilityChanged);document.removeEventListener('keydown',handleChartKey)})
+onMounted(()=>{void bootstrap();document.addEventListener('visibilitychange',visibilityChanged);document.addEventListener('keydown',handleChartKey)});onActivated(start);onDeactivated(stop);onBeforeUnmount(()=>{stop();paramsRequest++;document.removeEventListener('visibilitychange',visibilityChanged);document.removeEventListener('keydown',handleChartKey)})
 watch([expanded,chartCollapsed],resizeChartAfterActivation)
 watch(streamContext,startStream,{flush:'sync'})
 watch(selectedInstrumentId,(value,previous)=>{if(pageActive&&value&&value!==previous)loadChart(true)})
