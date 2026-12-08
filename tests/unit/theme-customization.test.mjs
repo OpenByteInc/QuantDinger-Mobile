@@ -107,11 +107,11 @@ test('profile menu pages share the research surface and typography', async () =>
 test('market home follows the shared QuantDinger accent palette', async () => {
   const source = await read('src/views/v2/home-dashboard.css')
 
-  assert.match(source, /--ivory: var\(--v2-bg, #f4f6f8\)/)
-  assert.match(source, /--forest: var\(--v2-brand, #2F54EB\)/)
-  assert.match(source, /--gold: var\(--v2-brand, #2F54EB\)/)
-  assert.match(source, /--burgundy: var\(--v2-red, #b82435\)/)
-  assert.match(source, /var\(--v2-brand(?:,|\))/)
+  assert.match(source, /background: var\(--v2-surface\)/)
+  assert.match(source, /background: var\(--action-color, var\(--v2-brand\)\)/)
+  assert.match(source, /color: var\(--v2-brand-strong\)/)
+  assert.match(source, /\.strategy-page \.up \{ color: var\(--v2-green\)/)
+  assert.match(source, /\.strategy-page \.down \{ color: var\(--v2-red\)/)
 })
 
 test('primary mobile screens use the shared QuantDinger sans type system', async () => {

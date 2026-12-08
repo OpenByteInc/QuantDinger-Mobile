@@ -42,34 +42,37 @@
 
     <section v-if="spotlight" class="spotlight-section">
       <div class="section-heading"><h2>{{ t('home_design.featured') }}</h2><span class="backtest-label">{{ t('home_design.backtestMetrics') }}</span></div>
-      <div class="mandate-control" role="group" :aria-label="t('home_design.riskPreference')">
-        <button v-for="option in preferences" :key="option.value" type="button" :aria-pressed="preference === option.value" :class="{ active: preference === option.value }" @click="selectPreference(option.value)">{{ option.label }}</button>
-      </div>
-      <p class="ranking-caption">{{ rankingCaption }}</p>
       <div class="spotlight-card">
-        <button class="spotlight-title" type="button" @click="openDetail(spotlight)"><span>{{ itemName(spotlight) }}</span><van-icon name="arrow" /></button>
-        <p class="spotlight-meta">{{ marketMeta(spotlight) }}<span v-if="spotlight.sample_size > 0">{{ t('home_design.samples', { count: spotlight.sample_size }) }}</span></p>
-        <p v-if="spotlight.description" class="spotlight-thesis">{{ spotlight.description }}</p>
-        <div class="spotlight-metrics">
-          <div><span>{{ t('home_design.return') }}</span><strong :class="valueTone(spotlight.total_return)">{{ formatPercent(spotlight.total_return, true) }}</strong></div>
-          <div><span>{{ t('v2.strategy.drawdown') }}</span><strong class="risk-value">{{ formatDrawdown(spotlight.max_drawdown) }}</strong></div>
-          <div><span>{{ t('v2.strategy.sharpeRatio') }}</span><strong>{{ sharpeRatio(spotlight) }}</strong></div>
+        <div class="preference-tabs" role="group" :aria-label="t('home_design.riskPreference')">
+          <button v-for="option in preferences" :key="option.value" type="button" :aria-pressed="preference === option.value" :class="{ active: preference === option.value }" @click="selectPreference(option.value)">{{ option.label }}</button>
         </div>
-        <div class="spotlight-actions"><button class="primary-action" type="button" @click="startWith(spotlight)">{{ t('v2.strategy.exploreStrategy') }} <van-icon name="arrow" /></button><button class="report-action" type="button" @click="openDetail(spotlight)">{{ t('v2.strategy.fullReport') }}</button></div>
+        <div class="spotlight-content">
+          <p class="ranking-caption">{{ rankingCaption }}</p>
+          <button class="spotlight-title" type="button" @click="openDetail(spotlight)"><span>{{ itemName(spotlight) }}</span><van-icon name="arrow" /></button>
+          <p class="spotlight-meta">{{ marketMeta(spotlight) }}<span v-if="spotlight.sample_size > 0">{{ t('home_design.samples', { count: spotlight.sample_size }) }}</span></p>
+          <div class="spotlight-metrics">
+            <div class="featured-return"><span>{{ t('home_design.return') }}</span><strong :class="valueTone(spotlight.total_return)">{{ formatPercent(spotlight.total_return, true) }}</strong></div>
+            <div><span>{{ t('v2.strategy.drawdown') }}</span><strong class="risk-value">{{ formatDrawdown(spotlight.max_drawdown) }}</strong></div>
+            <div><span>{{ t('v2.strategy.sharpeRatio') }}</span><strong>{{ sharpeRatio(spotlight) }}</strong></div>
+          </div>
+          <p v-if="spotlight.description" class="spotlight-thesis">{{ spotlight.description }}</p>
+          <div class="spotlight-actions"><button class="primary-action" type="button" @click="startWith(spotlight)">{{ t('v2.strategy.exploreStrategy') }} <van-icon name="arrow" /></button><button class="report-action" type="button" @click="openDetail(spotlight)">{{ t('v2.strategy.fullReport') }} <van-icon name="arrow" /></button></div>
+        </div>
       </div>
       <p class="performance-note">{{ t('v2.strategy.performanceNotice') }}</p>
     </section>
 
-    <section class="recommendation-section">
-      <div class="section-heading"><h2>{{ t('v2.strategy.recommendedForYou') }}</h2><button type="button" @click="openAll">{{ t('v2.strategy.viewMore') }} <van-icon name="arrow" /></button></div>
+    <section v-if="topStrategies.length || !spotlight" class="recommendation-section">
+      <div class="section-heading"><h2>{{ t('home_design.moreStrategies') }}</h2><button type="button" @click="openAll">{{ t('v2.strategy.viewMore') }} <van-icon name="arrow" /></button></div>
       <div v-if="loading && !topStrategies.length" class="strategy-skeleton" aria-hidden="true"><i v-for="n in 3" :key="n"></i></div>
       <div v-else-if="failed && !topStrategies.length" class="section-error"><span>{{ t('audit.loadFailed') }}</span><button type="button" @click="loadStrategies">{{ t('v2.common.retry') }}</button></div>
       <van-empty v-else-if="!topStrategies.length" image-size="48" :description="t('audit.noData')" />
       <div v-else class="recommendation-list">
         <button v-for="(item, index) in topStrategies" :key="item.id || index" type="button" class="recommendation-row" @click="openDetail(item)">
-          <span class="rank-number">{{ String(index + 1).padStart(2, '0') }}</span>
-          <span class="strategy-identity"><strong>{{ itemName(item) }}</strong><small>{{ marketMeta(item) }}</small></span><van-icon name="arrow" />
-          <span class="recommendation-metrics"><span>{{ t('home_design.return') }} <strong :class="valueTone(item.total_return)">{{ formatPercent(item.total_return, true) }}</strong></span><span>{{ t('v2.strategy.drawdown') }} <strong class="risk-value">{{ formatDrawdown(item.max_drawdown) }}</strong></span></span>
+          <span class="strategy-identity"><strong>{{ itemName(item) }}</strong><small>{{ marketMeta(item) }}</small></span>
+          <span class="recommendation-return"><small>{{ t('home_design.return') }}</small><strong :class="valueTone(item.total_return)">{{ formatPercent(item.total_return, true) }}</strong></span>
+          <span class="recommendation-risk"><small>{{ t('v2.strategy.drawdown') }}</small><strong class="risk-value">{{ formatDrawdown(item.max_drawdown) }}</strong></span>
+          <van-icon name="arrow" />
         </button>
       </div>
     </section>
@@ -147,8 +150,8 @@ const preferences = computed(() => [
   { value: 'active', label: t('v2.strategy.active') }
 ])
 const displayItems = computed(() => rankStrategies(items.value, preference.value))
-const topStrategies = computed(() => displayItems.value.slice(0, 3))
-const spotlight = computed(() => topStrategies.value[0] || null)
+const spotlight = computed(() => displayItems.value[0] || null)
+const topStrategies = computed(() => displayItems.value.slice(1, 4))
 const portfolioGroups = computed(() => homePortfolioGroups(portfolioStrategies.value))
 const runningLiveCount = computed(() => portfolioGroups.value.reduce((sum, group) => sum + group.count, 0))
 const rankingCaption = computed(() => t('home_design.rank_' + preference.value))
@@ -258,7 +261,7 @@ function indexHeatStyle(item) {
   if (value == null || value === 0) return {}
   return {
     '--heat-color': value > 0 ? 'var(--v2-green)' : 'var(--v2-red)',
-    '--heat-strength': `${Math.min(48, 16 + Math.sqrt(Math.abs(value)) * 16)}%`
+    '--heat-strength': `${Math.min(34, 12 + Math.sqrt(Math.abs(value)) * 12)}%`
   }
 }
 function marketMeta(item) {
