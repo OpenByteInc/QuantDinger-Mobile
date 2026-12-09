@@ -1,8 +1,17 @@
 <template>
   <div class="v2-page profile-page">
-    <WorkspaceHeader :title="t('v2.profile.title')">
-      <template #actions>
-        <button class="workspace-header-action profile-theme-toggle" type="button" :aria-label="t('sidebar.theme_toggle')" @click="settingsStore.toggleTheme()">
+    <van-button v-if="failed" block @click="loadData">{{ t('audit.loadFailed') }}</van-button>
+    <section class="identity">
+      <button class="identity-avatar" type="button" @click="router.push('/profile/account')"><img :src="avatarUrl" :alt="displayName" @error="onAvatarError"></button>
+      <div class="identity-copy">
+        <button class="identity-name" type="button" :title="displayName" @click="router.push('/profile/account')"><h1>{{ displayName }} <span v-if="isVip"><van-icon name="gem-o"/>{{ t('v2.profile.vip') }}</span></h1></button>
+        <div class="identity-email-line">
+          <button class="identity-email" type="button" @click="router.push('/profile/account')">{{ displayedEmail }}</button>
+          <button v-if="profileEmail" class="email-visibility" type="button" :aria-label="t(emailVisible ? 'profile_detail.hideEmail' : 'profile_detail.showEmail')" @click="emailVisible=!emailVisible"><van-icon :name="emailVisible ? 'eye-o' : 'closed-eye'"/></button>
+        </div>
+      </div>
+      <div class="profile-actions">
+        <button class="profile-action profile-theme-toggle" type="button" :aria-label="t('sidebar.theme_toggle')" @click="settingsStore.toggleTheme()">
           <svg v-if="settingsStore.theme === 'dark'" class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="4"/>
             <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/>
@@ -11,18 +20,7 @@
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>
           </svg>
         </button>
-        <button class="workspace-header-action profile-notifications" type="button" :aria-label="t('profile.notifications')" @click="router.push('/profile/notifications')"><van-icon name="envelop-o"/><span v-if="notificationStore.unreadCount">{{ notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount }}</span></button>
-      </template>
-    </WorkspaceHeader>
-    <van-button v-if="failed" block @click="loadData">{{ t('audit.loadFailed') }}</van-button>
-    <section class="identity">
-      <button class="identity-avatar" type="button" @click="router.push('/profile/account')"><img :src="avatarUrl" :alt="displayName" @error="onAvatarError"></button>
-      <div class="identity-copy">
-        <button class="identity-name" type="button" @click="router.push('/profile/account')"><h2>{{ displayName }} <span v-if="isVip"><van-icon name="gem-o"/>{{ t('v2.profile.vip') }}</span></h2></button>
-        <div class="identity-email-line">
-          <button class="identity-email" type="button" @click="router.push('/profile/account')">{{ displayedEmail }}</button>
-          <button v-if="profileEmail" class="email-visibility" type="button" :aria-label="t(emailVisible ? 'profile_detail.hideEmail' : 'profile_detail.showEmail')" @click="emailVisible=!emailVisible"><van-icon :name="emailVisible ? 'eye-o' : 'closed-eye'"/></button>
-        </div>
+        <button class="profile-action profile-notifications" type="button" :aria-label="t('profile.notifications')" @click="router.push('/profile/notifications')"><van-icon name="envelop-o"/><span v-if="notificationStore.unreadCount">{{ notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount }}</span></button>
       </div>
     </section>
     <section class="stats v2-card"><button @click="router.push('/profile/credits')"><span>{{ t('v2.profile.points') }}</span><strong>{{ formatNumber(billing.credits) }}</strong></button><button @click="router.push({path:'/market/my-purchases',query:{asset_type:'script_template'}})"><span>{{ t('v2.profile.boughtStrategies') }}</span><strong>{{ purchaseCount }}</strong></button><button @click="router.push({path:'/market/my-purchases',query:{asset_type:'indicator'}})"><span>{{ t('v2.profile.boughtIndicators') }}</span><strong>{{ indicatorCount }}</strong></button></section>
@@ -41,7 +39,6 @@
 </template>
 
 <script setup>
-import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
 import { computed,onActivated,reactive,ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute,useRouter } from 'vue-router'
@@ -86,16 +83,19 @@ function handleMenu(item){router.push(item.path)} function formatNumber(v){retur
   padding: var(--safe-area-top, 0px) 16px 32px;
   background: var(--v2-surface); color: var(--v2-text); font-family: var(--font-sans);
 }
+.profile-actions { display: flex; align-items: center; gap: 4px; }
+.profile-action { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--v2-muted); font-size: 20px; cursor: pointer; }
+.profile-action:active { background: var(--v2-surface-2); }
 .theme-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .profile-notifications span { position: absolute; top: 2px; right: 2px; min-width: 16px; padding: 1px 4px; border: 2px solid var(--v2-surface); border-radius: 12px; background: var(--v2-brand); color: var(--v2-on-brand); font-size: 10px; }
-.identity { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 16px; padding: 24px 0; }
+.identity { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 20px 0; }
 .identity-avatar, .identity-name, .identity-email { padding: 0; border: 0; background: transparent; color: var(--v2-text); text-align: left; }
 .identity-avatar, .identity img { width: 56px; height: 56px; border-radius: 50%; }
 .identity img { display: block; object-fit: cover; border: 1px solid var(--v2-line); }
 .identity-copy { min-width: 0; }
 .identity-name { display: block; max-width: 100%; }
-.identity h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
-.identity h2 span { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--v2-brand); font-size: 11px; font-weight: 500; }
+.identity h1 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.identity h1 span { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--v2-brand); font-size: 11px; font-weight: 500; }
 .identity-email-line { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 .identity-email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--v2-muted); font-size: 13px; }
 .email-visibility { flex: 0 0 32px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--v2-muted); font-size: 16px; }
@@ -124,5 +124,5 @@ function handleMenu(item){router.push(item.path)} function formatNumber(v){retur
 .profile-page .logout-button { height: 44px; margin-top: 24px; border: 1px solid var(--v2-line); border-radius: 10px; background: transparent; color: var(--v2-muted); font-size: 14px; font-weight: 400; }
 .profile-page button:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: -2px; }
 .menu-list button:active, .account:active { background: var(--v2-surface-2); }
-@media (max-width: 360px) { .profile-page.profile-page { padding-inline: 12px; } .stats strong { font-size: 20px; } .menu-list button { gap: 8px; } }
+@media (max-width: 360px) { .profile-page.profile-page { padding-inline: 12px; } .identity { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; } .identity-avatar, .identity img { width: 48px; height: 48px; } .identity h1 { font-size: 18px; } .stats strong { font-size: 20px; } .menu-list button { gap: 8px; } }
 </style>
