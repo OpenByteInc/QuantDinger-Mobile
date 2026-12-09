@@ -18,8 +18,8 @@ const rows = [
   { timestamp: 3000, open: 14, high: 18, low: 13, close: 17, volume: 40 }
 ]
 
-test('mobile exposes the same eleven price chart types as desktop', () => {
-  assert.equal(PRICE_CHART_TYPES.length, 11)
+test('mobile exposes the twelve price chart types including Dinger', () => {
+  assert.equal(PRICE_CHART_TYPES.length, 12)
   assert.equal(normalizePriceChartType('unknown'), 'candle_solid')
   assert.equal(klineCandleType('line'), 'area')
   assert.equal(klineCandleType('heikin_ashi'), 'candle_solid')
@@ -51,4 +51,11 @@ test('Renko and range bars retain their originating candle for indicator alignme
   assert.ok(renko.every(item => item.sourceTimestamp === 2000 || item.sourceTimestamp === 3000))
   assert.ok(range.every(item => item.sourceTimestamp === 2000 || item.sourceTimestamp === 3000))
   assert.deepEqual(buildPriceChartData(rows, 'candle_solid').map(item => item.timestamp), [1000, 2000, 3000])
+})
+
+test('Dinger retains untransformed OHLCV and the native candle renderer', () => {
+  assert.equal(normalizePriceChartType('dinger'), 'dinger')
+  assert.equal(klineCandleType('dinger'), 'candle_solid')
+  assert.equal(usesDerivedPriceBars('dinger'), false)
+  assert.deepEqual(buildPriceChartData(rows, 'dinger'), buildPriceChartData(rows, 'candle_solid'))
 })

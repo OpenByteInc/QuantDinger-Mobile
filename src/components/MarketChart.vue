@@ -1,5 +1,6 @@
 <template>
-  <div class="market-chart-shell" :style="{height: expanded ? '100%' : `${height}px`}">
+  <div class="market-chart-shell" :class="{'market-chart-shell--dinger':isDinger,'market-chart-shell--expanded':expanded}" :style="{height: expanded ? '100%' : `${height}px`}">
+    <div class="market-chart-native" :aria-hidden="isDinger && !linkedLayout">
     <div ref="container" class="market-chart" :aria-label="$t('indicator_chart.chart_label')" />
     <div v-if="legendItems.length" class="indicator-legend" aria-hidden="true">
       <span v-for="item in legendItems" :key="item.key"><i :style="{backgroundColor:item.color}"/>{{ item.title }}</span>
@@ -15,10 +16,12 @@
         </div>
       </section>
     </div>
+    </div>
+    <DingerPane v-if="isDinger && chartInstance" :chart="chartInstance" :theme="theme" :context="dingerContext" :loading="loading" :active="active" @exit="$emit('exit-dinger')"/>
   </div>
 </template>
 <script setup>
-import { computed, onMounted, onActivated, onBeforeUnmount, ref, watch, nextTick } from 'vue'
+import { computed, defineAsyncComponent, shallowRef, onMounted, onActivated, onBeforeUnmount, ref, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { init, dispose, registerIndicator, registerOverlay } from 'klinecharts'
 import { createPlotRenderer } from '@/utils/pcPlotRenderer'
@@ -28,11 +31,19 @@ import { captureChartViewport, restoreChartViewport } from '@/utils/chartViewpor
 import { buildPriceChartData, klineCandleType, normalizePriceChartType, usesDerivedPriceBars } from '@/utils/priceChartTypes'
 import { futuresPriceDecimals } from '@/utils/futuresPricePrecision'
 import { useSettingsStore } from '@/stores'
-const props=defineProps({data:{type:Object,default:null},market:{type:String,default:''},symbol:{type:String,default:''},main:{type:String,default:'EMA'},lower:{type:String,default:''},chartType:{type:String,default:'candle_solid'},expanded:Boolean})
+const DingerPane=defineAsyncComponent(()=>import('./DingerChart/DingerPane.vue'))
+defineEmits(['exit-dinger'])
+const chartInstance=shallowRef(null)
+const linkedLayout=ref(false)
+const landscapeQuery=window.matchMedia('(orientation: landscape) and (min-width: 600px)')
+function updateLinkedLayout(){linkedLayout.value=props.expanded&&landscapeQuery.matches}
+const props=defineProps({data:{type:Object,default:null},market:{type:String,default:''},symbol:{type:String,default:''},main:{type:String,default:'EMA'},lower:{type:String,default:''},chartType:{type:String,default:'candle_solid'},expanded:Boolean,loading:Boolean,active:{type:Boolean,default:true},context:{type:Object,default:()=>({})}})
 const {locale}=useI18n();const settingsStore=useSettingsStore();const container=ref(null);const theme=computed(()=>settingsStore.theme)
 const renderer=createPlotRenderer(theme);let chart;let observer;let overlays=[];let customPanes=[];let renderVersion=0;let priceFrame=0
 const normalizedOutput=computed(()=>normalizeIndicatorOutput(props.data,toCandles(props.data?.candles||[])))
-const height=computed(()=>340+(props.lower?84:0)+(normalizedOutput.value.plots.some(p=>p.overlay===false)?110:0))
+const isDinger=computed(()=>props.chartType==='dinger')
+const dingerContext=computed(()=>({...props.context,market:props.market,symbol:props.symbol}))
+const height=computed(()=>isDinger.value?390:340+(props.lower?84:0)+(normalizedOutput.value.plots.some(p=>p.overlay===false)?110:0))
 const tablePositions=['top-left','top-right','bottom-left','bottom-right']
 const tablesAt=position=>normalizedOutput.value.tables.filter(table=>table.position===position)
 const tableCellStyle=cell=>({color:cell.color||undefined,backgroundColor:cell.backgroundColor||undefined,textAlign:['left','center','right'].includes(cell.align)?cell.align:undefined})
@@ -117,15 +128,22 @@ function refreshPriceData(){
   chart.applyNewData(candles,false,()=>{if(!chart||!viewport)return;if(viewport.followingLatest)chart.scrollToRealTime(0);else restoreChartViewport(chart,viewport)})
  })
 }
-onMounted(()=>{chart=init(container.value);applyTheme();chart.setBarSpace(7);chart.setOffsetRightDistance(24);observer=new ResizeObserver(()=>chart?.resize());observer.observe(container.value);render()})
+onMounted(()=>{chart=init(container.value);chartInstance.value=chart;landscapeQuery.addEventListener('change',updateLinkedLayout);updateLinkedLayout();applyTheme();chart.setBarSpace(7);chart.setOffsetRightDistance(24);observer=new ResizeObserver(()=>chart?.resize());observer.observe(container.value);render()})
 onActivated(resize)
+watch(()=>props.expanded,()=>{updateLinkedLayout();resize()})
 watch(()=>[props.data,props.market,props.symbol,props.main,props.lower],render,{flush:'post'});watch(()=>props.chartType,()=>{applyTheme();render()});watch(()=>[theme.value,locale.value],()=>{applyTheme();render()});watch(height,()=>nextTick(()=>chart?.resize()))
-onBeforeUnmount(()=>{observer?.disconnect();if(priceFrame)cancelAnimationFrame(priceFrame);priceFrame=0;if(chart)dispose(chart);chart=null})
+onBeforeUnmount(()=>{landscapeQuery.removeEventListener('change',updateLinkedLayout);chartInstance.value=null;observer?.disconnect();if(priceFrame)cancelAnimationFrame(priceFrame);priceFrame=0;if(chart)dispose(chart);chart=null})
 function updateBar(bar){if(!chart)return;if(usesDerivedPriceBars(props.chartType))refreshPriceData();else chart.updateData(bar)}
 defineExpose({updateBar,resize})
 </script>
 <style scoped>
 .market-chart-shell{position:relative;display:flex;flex-direction:column;width:100%;min-width:0;overflow:hidden}
+.market-chart-native{position:relative;display:flex;flex:1;flex-direction:column;min-height:0;min-width:0}
+.market-chart-shell--dinger>.market-chart-native{position:absolute;inset:0;visibility:hidden;pointer-events:none}
+@media(orientation:landscape) and (min-width:600px){
+ .market-chart-shell--dinger.market-chart-shell--expanded{flex-direction:row}
+ .market-chart-shell--dinger.market-chart-shell--expanded>.market-chart-native{position:relative;inset:auto;visibility:visible;pointer-events:auto;flex:0 0 40%;border-right:1px solid var(--v2-line)}
+}
 .market-chart{flex:1;width:100%;min-height:0;min-width:0;touch-action:pan-y}
 .indicator-legend{order:-1;flex-shrink:0;display:flex;gap:4px 12px;overflow-x:auto;padding:6px 8px;border-bottom:1px solid var(--v2-line);color:var(--v2-muted);font-size:10px;line-height:1.4;white-space:nowrap;scrollbar-width:none}
 .indicator-legend span{display:flex;flex-shrink:0;align-items:center;gap:4px}

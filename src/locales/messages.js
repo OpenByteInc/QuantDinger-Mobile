@@ -1,3 +1,4 @@
+import dingerMessages from './dinger-chart.js'
 import creditTopup from './credit-topup.js'
 import forthrightMessages from './forthright.js'
 import zhCN from './zh-CN.js'
@@ -59,6 +60,7 @@ const withExchangeAccountErrors = (base, locale) => mergeLocale(
 
 const buildLocale = (base, locale) => {
   let result = mergeLocale(withExchangeAccountErrors(base, locale), expandKeys(forthrightMessages[locale]))
+  result = mergeLocale(result, expandKeys(dingerMessages[locale]))
   result = mergeLocale(result, expandKeys(quickTradeProtection[locale]))
   result = mergeLocale(result, {
     professional_report: professionalReport[locale],

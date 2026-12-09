@@ -61,6 +61,7 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks: {
             'vue-vendor': ['vue', 'vue-router', 'pinia', 'vue-i18n'],
+            'dinger-three': ['three'],
             'vant-vendor': ['vant'],
             'capacitor-vendor': [
               '@capacitor/core',

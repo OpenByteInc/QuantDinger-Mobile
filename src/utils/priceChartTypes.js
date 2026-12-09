@@ -9,7 +9,8 @@ const SUPPORTED_TYPES = new Set([
   'hlc_area',
   'heikin_ashi',
   'renko',
-  'range'
+  'range',
+  'dinger'
 ])
 
 export const PRICE_CHART_TYPES = [...SUPPORTED_TYPES]
@@ -42,7 +43,7 @@ export function normalizePriceChartType(value) {
 export function klineCandleType(value) {
   const type = normalizePriceChartType(value)
   if (['line', 'hlc_area'].includes(type)) return 'area'
-  if (['heikin_ashi', 'renko', 'range'].includes(type)) return 'candle_solid'
+  if (['heikin_ashi', 'renko', 'range', 'dinger'].includes(type)) return 'candle_solid'
   return type
 }
 

@@ -35,7 +35,8 @@ Additional flows are reached from those five entry points:
 - **Strategy and indicator marketplace:** search, filter, sort and paginate catalog items; compare performance and pricing; distinguish source-visible and source-protected assets; purchase with credits; review owned items and compatibility.
 - **Strategy launch:** select a saved or purchased strategy, choose a compatible account, run live or signal-only, configure typed parameters with visible units, set deployment-level equity stop-loss/take-profit, choose notifications, and acknowledge live-trading risk at the final submission step.
 - **Strategy operations:** inspect health, delay, pending orders, equity, P&L, positions, exchange orders, fills, AI review and strategy logs; start, stop, edit or delete when the current state permits it.
-- **Chart trading:** 11 price-chart styles, live venue-scoped bars for Binance, OKX, Bitget, Bybit, Gate.io and HTX, crypto spot and perpetual market/limit orders, optional take-profit/stop-loss, positions and order history. Alpaca accounts use a dedicated US-stock share-order flow. Every live order requires confirmation.
+- **Chart trading:** 12 price-chart styles, live venue-scoped bars for Binance, OKX, Bitget, Bybit, Gate.io and HTX, crypto spot and perpetual market/limit orders, optional take-profit/stop-loss, positions and order history. Alpaca accounts use a dedicated US-stock share-order flow. Every live order requires confirmation.
+- **Dinger chart:** choose Dinger in the chart-type menu for an estimated volume heatmap, 3D terrain or 3D price cells. Touch controls share the candle time window; landscape full screen links both panes. Price/volume details open in a bottom sheet. WebGL2 is required; unsupported devices can return to candles. The distribution uses loaded OHLCV bars, not actual order-book depth.
 - **AI research:** symbol-aware conversations, professional reports, trend checks, news impact, opportunity and risk analysis, chart attachments, conversation history and memory.
 - **Account and security:** email/password and enabled OAuth login, MFA, login history, profile editing, referrals, exchange/broker credentials, notification channels, credits, membership and configured payment methods.
 
@@ -286,7 +287,7 @@ pnpm test:unit
 pnpm build
 ```
 
-The unit suite covers locale completeness, trading payloads and guards, strategy parameters and marketplace boundaries, six-exchange WebSocket parsing, all 11 chart types, viewport persistence, theme configuration, AI report handling and native OAuth URL construction.
+The unit suite covers locale completeness, trading payloads and guards, strategy parameters and marketplace boundaries, six-exchange WebSocket parsing, all 12 chart types, viewport persistence, theme configuration, AI report handling and native OAuth URL construction.
 
 The i18n check validates the merged runtime catalog for all five languages, interpolation parameters, message syntax, literal key references, and duplicate keys. Unit tests run on Windows, macOS and Linux. See [CONTRIBUTING.md](CONTRIBUTING.md) for source and repository hygiene guidelines.
 
