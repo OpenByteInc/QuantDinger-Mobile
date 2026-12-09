@@ -18,7 +18,7 @@
         @click="goTab(item)"
       >
         <span class="tab-icon">
-          <van-icon :name="item.icon" />
+          <ShellNavIcon :name="item.key" :active="isActive(item)" />
           <small v-if="item.key === 'profile' && unreadCount > 0">{{ unreadCount > 99 ? '99+' : unreadCount }}</small>
         </span>
         <span>{{ item.label }}</span>
@@ -32,6 +32,7 @@ import { computed, ref, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useNotificationStore, useSettingsStore } from '@/stores'
+import ShellNavIcon from '@/components/ShellNavIcon.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -54,11 +55,11 @@ watch(() => settingsStore.theme, (theme) => {
   if (root.style.colorScheme !== theme) root.style.colorScheme = theme
 }, { immediate: true })
 const tabs = computed(() => [
-  { key: 'strategy', label: t('v2.nav.strategy'), icon: 'wap-home', path: '/market' },
-  { key: 'live', label: t('v2.nav.live'), icon: 'play-circle', path: '/trading' },
-  { key: 'research', label: t('v2.nav.research'), icon: 'chat', path: '/ai' },
-  { key: 'indicator', label: t('v2.nav.indicator'), icon: 'graphic', path: '/indicators/chart' },
-  { key: 'profile', label: t('v2.nav.profile'), icon: 'manager', path: '/profile' }
+  { key: 'strategy', label: t('v2.nav.strategy'), path: '/market' },
+  { key: 'live', label: t('v2.nav.live'), path: '/trading' },
+  { key: 'research', label: t('v2.nav.research'), path: '/ai' },
+  { key: 'indicator', label: t('v2.nav.indicator'), path: '/indicators/chart' },
+  { key: 'profile', label: t('v2.nav.profile'), path: '/profile' }
 ])
 
 const isActive = (item) => {
@@ -143,7 +144,6 @@ const goTab = (item) => {
   border-radius: 0;
 }
 
-.tab-icon .van-icon { font-size: 22px; }
 .shell-tab.active { color: var(--v2-brand-strong); }
 .shell-tab.active .tab-icon { color: var(--v2-brand-strong); }
 .tab-icon small {
@@ -176,21 +176,22 @@ const goTab = (item) => {
 
 .shell-tab {
   position: relative;
-  gap: 3px;
+  gap: 4px;
   color: var(--v2-soft);
   font-size: 11px;
+  line-height: 16px;
   font-weight: 400;
   transition: color 160ms cubic-bezier(.22, 1, .36, 1);
 }
 
 .tab-icon {
-  width: 32px;
+  width: 28px;
   height: 28px;
 }
 
-.tab-icon .van-icon { font-size: 20px; }
 .shell-tab.active { color: var(--v2-brand-strong); font-weight: 600; }
 .shell-tab.active .tab-icon { color: var(--v2-brand-strong); }
+.shell-tab:focus-visible { outline: 2px solid var(--v2-brand-strong); outline-offset: -4px; border-radius: 8px; }
 
 @media (min-width: 560px) {
   .shell-tabbar {
@@ -241,10 +242,6 @@ const goTab = (item) => {
 
 .app-container.ivory-shell .shell-tab.active .tab-icon {
   color: inherit;
-}
-
-.app-container.ivory-shell .shell-tab.active .tab-icon::before {
-  background: var(--accent);
 }
 
 .app-container.home-workspace .shell-tabbar {
