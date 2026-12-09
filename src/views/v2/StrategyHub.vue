@@ -10,19 +10,18 @@
         <p>{{ t('home_design.marketSubtitle') }}</p>
         <small v-if="indicesUpdatedLabel">{{ indicesUpdatedLabel }}</small>
       </div>
-      <div v-if="indicesLoading && !marketItems.length" class="market-heatmap heatmap-skeleton" aria-hidden="true"><i v-for="n in 12" :key="n"></i></div>
+      <div v-if="indicesLoading && !marketItems.length" class="market-quotes quote-skeleton" aria-hidden="true"><i v-for="n in 12" :key="n"></i></div>
       <template v-else-if="marketItems.length">
-        <ul class="market-heatmap" :aria-label="t('home_design.market')">
-          <li v-for="item in marketItems" :key="`${item.category || 'index'}:${item.symbol || item.name_en || item.name_cn}`" class="heatmap-tile" :style="indexHeatStyle(item)">
-            <span class="heatmap-name" :title="indexName(item)">{{ indexName(item) }}</span>
-            <strong class="heatmap-change">{{ formatIndexChange(item) }}</strong>
-            <span class="heatmap-price">{{ formatIndexPrice(item.price) }}</span>
+        <ul class="market-quotes" :aria-label="t('home_design.market')">
+          <li v-for="item in marketItems" :key="`${item.category || 'index'}:${item.symbol || item.name_en || item.name_cn}`" class="market-quote">
+            <span class="market-quote-name" :title="indexName(item)">{{ indexName(item) }}</span>
+            <strong class="market-quote-price" :class="valueTone(indexChangeValue(item))"><small v-if="item.category === 'crypto' && Number(item.price) > 0">$</small>{{ formatIndexPrice(item.price) }}</strong>
+            <div class="market-quote-move">
+              <span :class="valueTone(indexChangeValue(item))">{{ formatIndexChange(item) }}</span>
+              <small>{{ t(item.category === 'crypto' ? 'home_design.quote24h' : 'home_design.quoteDay') }}</small>
+            </div>
           </li>
         </ul>
-        <div class="heatmap-footer">
-          <small>{{ t('home_design.heatmapHint') }}</small>
-          <div class="heatmap-legend"><span>{{ t('home_design.heatmapDown') }}</span><i class="heatmap-scale" aria-hidden="true"></i><span>{{ t('home_design.heatmapUp') }}</span></div>
-        </div>
       </template>
       <p v-else class="indices-empty">{{ t('v2.strategy.marketDataDelayed') }}</p>
     </section>
@@ -262,14 +261,6 @@ function indexName(item) { return item?.category === 'crypto' ? (item?.name || i
 function formatIndexPrice(value) { const number = finiteNumber(value); return number != null && number > 0 ? new Intl.NumberFormat(locale.value, { maximumFractionDigits: number >= 1000 ? 0 : 2 }).format(number) : '—' }
 function indexChangeValue(item) { return finiteNumber(item?.change_24h ?? item?.change_percent ?? item?.changePercent ?? item?.change) }
 function formatIndexChange(item) { const value = indexChangeValue(item); return value == null ? '—' : `${value > 0 ? '+' : ''}${value.toFixed(2)}%` }
-function indexHeatStyle(item) {
-  const value = indexChangeValue(item)
-  if (value == null || value === 0) return {}
-  return {
-    '--heat-color': value > 0 ? 'var(--v2-green)' : 'var(--v2-red)',
-    '--heat-strength': `${Math.min(34, 12 + Math.sqrt(Math.abs(value)) * 12)}%`
-  }
-}
 function marketMeta(item) {
   const contract = item?.marketplace_contract || item?.strategy_contract || {}
   const instrument = (Array.isArray(contract.instruments) && contract.instruments[0]) || (Array.isArray(item?.instruments) && item.instruments[0]) || {}
