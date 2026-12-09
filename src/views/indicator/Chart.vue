@@ -5,20 +5,23 @@
         <template v-if="expanded" #leading><button class="workspace-header-action" :aria-label="t('audit.exitFullscreen')" @click="expanded=false"><van-icon name="arrow-left"/></button></template>
         <template #title><button class="symbol" @click="symbolPickerOpen=true"><span class="symbol-copy"><strong>{{ form.symbol }}</strong><small v-if="stockName" :title="stockName">{{ stockName }}</small></span><van-icon name="arrow-down"/></button></template>
         <template #actions>
-          <button v-if="!expanded" class="chart-toggle" :aria-expanded="!chartCollapsed" aria-controls="indicator-chart-workspace" @click="chartCollapsed=!chartCollapsed"><span>{{ t(chartCollapsed?'chart_workspace.expandChart':'chart_workspace.collapseChart') }}</span><van-icon :name="chartCollapsed?'arrow-down':'arrow-up'"/></button>
+          <button v-if="!expanded" class="workspace-header-action chart-toggle" :aria-label="t(chartCollapsed?'chart_workspace.expandChart':'chart_workspace.collapseChart')" :title="t(chartCollapsed?'chart_workspace.expandChart':'chart_workspace.collapseChart')" :aria-expanded="!chartCollapsed" aria-controls="indicator-chart-workspace" @click="chartCollapsed=!chartCollapsed"><van-icon :name="chartCollapsed?'arrow-down':'arrow-up'"/></button>
           <button v-if="!expanded" class="workspace-header-action" :aria-label="t('audit.fullscreen')" @click="expanded=true"><van-icon name="expand-o"/></button>
           <button class="workspace-header-action" :class="{refreshing:chartRefreshing}" :aria-label="t('common.refresh')" :disabled="loading || chartRefreshing" @click="loadChart()"><van-icon name="replay"/></button>
         </template>
       </WorkspaceHeader>
-      <button v-if="form.market.toLowerCase()==='crypto'" class="source" @click="sourceOpen=true"><span>{{ t('audit.source') }}</span><b>{{ EXCHANGE_BRANDS[form.exchangeId]?.name || form.exchangeId }} · {{ t(form.marketType==='swap'?'chart_trade.swap':'chart_trade.spot') }}</b><van-icon name="arrow-down"/></button>
       <div class="quote-overview">
-        <div class="quote" :class="change===null?'':change<0?'down':'up'"><strong>{{ price(latestPrice) }}</strong><span>{{ change===null?'—':`${change>0?'+':''}${change.toFixed(2)}%` }}<small>{{ t('chart_workspace.candleChange', { timeframe: form.timeframe }) }}</small></span></div>
-        <dl class="candle-facts"><div><dt>{{ t('chart_workspace.high') }}</dt><dd>{{ price(latestCandle?.high) }}</dd></div><div><dt>{{ t('chart_workspace.low') }}</dt><dd>{{ price(latestCandle?.low) }}</dd></div></dl>
+        <div class="quote" :class="change===null?'':change<0?'down':'up'"><strong>{{ price(latestPrice) }}</strong><span>{{ change===null?'—':`${change>0?'+':''}${change.toFixed(2)}%` }}</span></div>
+        <button v-if="form.market.toLowerCase()==='crypto'" class="source" :aria-label="sourceLabel" :title="sourceLabel" @click="sourceOpen=true"><ExchangeLogo :exchange="form.exchangeId" :size="20" aria-hidden="true"/><span class="source-copy"><b>{{ EXCHANGE_BRANDS[form.exchangeId]?.name || form.exchangeId }}</b><small>{{ t(form.marketType==='swap'?'chart_trade.swap':'chart_trade.spot') }}</small></span><van-icon name="arrow-down"/></button>
+      </div>
+      <div class="quote-details">
+        <dl class="candle-facts"><div><dt :aria-label="t('chart_workspace.high')" :title="t('chart_workspace.high')"><van-icon name="arrow-up" aria-hidden="true"/></dt><dd>{{ price(latestCandle?.high) }}</dd></div><div><dt :aria-label="t('chart_workspace.low')" :title="t('chart_workspace.low')"><van-icon name="arrow-down" aria-hidden="true"/></dt><dd>{{ price(latestCandle?.low) }}</dd></div></dl>
+        <small>{{ t('chart_workspace.candleChange', { timeframe: form.timeframe }) }}</small>
       </div>
     </section>
     <div id="indicator-chart-workspace" v-show="chartVisible" class="chart-workspace">
     <div class="timeframes"><button v-for="time in timeframes" :key="time" :class="{active:form.timeframe===time}" @click="form.timeframe=time;loadChart()">{{ time }}</button></div>
-    <div class="indicator-select"><button class="indicator-button" @click="indicatorSheetOpen=true"><span>{{ selectedIndicator?.name || t('indicator_chart.choose_indicator') }}</span><van-icon name="arrow-down"/></button><button class="chart-type-button" @click="chartTypeSheetOpen=true"><van-icon name="bar-chart-o"/><span>{{ selectedChartTypeLabel }}</span></button><button v-if="parameters.length" class="parameter-button" @click="paramsOpen=true"><van-icon name="setting-o"/><b>{{ parameters.length }}</b></button></div>
+    <div class="indicator-select"><button class="indicator-button" @click="indicatorSheetOpen=true"><span>{{ selectedIndicator?.name || t('indicator_chart.choose_indicator') }}</span><van-icon name="arrow-down"/></button><button class="chart-type-button" :aria-label="`${t('indicator_chart.chart_type')}: ${selectedChartTypeLabel}`" :title="`${t('indicator_chart.chart_type')}: ${selectedChartTypeLabel}`" @click="chartTypeSheetOpen=true"><van-icon name="bar-chart-o"/></button><button v-if="parameters.length" class="parameter-button" :aria-label="t('indicator_chart.parameters')" @click="paramsOpen=true"><van-icon name="setting-o"/><b>{{ parameters.length }}</b></button></div>
     <div class="chart-area" :class="{'futures-empty':form.market==='Futures'&&!chartData?.candles?.length&&!expanded}">
       <MarketChart ref="marketChart" :data="chartData" :market="form.market" :symbol="form.symbol" :main="mainIndicator" :lower="lowerIndicator" :chart-type="chartType" :expanded="expanded"/>
       <div v-if="loading&&!chartData?.candles?.length" class="chart-placeholder"><van-skeleton title :row="8"/></div>
@@ -71,6 +74,7 @@ import { EXCHANGE_BRANDS } from '@/constants/exchanges'
 import { indicatorApi,klineApi,watchlistApi } from '@/api'
 import MarketChart from '@/components/MarketChart.vue'
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
+import ExchangeLogo from '@/components/ExchangeLogo.vue'
 import ChartTradePanel from '@/components/ChartTradePanel.vue'
 import SymbolPicker from '@/components/SymbolPicker.vue'
 import ExchangeKlineWs from '@/utils/exchangeWs'
@@ -90,6 +94,7 @@ function writeChartSnapshot(context,data,updated){try{const previous=JSON.parse(
 const signalLabel=computed(()=>{const signal=chartData.value?.latest_signal;const raw=signal?.name||signal?.type;if(!raw)return t('indicator_chart.no_signal');const key=String(raw).toLowerCase();if(['buy','long','up','sell','short','down'].includes(key))return t(['buy','long','up'].includes(key)?'indicator_chart.signal_buy':'indicator_chart.signal_sell');return raw})
 const signalTone=computed(()=>{const signal=chartData.value?.latest_signal;const key=String(signal?.name||signal?.type||'').toLowerCase();return ['buy','long','up'].includes(key)?'up':['sell','short','down'].includes(key)?'down':''})
 const form=reactive({market:String(route.query.market||'Crypto'),symbol:String(route.query.symbol||'BTC/USDT'),timeframe:String(route.query.timeframe||'1H'),exchangeId:String(route.query.exchange_id||quickTradeStore.exchangeId||'binance'),marketType:String(route.query.market_type||quickTradeStore.marketType||'swap'),indicatorId:0,params:{}})
+const sourceLabel=computed(()=>`${t('audit.source')}: ${EXCHANGE_BRANDS[form.exchangeId]?.name || form.exchangeId} · ${t(form.marketType==='swap'?'chart_trade.swap':'chart_trade.spot')}`)
 const watchlistStore=useWatchlistStore(),pickedStock=ref(null),stockSearchResults=ref([])
 const isStockMarket=computed(()=>['usstock','hkstock','cnstock'].includes(form.market.toLowerCase()))
 const stockName=computed(()=>findStockDisplayName([pickedStock.value,...watchlistStore.items,...stockSearchResults.value],form.market,form.symbol))
