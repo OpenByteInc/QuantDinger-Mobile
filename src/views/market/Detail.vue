@@ -46,7 +46,7 @@
       </div>
 
       <figure v-if="!isStrategyAsset && indicator.preview_image && !previewFailed" class="indicator-preview">
-        <img :src="indicator.preview_image" :alt="$t('market_design.preview')" @error="previewFailed = true" />
+        <img v-indicator-preview="indicator.preview_image" :alt="$t('market_design.preview')" @error="previewFailed = true" />
         <figcaption>{{ $t('market_design.preview') }}</figcaption>
       </figure>
 
@@ -251,6 +251,7 @@
 </template>
 
 <script>
+import indicatorPreview from '@/utils/indicatorPreview'
 import { showConfirmDialog, showToast } from 'vant'
 import { marketApi } from '@/api'
 import {
@@ -261,6 +262,7 @@ import {
 } from '@/utils/marketRoutes'
 
 export default {
+  directives: { indicatorPreview },
   name: 'MarketDetail',
   data() {
     return {

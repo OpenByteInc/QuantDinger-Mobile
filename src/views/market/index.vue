@@ -138,7 +138,7 @@
                 <div :class="['indicator-thumb', { empty: !indicatorHasPreview(item) }]">
                   <img
                     v-if="indicatorHasPreview(item)"
-                    :src="item.preview_image"
+                    v-indicator-preview="item.preview_image"
                     :alt="item.name"
                     @error="markImageError(item.id)"
                   />
@@ -228,11 +228,13 @@
 </template>
 
 <script>
+import indicatorPreview from '@/utils/indicatorPreview'
 import AppPagination from '@/components/AppPagination.vue'
 import { marketApi } from '@/api'
 import { ASSET_TYPES, isStrategyAsset, normalizeAssetType } from '@/utils/marketRoutes'
 
 export default {
+  directives: { indicatorPreview },
   components: { AppPagination },
   name: 'Market',
   data() {
