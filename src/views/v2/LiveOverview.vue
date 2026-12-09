@@ -52,7 +52,7 @@
       </div>
 
       <div class="section-heading">
-        <h2>{{ t('audit.allStrategies') }}</h2>
+        <h2>{{ sectionTitle }}</h2>
         <span>{{ t('v2.live.strategyCount', { count: filteredStrategies.length }) }}</span>
       </div>
 
@@ -112,7 +112,8 @@
           {{ t('audit.loadFailed') }}
         </button>
         <van-empty v-else-if="!filteredStrategies.length" :description="emptyDescription">
-          <button class="v2-primary" @click="router.push('/trading/create')">{{ t('v2.common.createStrategy') }}</button>
+          <button v-if="statusFilter === 'running' && modeStrategies.length && !keyword" class="v2-primary" @click="statusFilter = 'all'">{{ t('audit.allStrategies') }}</button>
+          <button v-else class="v2-primary" @click="router.push('/trading/create')">{{ t('v2.common.createStrategy') }}</button>
         </van-empty>
       </div>
     </section>
@@ -134,7 +135,7 @@ const router = useRouter()
 const store = useStrategyStore()
 const notifications = useNotificationStore()
 const executionMode = ref('all')
-const statusFilter = ref('all')
+const statusFilter = ref('running')
 const keyword = ref('')
 const loading = ref(false)
 const failed = ref(false)
@@ -157,11 +158,16 @@ const modeFilters = computed(() => [
   { key: 'signal', label: t('audit.signalMode'), count: modeCount('signal') }
 ])
 const statusTabs = computed(() => [
-  { key: 'all', label: t('v2.live.total'), count: modeStrategies.value.length },
   { key: 'running', label: t('v2.live.running'), count: runningStrategies.value.length },
   { key: 'attention', label: t('v2.live.sectionAttention'), count: attentionStrategies.value.length },
-  { key: 'stopped', label: t('v2.live.sectionStopped'), count: stoppedStrategies.value.length }
+  { key: 'stopped', label: t('v2.live.sectionStopped'), count: stoppedStrategies.value.length },
+  { key: 'all', label: t('v2.live.total'), count: modeStrategies.value.length }
 ])
+const sectionTitle = computed(() => t({
+  running: 'v2.live.sectionRunning',
+  attention: 'v2.live.sectionAttention',
+  stopped: 'v2.live.sectionStopped'
+}[statusFilter.value] || 'audit.allStrategies'))
 const filteredStrategies = computed(() => {
   const source = statusFilter.value === 'running'
     ? runningStrategies.value
@@ -175,16 +181,20 @@ const filteredStrategies = computed(() => {
     .filter(item => !term || [strategyName(item), strategySymbol(item), exchangeName(item), item.id].join(' ').toLowerCase().includes(term))
     .slice()
     .sort((left, right) => {
-      const attentionDiff = Number(needsAttention(right)) - Number(needsAttention(left))
-      if (attentionDiff) return attentionDiff
       const runningDiff = Number(isRunning(right)) - Number(isRunning(left))
       if (runningDiff) return runningDiff
+      const attentionDiff = Number(needsAttention(right)) - Number(needsAttention(left))
+      if (attentionDiff) return attentionDiff
       return activityTimestamp(right) - activityTimestamp(left)
     })
 })
-const emptyDescription = computed(() => keyword.value || statusFilter.value !== 'all'
-  ? t('v2.live.noMatches')
-  : t(executionMode.value === 'live' ? 'v2.live.noRunning' : 'v2.strategy.mineEmptyTitle'))
+const emptyDescription = computed(() => {
+  if (keyword.value) return t('v2.live.noMatches')
+  if (statusFilter.value === 'running') return t('v2.live.noRunning')
+  return statusFilter.value !== 'all'
+    ? t('v2.live.noMatches')
+    : t(executionMode.value === 'live' ? 'v2.live.noRunning' : 'v2.strategy.mineEmptyTitle')
+})
 
 onActivated(() => {
   loadData()
