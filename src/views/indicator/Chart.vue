@@ -11,7 +11,7 @@
         </template>
       </WorkspaceHeader>
       <div class="quote-overview">
-        <div class="quote" :class="change===null?'':change<0?'down':'up'"><strong>{{ price(latestPrice) }}</strong><span>{{ change===null?'—':`${change>0?'+':''}${change.toFixed(2)}%` }}</span></div>
+        <div class="quote" :class="change===null?'':change<0?'down':'up'"><strong><RollingNumber :text="price(latestPrice)" :value="latestPrice" :context-key="streamContext"/></strong><span><RollingNumber :text="change===null?'—':`${change>0?'+':''}${change.toFixed(2)}%`" :value="change" :context-key="streamContext"/></span></div>
         <button v-if="form.market.toLowerCase()==='crypto'" class="source" :aria-label="sourceLabel" :title="sourceLabel" @click="sourceOpen=true"><ExchangeLogo :exchange="form.exchangeId" :size="20" aria-hidden="true"/><span class="source-copy"><b>{{ EXCHANGE_BRANDS[form.exchangeId]?.name || form.exchangeId }}</b><small>{{ t(form.marketType==='swap'?'chart_trade.swap':'chart_trade.spot') }}</small></span><van-icon name="arrow-down"/></button>
       </div>
       <div class="quote-details">
@@ -23,7 +23,7 @@
     <div class="timeframes"><button v-for="time in timeframes" :key="time" :class="{active:form.timeframe===time}" @click="form.timeframe=time;loadChart()">{{ time }}</button></div>
     <div class="indicator-select"><button class="indicator-button" @click="indicatorSheetOpen=true"><span>{{ selectedIndicator?.name || t('indicator_chart.choose_indicator') }}</span><van-icon name="arrow-down"/></button><button class="chart-type-button" :aria-label="`${t('indicator_chart.chart_type')}: ${selectedChartTypeLabel}`" :title="`${t('indicator_chart.chart_type')}: ${selectedChartTypeLabel}`" @click="chartTypeSheetOpen=true"><van-icon name="bar-chart-o"/></button><button v-if="parameters.length" class="parameter-button" :aria-label="t('indicator_chart.parameters')" @click="paramsOpen=true"><van-icon name="setting-o"/><b>{{ parameters.length }}</b></button></div>
     <div class="chart-area" :class="{'futures-empty':form.market==='Futures'&&!chartData?.candles?.length&&!expanded}">
-      <MarketChart ref="marketChart" :data="chartData" :market="form.market" :symbol="form.symbol" :main="mainIndicator" :lower="lowerIndicator" :chart-type="chartType" :expanded="expanded" :context="{...form,instrumentId:selectedInstrumentId}" :loading="loading || displayedChartContext!==snapshotContext()" :active="chartVisible" @exit-dinger="selectChartType({value:'candle_solid'})"/>
+      <MarketChart ref="marketChart" animate-price :data="chartData" :market="form.market" :symbol="form.symbol" :main="mainIndicator" :lower="lowerIndicator" :chart-type="chartType" :expanded="expanded" :context="{...form,instrumentId:selectedInstrumentId}" :loading="loading || displayedChartContext!==snapshotContext()" :active="chartVisible" @exit-dinger="selectChartType({value:'candle_solid'})"/>
       <div v-if="loading&&!chartData?.candles?.length" class="chart-placeholder"><van-skeleton title :row="8"/></div>
       <div v-else-if="error" class="chart-state"><p>{{ error }}</p><van-button size="small" @click="loadChart()">{{ t('common.retry') }}</van-button></div>
       <div v-else-if="!chartData?.candles?.length" class="chart-state"><p>{{ t('audit.noData') }}</p></div>
@@ -73,6 +73,7 @@ import { useRoute,useRouter } from 'vue-router'
 import { EXCHANGE_BRANDS } from '@/constants/exchanges'
 import { indicatorApi,klineApi,watchlistApi } from '@/api'
 import MarketChart from '@/components/MarketChart.vue'
+import RollingNumber from '@/components/RollingNumber.vue'
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
 import ExchangeLogo from '@/components/ExchangeLogo.vue'
 import ChartTradePanel from '@/components/ChartTradePanel.vue'

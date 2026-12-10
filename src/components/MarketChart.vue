@@ -2,6 +2,7 @@
   <div class="market-chart-shell" :class="{'market-chart-shell--dinger':isDinger,'market-chart-shell--expanded':expanded}" :style="{height: expanded ? '100%' : `${height}px`}">
     <div class="market-chart-native" :aria-hidden="isDinger && !linkedLayout">
     <div ref="container" class="market-chart" :aria-label="$t('indicator_chart.chart_label')" />
+    <ChartPriceLabel v-if="animatePrice" :chart="chartInstance" :theme="theme" :active="active && !loading" :context-key="[market,symbol,context.exchangeId,context.marketType,context.instrumentId,context.timeframe,chartType].join(':')"/>
     <div v-if="legendItems.length" class="indicator-legend" aria-hidden="true">
       <span v-for="item in legendItems" :key="item.key"><i :style="{backgroundColor:item.color}"/>{{ item.title }}</span>
     </div>
@@ -24,6 +25,7 @@
 import { computed, defineAsyncComponent, shallowRef, onMounted, onActivated, onBeforeUnmount, ref, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { init, dispose, registerIndicator, registerOverlay } from 'klinecharts'
+import ChartPriceLabel from './ChartPriceLabel.vue'
 import { createPlotRenderer } from '@/utils/pcPlotRenderer'
 import { toCandles, signalPoints, toTimestamp } from '@/utils/chartData'
 import { assignIndicatorSignalLanes, normalizeIndicatorLabelAnchor, normalizeIndicatorLabelFontSize, normalizeIndicatorOutput, resolveIndicatorLabelTextColor, resolveIndicatorPlotTitle } from '@/utils/indicatorOutputProtocol'
@@ -37,7 +39,7 @@ const chartInstance=shallowRef(null)
 const linkedLayout=ref(false)
 const landscapeQuery=window.matchMedia('(orientation: landscape) and (min-width: 600px)')
 function updateLinkedLayout(){linkedLayout.value=props.expanded&&landscapeQuery.matches}
-const props=defineProps({data:{type:Object,default:null},market:{type:String,default:''},symbol:{type:String,default:''},main:{type:String,default:'EMA'},lower:{type:String,default:''},chartType:{type:String,default:'candle_solid'},expanded:Boolean,loading:Boolean,active:{type:Boolean,default:true},context:{type:Object,default:()=>({})}})
+const props=defineProps({data:{type:Object,default:null},market:{type:String,default:''},symbol:{type:String,default:''},main:{type:String,default:'EMA'},lower:{type:String,default:''},chartType:{type:String,default:'candle_solid'},expanded:Boolean,loading:Boolean,animatePrice:Boolean,active:{type:Boolean,default:true},context:{type:Object,default:()=>({})}})
 const {locale}=useI18n();const settingsStore=useSettingsStore();const container=ref(null);const theme=computed(()=>settingsStore.theme)
 const renderer=createPlotRenderer(theme);let chart;let observer;let overlays=[];let customPanes=[];let renderVersion=0;let priceFrame=0
 const normalizedOutput=computed(()=>normalizeIndicatorOutput(props.data,toCandles(props.data?.candles||[])))
