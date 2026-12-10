@@ -433,7 +433,7 @@ export default {
     },
     schedulePostTradeRefresh() {
       this.clearPostTradeRefreshTimers()
-      this.postTradeRefreshTimers=[300,900,1800,3200].map(delay=>setTimeout(()=>{if(!document.hidden)this.refreshTradeData({freshPositions:true,positionsOnly:true,confirmBalance:delay===3200})},delay))
+      this.postTradeRefreshTimers=[300,900,1800,3200].map(delay=>setTimeout(()=>{if(!document.hidden)void this.refreshTradeData({freshPositions:true,positionsOnly:true,confirmBalance:delay===3200})},delay))
     },
     applyRequestedAccount() {
       const requested=this.credentials.find(item=>String(item.id)===String(this.$route.query.credential_id))

@@ -236,7 +236,7 @@ export default {
         catch (reason) { results[index] = {status:'rejected', reason} }
       }
       if (credential.exchange_id === 'forthright') { for (const [index, call] of calls.entries()) await run(call, index) }
-      else await Promise.all(calls.map(run))
+      else await Promise.all(calls.map((call, index) => run(call, index)))
       if (!current()) { if (!this.disposed && version === this._refreshVersion) return this.refresh(); return }
       const failed = results.find(result => result.status === 'rejected')
       this.ready = !failed && Boolean(this.account)
