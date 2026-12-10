@@ -12,7 +12,7 @@
 :deep(.van-nav-bar__title) { font-size: 16px; font-weight: 600; }
 .purchases-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-2); font-size: 12px; }
 .purchases-link .van-icon { font-size: 18px; }
-.market-controls { padding: 0 16px 8px; }
+.market-controls { padding: 0 var(--page-gutter) 8px; }
 .asset-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--border); }
 .asset-tab { position: relative; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 4px; border: 0; background: none; color: var(--text-2); font-size: 16px; font-weight: 500; }
 .asset-tab .van-icon { font-size: 18px; }
@@ -31,7 +31,7 @@
 .filter-chip.active { color: var(--accent-ink); border-color: transparent; background: var(--accent-soft); }
 .filter-more { margin-left: auto; }
 .filter-more b { font-weight: 500; }
-.market-feed { padding: 0 16px; }
+.market-feed { padding: 0 var(--page-gutter); }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; }
 .section-heading strong { color: var(--text); font-size: 14px; font-weight: 500; }
 .section-heading button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-2); font-size: 12px; }
@@ -77,9 +77,9 @@ button:focus-visible, article:focus-visible { outline: 2px solid var(--accent); 
 .indicator-row-stats .rated { color: var(--market-rating); font-weight: 600; }
 .indicator-row-price { grid-area: price; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--hairline); }
 .indicator-row-price > .van-icon { margin-left: auto; }
-.market-pagination { margin: 20px 16px 0; }
+.market-pagination { margin: 20px var(--page-gutter) 0; }
 .market-loading { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 100px; color: var(--text-2); font-size: 13px; }
-.market-empty { margin: 24px 16px; padding: 32px 16px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.market-empty { margin: 24px var(--page-gutter); padding: 32px 16px; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .empty-icon { margin-bottom: 16px; color: var(--text-2); font-size: 32px; }
 .market-empty strong { font-size: 16px; font-weight: 500; }
 .market-empty p { margin: 8px 0 20px; color: var(--text-2); font-size: 13px; line-height: 1.6; }

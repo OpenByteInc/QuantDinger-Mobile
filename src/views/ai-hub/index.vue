@@ -36,7 +36,7 @@
             :key="msg.localId || msg.id"
             :class="['message-row', msg.role]"
           >
-            <div class="message-avatar"><img v-if="msg.role === 'assistant'" src="@/assets/slogo.png" alt="QuantDinger" /><img v-else-if="userAvatar" :src="userAvatar" :alt="userName" @error="$event.target.style.display = 'none'" /><van-icon v-else name="user-o" /></div>
+            <div class="message-avatar"><img v-if="msg.role === 'assistant'" src="@/assets/brand-mark.png" :alt="$t('common.app_name')" /><img v-else-if="userAvatar" :src="userAvatar" :alt="userName" @error="$event.target.style.display = 'none'" /><van-icon v-else name="user-o" /></div>
             <div class="bubble-wrap">
               <div :class="['bubble', { 'report-bubble': msg.report || msg.reportLoading || msg.reportError }]">
                 <div v-if="messageText(msg).items.length" class="sent-documents"><button v-for="(item, index) in messageText(msg).items" :key="index" type="button" @click="previewText = item"><van-icon name="description" /><strong>{{ item.name }}</strong><small>{{ item.format || 'TXT' }}<template v-if="item.coverage"> · {{ item.coverage.selected }}/{{ item.coverage.total }}</template></small></button></div>

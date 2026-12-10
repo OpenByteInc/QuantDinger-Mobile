@@ -266,7 +266,7 @@
 .source-picker-item.active .source-picker-state { color: var(--accent); }
 .source-picker-more { display: flex; height: 32px; align-items: center; justify-content: center; gap: 4px; }
 .source-picker-more span { width: 4px; height: 4px; border-radius: 50%; background: var(--text-3); opacity: .5; }
-.running-create-page { --page-gutter: 16px; max-width: 520px; margin-inline: auto; padding-bottom: calc(24px + var(--shell-tabbar-height)); background: var(--bg-elevated); }
+.running-create-page { max-width: 520px; margin-inline: auto; padding-bottom: calc(24px + var(--shell-tabbar-height)); background: var(--bg-elevated); }
 .running-create-page :deep(.van-nav-bar) { background: var(--bg-elevated); border-bottom: 1px solid var(--border); }
 .running-create-page :deep(.van-nav-bar__title) { font-size: 15px; font-weight: 600; }
 .source-card, .warning-card, .runtime-source-card, .trigger-card, .risk-summary-card, .section { margin: 14px var(--page-gutter); border-radius: 10px; background: transparent; }
@@ -365,7 +365,7 @@
 .source-picker-icon { color: var(--text-2); background: var(--surface-raised); }
 .source-picker-copy > span:last-child { font-size: 11px; }
 .running-create-page button:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
-@media (max-width: 360px) { .running-create-page { --page-gutter: 12px; } .source-card { padding: 12px; } .source-icon { display: none; } .execution-mode-grid button { padding: 10px; } .execution-mode-grid button > .van-icon:first-child { display: none; } .notification-channel-icon { display: none; } .deployment-risk-row { grid-template-columns: auto minmax(0, 1fr) 62px; } }
+@media (max-width: 360px) { .source-card { padding: 12px; } .source-icon { display: none; } .execution-mode-grid button { padding: 10px; } .execution-mode-grid button > .van-icon:first-child { display: none; } .notification-channel-icon { display: none; } .deployment-risk-row { grid-template-columns: auto minmax(0, 1fr) 62px; } }
 
 .running-create-page :deep(.deployment-name-field) { flex-direction: column; align-items: stretch; gap: 6px; }
 .running-create-page :deep(.deployment-name-field .van-field__control) { text-align: left; }

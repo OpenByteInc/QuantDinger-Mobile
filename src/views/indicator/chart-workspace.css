@@ -1,5 +1,5 @@
 .terminal-page { width:100%; max-width:520px; min-height:100%; margin:0 auto; padding:var(--safe-area-top,0px) 0 24px; background:var(--v2-surface); color:var(--v2-text); font-family:var(--font-sans); }
-.market-head { padding:0 16px 8px; }
+.market-head { padding:0 var(--page-gutter) 8px; }
 .market-head .chart-header { min-height:44px; margin:0; border-bottom:0; }
 .chart-header :deep(.workspace-header-title) { padding:0; }
 .chart-header :deep(.workspace-header-actions) { gap:0; }
@@ -32,7 +32,7 @@
 .timeframes button { flex:1 0 44px; position:relative; min-height:44px; border:0; background:transparent; color:var(--v2-muted); font-size:12px; }
 .timeframes button.active { color:var(--v2-text); font-weight:600; }
 .timeframes button.active::after { content:''; position:absolute; right:12px; bottom:0; left:12px; height:2px; background:var(--v2-brand); }
-.indicator-select { display:flex; flex-shrink:0; gap:8px; padding:4px 12px; }
+.indicator-select { display:flex; flex-shrink:0; gap:8px; padding:4px var(--page-gutter); }
 .indicator-select button { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; min-height:44px; padding:0 10px; border:1px solid var(--v2-line); border-radius:6px; color:var(--v2-text); background:var(--v2-surface-2); font-size:12px; }
 .indicator-button { flex:1; }
 .indicator-button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -50,7 +50,7 @@
 .indicators button.active { color:var(--accent-ink); font-weight:600; }
 .indicators i { height:16px; border-left:1px solid var(--v2-line); }
 .more-indicators { align-self:stretch; padding:0 12px; border:0; border-left:1px solid var(--v2-line); background:var(--v2-surface); color:var(--v2-muted); font-size:11px; }
-.signal-summary { display:flex; align-items:center; gap:8px; min-height:44px; margin:0 16px; padding:0; border-bottom:1px solid var(--v2-line); font-size:11px; }
+.signal-summary { display:flex; align-items:center; gap:8px; min-height:44px; margin:0 var(--page-gutter); padding:0; border-bottom:1px solid var(--v2-line); font-size:11px; }
 .signal-summary > span { display:flex; align-items:center; gap:5px; min-width:0; }
 .signal-summary i { flex-shrink:0; width:5px; height:5px; border-radius:50%; background:var(--v2-muted); }
 .signal-summary i.up { background:var(--v2-green); }

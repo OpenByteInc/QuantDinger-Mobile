@@ -328,7 +328,7 @@ test('AI composer keeps an accessible send action and reliable streaming', () =>
   assert.match(aiHub, /:aria-label="text.send"/)
   assert.match(aiHub, /class="message-avatar"/)
   assert.match(aiHub, /\.message-row\.assistant \.bubble-wrap\s*\{\s*width: 100%/)
-  assert.match(styles, /--page-gutter: 16px/)
+  assert.match(styles, /--page-gutter: 12px/)
   assert.doesNotMatch(aiHub, /bottom-suggestions/)
   assert.match(read('src/views/ai-hub/mobile-parity.css'), /\.send-action\{[^}]*place-items:center/)
   assert.match(aiHub, /sendMessageReliable\(payload, pendingMsg\)/)

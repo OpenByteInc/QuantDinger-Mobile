@@ -9,7 +9,7 @@ test('recommended is the default for both assets and is sent unchanged to the ba
   const source = read('src/views/market/index.vue')
   const script = source.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '').replace('export default', 'result =')
   const requests = []
-  const scope = { AppPagination: {}, ASSET_TYPES: { INDICATOR: 'indicator', SCRIPT_TEMPLATE: 'script_template' },
+  const scope = { AppPagination: {}, indicatorPreview: {}, ASSET_TYPES: { INDICATOR: 'indicator', SCRIPT_TEMPLATE: 'script_template' },
     marketApi: { getIndicators: async params => { requests.push(params); return { data: { items: [], total: 0 } } } } }
   vm.runInNewContext(script, scope)
   const options = scope.result
@@ -50,6 +50,7 @@ for (const assetType of ['indicator', 'script_template']) {
     const scrolls = []
     const scope = {
       AppPagination: {},
+      indicatorPreview: {},
       ASSET_TYPES: { INDICATOR: 'indicator', SCRIPT_TEMPLATE: 'script_template' },
       window: { scrollTo() { assert.fail('The window is not the application scroll container') } },
       marketApi: { getIndicators: async params => {

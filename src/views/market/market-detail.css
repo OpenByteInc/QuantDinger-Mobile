@@ -11,7 +11,7 @@
 :deep(.van-nav-bar::after) { display: none; }
 :deep(.van-nav-bar__title) { font-size: 16px; font-weight: 600; }
 .loading { margin-top: 80px; color: var(--text-2); }
-.detail-page .hero { margin: 0 16px; padding: 24px 0 20px; border: 0; border-bottom: 1px solid var(--hairline); background: transparent; }
+.detail-page .hero { margin: 0 var(--page-gutter); padding: 24px 0 20px; border: 0; border-bottom: 1px solid var(--hairline); background: transparent; }
 .hero-main { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .hero-copy { min-width: 0; flex: 1; }
 .detail-page .hero-title { margin: 0 0 12px; color: var(--text); font: 600 22px/1.4 var(--font-sans); letter-spacing: normal; overflow-wrap: anywhere; }
@@ -33,10 +33,10 @@
 .hero-kpi .up, .perf-item .value.up, .curve-head .up { color: var(--up); }
 .hero-kpi .down, .perf-item .value.down, .curve-head .down { color: var(--down); }
 .hero-kpi .risk, .perf-item .value.risk { color: var(--text); }
-.indicator-preview { margin: 20px 16px 0; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-elevated-2); }
+.indicator-preview { margin: 20px var(--page-gutter) 0; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-elevated-2); }
 .indicator-preview img { display: block; width: 100%; max-height: 280px; aspect-ratio: 16/9; object-fit: contain; }
 .indicator-preview figcaption { padding: 8px 12px; border-top: 1px solid var(--border); color: var(--text-2); font-size: 11px; }
-.detail-page .card, .contract-section { margin: 0 16px; padding: 24px 0; border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; background: transparent; }
+.detail-page .card, .contract-section { margin: 0 var(--page-gutter); padding: 24px 0; border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; background: transparent; }
 .card-title { margin-bottom: 12px; color: var(--text); font-size: 15px; font-weight: 600; line-height: 1.5; }
 .desc { color: var(--text-2); font-size: 14px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
 .contract-title-row, .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
@@ -88,7 +88,7 @@
 .comment-head :deep(.van-rate) { flex-shrink: 0; }
 .comment .content { color: var(--text-2); font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .comment-time { display: block; margin-top: 8px; color: var(--text-2); font-size: 11px; }
-.footer-bar { position: fixed; z-index: 90; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: center; gap: 16px; padding: 12px 16px calc(12px + var(--safe-area-bottom, 0px)); border-top: 1px solid var(--border); background: var(--bg-elevated); }
+.footer-bar { position: fixed; z-index: 90; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: center; gap: 16px; padding: 12px var(--page-gutter) calc(12px + var(--safe-area-bottom, 0px)); border-top: 1px solid var(--border); background: var(--bg-elevated); }
 .price-line { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .price-label { color: var(--text-2); font-size: 11px; }
 .price-value { color: var(--accent-ink); font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }

@@ -219,10 +219,10 @@ export default {
 }
 
 .group {
-  margin: 16px;
+  margin: 16px var(--page-gutter);
 }
 
-.section-title { margin: 24px 16px 10px; font-size: 13px; font-weight: 500; color: var(--v2-muted); }
+.section-title { margin: 24px var(--page-gutter) 10px; font-size: 13px; font-weight: 500; color: var(--v2-muted); }
 .social-group { margin-top: 0; }
 
 .muted {
@@ -257,8 +257,8 @@ export default {
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: 12px;
-  margin-left: 16px;
-  margin-right: 16px;
+  margin-left: var(--page-gutter);
+  margin-right: var(--page-gutter);
 }
 :deep(.van-cell) {
   background: transparent;

@@ -3,7 +3,8 @@
 .ai-copilot-page .message-avatar{display:flex;align-items:center;justify-content:center;flex:0 0 26px;width:26px;height:26px;margin-top:8px;color:var(--text-2)}
 .ai-copilot-page .message-avatar img{width:100%;height:100%;object-fit:contain}
 .ai-copilot-page .message-row.user .message-avatar img{border-radius:50%;object-fit:cover}
-[data-theme="dark"] .ai-copilot-page .message-row.assistant .message-avatar img{filter:drop-shadow(0 0 1px #fff)}
+.ai-copilot-page .message-row.assistant .message-avatar img{filter:drop-shadow(0 0 .8px rgba(15,23,42,.82))}
+[data-theme="dark"] .ai-copilot-page .message-row.assistant .message-avatar img{filter:drop-shadow(0 0 .8px rgba(255,255,255,.78))}
 .ai-copilot-page .bubble-wrap{flex:1;max-width:calc(100% - 33px)}
 .ai-copilot-page .message-row.user .bubble-wrap{padding-left:0}
 .ai-copilot-page .bubble{padding:12px;overflow-wrap:anywhere}

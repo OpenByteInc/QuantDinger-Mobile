@@ -150,16 +150,19 @@ const goTab = (item) => {
   position: absolute;
   top: -4px;
   right: -6px;
-  min-width: 15px;
-  height: 15px;
-  display: grid;
-  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 0 3px;
   border: 2px solid var(--bg-elevated);
   border-radius: 999px;
   background: var(--down);
   color: #fff;
-  font-size: 8px;
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 600;
 }
 </style>
 

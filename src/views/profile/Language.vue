@@ -101,7 +101,7 @@ export default {
 }
 :deep(.van-cell) { background: transparent; color: var(--text); }
 :deep(.van-cell__title) { color: var(--text); }
-.settings-section { margin: 24px 16px 0; }
+.settings-section { margin: 24px var(--page-gutter) 0; }
 .settings-section h2 { margin: 0 0 8px; color: var(--text-2); font-size: 12px; font-weight: 500; }
 .language-section :deep(.van-cell-group--inset) { margin: 0; }
 .theme-section { margin-top: 26px; }

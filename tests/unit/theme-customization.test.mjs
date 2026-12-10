@@ -170,8 +170,9 @@ test('phone layouts use compact spacing without sparse metric cells', async () =
 
   assert.match(profile, /\.stats button \{[^}]*min-height: 44px/)
   assert.match(profile, /\.menu-list button \{[^}]*min-height: 52px/)
-  assert.match(chart, /\.signal-summary \{[^}]*min-height:44px;[^}]*margin:0 16px;/)
-  assert.match(tradePanel, /\.liquidity-snapshot \.depth-row \{[^}]*min-height: 23px;/)
+  assert.match(chart, /\.signal-summary \{[^}]*min-height:44px;[^}]*margin:0 var\(--page-gutter\);/)
+  assert.match(tradePanel, /\.liquidity-snapshot \.depth-side \{[^}]*grid-auto-rows: minmax\(16px, 1fr\);/)
+  assert.match(tradePanel, /\.liquidity-snapshot \.depth-row \{[^}]*grid-template-columns: minmax\(60px,\s*1fr\) minmax\(0,\s*1fr\);[^}]*min-height: 0;/)
   assert.match(strategyDetail, /\.metric-grid \{[^}]*grid-template-columns: repeat\(6, minmax\(0, 1fr\)\)/)
   assert.match(strategyDetail, /\.metric-grid article:nth-child\(-n\+2\) \{[^}]*grid-column: span 3;[^}]*border-bottom: 1px solid var\(--border\)/)
 })

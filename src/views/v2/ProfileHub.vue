@@ -80,7 +80,7 @@ function handleMenu(item){router.push(item.path)} function formatNumber(v){retur
 <style scoped>
 .profile-page.profile-page {
   width: 100%; max-width: 520px; min-height: 100%; margin: 0 auto;
-  padding: var(--safe-area-top, 0px) 16px 32px;
+  padding: var(--safe-area-top, 0px) var(--page-gutter) 32px;
   background: var(--v2-surface); color: var(--v2-text); font-family: var(--font-sans);
 }
 .profile-actions { display: flex; align-items: center; gap: 4px; }
@@ -124,5 +124,5 @@ function handleMenu(item){router.push(item.path)} function formatNumber(v){retur
 .profile-page .logout-button { height: 44px; margin-top: 24px; border: 1px solid var(--v2-line); border-radius: 10px; background: transparent; color: var(--v2-muted); font-size: 14px; font-weight: 400; }
 .profile-page button:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: -2px; }
 .menu-list button:active, .account:active { background: var(--v2-surface-2); }
-@media (max-width: 360px) { .profile-page.profile-page { padding-inline: 12px; } .identity { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; } .identity-avatar, .identity img { width: 48px; height: 48px; } .identity h1 { font-size: 18px; } .stats strong { font-size: 20px; } .menu-list button { gap: 8px; } }
+@media (max-width: 360px) { .identity { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; } .identity-avatar, .identity img { width: 48px; height: 48px; } .identity h1 { font-size: 18px; } .stats strong { font-size: 20px; } .menu-list button { gap: 8px; } }
 </style>

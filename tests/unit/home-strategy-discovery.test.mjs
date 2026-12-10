@@ -10,7 +10,7 @@ const script = source.match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^i
 function home(items) {
   const environment = {
     computed, ref, rankStrategies,
-    defineOptions() {}, onActivated() {}, watch() {},
+    defineOptions() {}, onActivated() {}, onDeactivated() {}, onBeforeUnmount() {}, watch() {},
     useI18n: () => ({ t: key => key, locale: ref('en-US') }),
     useRouter: () => ({})
   }

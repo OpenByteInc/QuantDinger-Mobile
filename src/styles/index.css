@@ -96,7 +96,8 @@
   --down-color: var(--down);
   --safe-area-top: env(safe-area-inset-top);
   --safe-area-bottom: env(safe-area-inset-bottom);
-  --page-gutter: 16px;
+  --page-gutter: 12px;
+  --van-cell-group-inset-padding: 0 var(--page-gutter);
   /* Share the desktop workspace stack, including explicit CJK sans fallbacks. */
   --font-sans: 'SF Pro Text', 'Segoe UI Variable Text', Inter, 'HarmonyOS Sans SC', MiSans, 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans CJK SC', 'Hiragino Sans GB', 'Helvetica Neue', Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
   --font-display: var(--font-sans);
@@ -252,7 +253,7 @@ body {
   -webkit-overflow-scrolling: touch;
 }
 
-.page-content { padding: 16px; }
+.page-content { padding: 16px var(--page-gutter); }
 .text-up { color: var(--up) !important; }
 .text-down { color: var(--down) !important; }
 .text-muted { color: var(--text-3); }
@@ -578,7 +579,7 @@ textarea {
   box-shadow: var(--shadow-card);
 }
 
-.qd-section { padding: 0 16px; }
+.qd-section { padding: 0 var(--page-gutter); }
 
 .qd-section-title {
   padding: 0 4px;

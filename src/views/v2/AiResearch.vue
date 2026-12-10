@@ -27,7 +27,7 @@ onBeforeUnmount(unwatchViewport)
   min-height: 0;
   max-width: 520px;
   margin: 0 auto;
-  padding: var(--safe-area-top, 0px) 16px 12px;
+  padding: var(--safe-area-top, 0px) var(--page-gutter) 12px;
   font-family: var(--font-sans);
   color: var(--v2-text);
   background: var(--v2-surface);
@@ -194,7 +194,7 @@ onBeforeUnmount(unwatchViewport)
 .research-shell :deep(.message-row.user .bubble) { background: var(--accent-softer); color: var(--v2-text); box-shadow: none; }
 .research-shell :deep(.message-row.user .markdown-body) { color: inherit; }
 @media (max-width: 360px) {
-  .research-shell { padding-inline: 12px; }
+
   .research-shell :deep(.welcome-intro) { gap: 10px; }
   .research-shell :deep(.welcome-intro .quant-cat) { width: 44px; flex-basis: 44px; }
   .research-shell :deep(.welcome-title-row h2) { font-size: 20px; }

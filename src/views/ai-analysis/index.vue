@@ -99,7 +99,7 @@ export default {
     margin: 0 auto;
     border-inline: 1px solid var(--v2-line, var(--border));
   }
-  .report-wrap { margin: 8px 28px; }
+  .report-wrap { margin: 8px var(--page-gutter); }
   :deep(.van-nav-bar--fixed) { left: 50%; width: min(100%, 880px); transform: translateX(-50%); }
 }
 </style>

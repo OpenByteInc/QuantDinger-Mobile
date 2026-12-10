@@ -30,7 +30,7 @@ html[data-theme] {
 html[data-theme='dark'] {
   --accent-light: color-mix(in srgb, var(--accent) 65%, #fff);
 }
-.v2-page { min-height: 100%; padding: calc(20px + var(--safe-area-top)) 16px 32px; background: var(--v2-bg); color: var(--v2-text); }
+.v2-page { min-height: 100%; padding: calc(20px + var(--safe-area-top)) var(--page-gutter) 32px; background: var(--v2-bg); color: var(--v2-text); }
 .v2-card { border: 1px solid var(--v2-line); border-radius: 2px; background: transparent; box-shadow: none; }
 .v2-title { margin: 0; color: var(--v2-text); font-size: var(--type-title); font-weight: 680; line-height: 1.12; letter-spacing: -.025em; }
 .v2-subtitle { margin: 8px 0 0; color: var(--v2-muted); font-size: 14px; line-height: 1.5; }

@@ -3,7 +3,7 @@
   --muted: var(--v2-muted);
   --hairline: var(--v2-line);
   width: 100%; max-width: 520px; min-width: 0; margin: 0 auto;
-  padding: var(--safe-area-top, 0px) 16px 24px;
+  padding: var(--safe-area-top, 0px) var(--page-gutter) 24px;
   background: var(--v2-surface); color: var(--ink); font-family: var(--font-sans);
 }
 .strategy-page button { color: inherit; cursor: pointer; }
@@ -109,7 +109,7 @@
 .strategy-page .down { color: var(--v2-red) !important; }
 .risk-value { color: var(--v2-orange); }
 @media (max-width: 360px) {
-  .strategy-page { padding-inline: 12px; }
+
   .market-quote { padding-inline: 8px; }
   .spotlight-content { padding: 12px; }
   .spotlight-metrics { gap: 8px; }

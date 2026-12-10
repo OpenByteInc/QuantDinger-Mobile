@@ -8,6 +8,7 @@ import audit from '../../src/locales/audit.js'
 import {buildOAuthStartUrl} from '../../src/utils/oauthUrl.js'
 import {balanceIssue,localizedBalanceIssue} from '../../src/utils/balanceIssue.js'
 import exchangeAccountErrors from '../../src/locales/exchange-account-errors.js'
+import { progressiveRefresh } from '../../src/utils/progressiveRefresh.js'
 
 const form={amount:'100',sell_quantity:'',price:'65000',leverage:'5',order_type:'market',margin_mode:'cross',tp_price:'70000',sl_price:'60000'}
 const order=overrides=>buildOrder({credentialId:7,symbol:'BTC/USDT',marketType:'swap',form,side:'buy',...overrides})
@@ -111,12 +112,13 @@ test('all mobile audit copy is translated in all five languages',()=>{
 function loadPanel(api,dialog=async()=>{}){
  api={getPositionHistory:async()=>({data:{supported:true,positions:[]}}),getPositionProtection:async()=>({data:{supported:true,orders:[]}}),updatePositionProtection:async()=>({data:{}}),...api}
  const source=readFileSync(new URL('../../src/components/ChartTradePanel.vue',import.meta.url),'utf8').split('<script>')[1].split('</script>')[0].replace(/^import .*$/gm,'').replace('export default','return')
- const components={AppPagination:{},TradeOptionPicker:{}}
- const script='const {AppPagination,TradeOptionPicker}=components;'+source
+ const components={AppPagination:{},TradeOptionPicker:{},progressiveRefresh}
+ const script='const {AppPagination,TradeOptionPicker,progressiveRefresh}=components;'+source
  const store={selectedCredentialId:7,marketType:'swap',balance:null,history:[],positions:[],setBalance(value){this.balance=value},setHistory(value){this.history=value},setPositions(value){this.positions=value}}
  const options=new Function('quickTradeApi','showConfirmDialog','showToast','ExchangeLogo','StockTradePanel','ForthrightFuturesPanel','buildOrder','validateOrder','tradeProductFields','OPEN_ORDER_STATUSES','balanceIssue','localizedBalanceIssue','components',script)(api,dialog,()=>{},null,null,null,buildOrder,validateOrder,tradeProductFields,OPEN_ORDER_STATUSES,balanceIssue,localizedBalanceIssue,components)
  const vm={...options.data(),quickTradeStore:store,selectedCredentialId:7,selectedCredential:{id:7,name:'Gate'},selectedCredentialLabel:'Gate',isCrypto:true,normalizedSymbol:'BTC/USDT',marketType:'swap',livePrice:65000,$t:key=>key,$te:()=>true,form:{...form},$emit:()=>{}}
  for(const [name,method] of Object.entries(options.methods))vm[name]=method.bind(vm)
+ vm.schedulePostTradeRefresh=()=>{}
  Object.defineProperty(vm,'activeBalanceAvailable',{get:()=>Number(store.balance?.available||0)})
  Object.defineProperty(vm,'sellQuantity',{get:()=>options.computed.sellQuantity.call(vm)})
  Object.defineProperty(vm,'positions',{get:()=>store.positions})
@@ -195,6 +197,28 @@ test('balance account issues support active market legs and all mobile locales',
 test('quick trade submits immediately without opening a confirmation dialog',async()=>{
  let calls=0,dialogs=0;const panel=loadPanel({placeOrder:async()=>calls++},async()=>{dialogs++;throw 'cancel'})
  panel.balanceReady=true;panel.quickTradeStore.balance={available:500};await panel.submitOrder('buy');assert.equal(calls,1);assert.equal(dialogs,0);assert.equal(panel.submitting,false)
+})
+
+test('order acknowledgement releases submit state before a slow account refresh completes',async()=>{
+ let finishRefresh,started=false
+ const panel=loadPanel({placeOrder:async()=>({data:{status:'submitted'}})})
+ panel.balanceReady=true;panel.quickTradeStore.balance={available:500}
+ panel.refreshTradeData=()=>{started=true;return new Promise(resolve=>{finishRefresh=resolve})}
+ await panel.submitOrder('buy')
+ assert.equal(started,true);assert.equal(panel.submitting,false)
+ finishRefresh()
+})
+
+test('only a fresh order book from the current execution context can size a market order',async()=>{
+ for(const condition of ['fresh','stale','other-account','future']){
+  let sent
+  const panel=loadPanel({placeOrder:async payload=>{sent=payload;return {data:{status:'submitted'}}}})
+  panel.balanceReady=true;panel.quickTradeStore.balance={available:500};panel.refreshTradeData=async()=>{}
+  panel.orderBook={mid:65001};panel.orderBookReceivedAt=Date.now()+(condition==='future'?10000:condition==='stale'?-6000:-100)
+  panel.orderBookContextKey=condition==='other-account'?'other':panel.orderBookFeedContext().contextKey
+  await panel.submitOrder('buy')
+  assert.equal(sent.reference_price,condition==='fresh'?65001:undefined,condition)
+ }
 })
 
 test('background account refresh retains displayed values but blocks orders after a balance failure',async()=>{

@@ -474,7 +474,7 @@ import { getOAuthRedirectUri } from '@/utils/oauthRedirect'
 import { buildOAuthStartUrl } from '@/utils/oauthUrl'
 import { authErrorMessage } from '@/utils/authError'
 import { getLegal } from '@/constants/legal'
-import logoUrl from '@/assets/slogo.png'
+import logoUrl from '@/assets/brand-mark.png'
 
 /** Normalize backend variants for Turnstile (PC / mobile API parity). */
 function parseTurnstileConfig(raw) {
@@ -585,7 +585,7 @@ export default {
       oauthLoading: false,
       showPassword: false,
       rememberMe: true,
-      agreeTerms: false,
+      agreeTerms: true,
       loading: false,
       sendingCodeType: '',
       codeCountdowns: {
@@ -737,7 +737,7 @@ export default {
       this.mode = mode
       this.showPassword = false
       if (mode === 'login' || mode === 'register') {
-        this.agreeTerms = false
+        this.agreeTerms = mode === 'login'
       }
       this.$nextTick(() => this.renderTurnstileIfNeeded())
     },
@@ -1338,14 +1338,15 @@ export default {
 <style scoped>
 .login-page {
   height: 100dvh; min-height: 100%; overflow-y: auto; box-sizing: border-box;
-  padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(32px + env(safe-area-inset-bottom, 0px));
+  padding: calc(24px + env(safe-area-inset-top, 0px)) var(--page-gutter) calc(32px + env(safe-area-inset-bottom, 0px));
   background: var(--bg); color: var(--text); font-family: var(--font-sans);
 }
 .login-shell { width: 100%; max-width: 440px; margin: 0 auto; }
 .login-header, .brand-lockup { display: flex; align-items: center; }
 .login-header { justify-content: space-between; gap: 12px; }
 .brand-lockup { min-width: 0; gap: 10px; }
-.logo-image { flex-shrink: 0; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 50%; background: var(--bg-elevated); object-fit: cover; }
+.logo-image { flex-shrink: 0; width: 40px; height: 40px; object-fit: contain; filter: drop-shadow(0 0 .8px rgba(15, 23, 42, .82)); }
+:global([data-theme='dark'] .login-page .logo-image) { filter: drop-shadow(0 0 .8px rgba(255, 255, 255, .78)); }
 .brand-copy { min-width: 0; }
 .brand-copy h1 { margin: 0; font-family: var(--font-display); font-size: 23px; line-height: 1.3; font-weight: 600; letter-spacing: -.02em; }
 .lang-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font-size: 12px; }
@@ -1431,7 +1432,7 @@ export default {
   .auth-panel { padding: 4px 24px 24px; }
 }
 @media (max-width: 360px) {
-  .login-page { padding-inline: 12px; }
+
   .brand-lockup { gap: 8px; }
   .brand-copy h1 { font-size: 20px; }
   .auth-panel { padding-inline: 14px; }
