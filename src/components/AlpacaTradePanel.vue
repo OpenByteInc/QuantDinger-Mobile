@@ -73,6 +73,7 @@ import TradeOptionPicker from './TradeOptionPicker.vue'
 import '@/styles/order-review.css'
 import {buildAlpacaOrder,validateAlpacaOrder} from '@/utils/alpacaOrder'
 import {stockSymbolsMatch,stockFillRows} from '@/utils/stockRecords'
+import { progressiveRefresh } from '@/utils/progressiveRefresh'
 const props=defineProps({symbol:{type:String,required:true},chartPrice:{type:Number,default:null},credentialId:{type:[Number,String],default:null},embedded:{type:Boolean,default:false}})
 const emit=defineEmits(['busy-change'])
 const {t,te}=useI18n(),route=useRoute(),router=useRouter()
@@ -99,7 +100,7 @@ const visibleOrders=computed(()=>(activeTab.value==='orders'?openOrders.value:or
 const orderInput=computed(()=>form.inputMode==='amount'?form.notional:form.quantity)
 const estimated=computed(()=>form.inputMode==='amount'?(Number(form.notional)>0?Number(form.notional):null):(Number(form.quantity)>0?Number(form.quantity)*Number(form.type==='limit'?form.price:props.chartPrice):null))
 const ACCOUNT_STORAGE_KEY='quantdinger.alpaca.credential_id'
-let sequence=0,accountSequence=0,timer,active=false
+let sequence=0,accountSequence=0,timer,active=false,lastContext=''
 function number(value,digits=2){return value==null||value===''||!Number.isFinite(Number(value))?'—':Number(value).toLocaleString(undefined,{maximumFractionDigits:digits})}
 function environment(item){return t(/paper/i.test(item?.api_key_hint||'')?'audit.paperMode':'audit.liveMode')}
 function orderStatus(status){const key=`account_ui.status.${status}`;return te(key)?t(key):status}
@@ -112,22 +113,30 @@ function orderPrice(item){const value=hasFilledPrice(item)?filledPrice(item):lim
 function selectAccount(item){selectedId.value=String(item.id);accountMenuOpen.value=false}
 function closeAccountMenu(event){if(accountMenuOpen.value&&!accountSelectEl.value?.contains(event.target))accountMenuOpen.value=false}
 async function refresh(){
-  const token=++sequence;const id=Number(selectedId.value);ready.value=false;account.value=null;positions.value=[];orders.value=[];openOrders.value=[];error.value=''
+  const token=++sequence;const id=Number(selectedId.value);ready.value=false;error.value=''
+  if(lastContext!==context.value){account.value=null;positions.value=[];orders.value=[];openOrders.value=[];lastContext=context.value}
   if(!id){loading.value=false;return}loading.value=true
-  try{const params={credential_id:id};const result=await Promise.all([alpacaApi.account(params),alpacaApi.positions(params),alpacaApi.fills({...params,symbol:props.symbol,limit:100}),alpacaApi.orders({...params,status:'open',limit:500})]);if(token!==sequence)return;account.value=result[0].data;positions.value=result[1].data||[];orders.value=stockFillRows(result[2].data);openOrders.value=result[3].data||[];ready.value=true}
-  catch(e){if(token===sequence)error.value=e.localizedMessage||e.message||t('audit.loadFailed')}
-  finally{if(token===sequence)loading.value=false}
+  const params={credential_id:id},symbol=props.symbol,completed=new Set()
+  const reject=e=>{error.value=e.localizedMessage||e.message||t('audit.loadFailed')}
+  const apply=(key,target)=>response=>{target.value=response.data||(key==='account'?null:[]);completed.add(key);ready.value=completed.size===3&&Boolean(account.value)}
+  await progressiveRefresh([
+    {load:()=>alpacaApi.account({...params,symbol}),apply:apply('account',account),reject},
+    {load:()=>alpacaApi.positions(params),apply:apply('positions',positions),reject},
+    {load:()=>alpacaApi.orders({...params,status:'open',limit:500}),apply:apply('orders',openOrders),reject},
+    {load:()=>alpacaApi.fills({...params,symbol,limit:100}),apply:response=>{orders.value=stockFillRows(response.data)},reject}
+  ],()=>token===sequence)
+  if(token===sequence)loading.value=false
 }
 async function submit(){
   if(busy.value)return
   const key=context.value,payload=buildAlpacaOrder({credentialId:selectedId.value,symbol:props.symbol,side:form.side,form,referencePrice:props.chartPrice})
   const invalid=validateAlpacaOrder(payload,{account:account.value,positions:positions.value,openOrders:openOrders.value,price:props.chartPrice,ready:ready.value})
   if(invalid){showToast(t(invalid));return}busy.value=true
-  try{if(!await openReview(payload))return;if(key!==context.value||!active){showToast(t('audit.accountChanged'));return}const response=await alpacaApi.placeOrder(payload);const unconfirmed=['failed','dispatching'].includes(response?.data?.protection_status);showToast(t(unconfirmed?'quickTrade.protection.reviewRequired':'account_ui.submitted'));form.quantity='';form.notional='';activeTab.value='orders';await refresh();if(unconfirmed)error.value=t('quickTrade.protection.reviewRequired')}
-  catch(e){if(e?.message)error.value=e.localizedMessage||e.message}finally{busy.value=false}
+  try{if(!await openReview(payload))return;if(key!==context.value||!active){showToast(t('audit.accountChanged'));return}const response=await alpacaApi.placeOrder(payload);if(key!==context.value||!active)return;const unconfirmed=['failed','dispatching'].includes(response?.data?.protection_status);showToast(t(unconfirmed?'quickTrade.protection.reviewRequired':'account_ui.submitted'));form.quantity='';form.notional='';activeTab.value='orders';void refresh();if(unconfirmed)error.value=t('quickTrade.protection.reviewRequired')}
+  catch(e){if(key===context.value&&active&&e?.message)error.value=e.localizedMessage||e.message}finally{busy.value=false}
 }
 function prepareSell(item){form.side='sell';form.inputMode='quantity';form.quantity=String(item.quantity);form.notional='';form.type='market';activeTab.value='order'}
-async function cancel(item){if(busy.value)return;const key=context.value,id=Number(selectedId.value);busy.value=true;try{await showConfirmDialog({title:t('audit.cancelOrder'),message:`${t('audit.confirmCancel')}\n${item.symbol} · ${item.id}`});if(key!==context.value||!active)return;await alpacaApi.cancelOrder(item.id,{credential_id:id});await refresh()}catch(e){if(e?.message)error.value=e.localizedMessage||e.message}finally{busy.value=false}}
+async function cancel(item){if(busy.value)return;const key=context.value,id=Number(selectedId.value);busy.value=true;try{await showConfirmDialog({title:t('audit.cancelOrder'),message:`${t('audit.confirmCancel')}\n${item.symbol} · ${item.id}`});if(key!==context.value||!active)return;await alpacaApi.cancelOrder(item.id,{credential_id:id});if(key===context.value&&active)void refresh()}catch(e){if(key===context.value&&active&&e?.message)error.value=e.localizedMessage||e.message}finally{busy.value=false}}
 watch(context,async()=>{resolveReview(false);form.quantity='';form.notional='';form.price='';form.extendedHours=false;form.riskEnabled=false;form.tpPrice='';form.slPrice='';await refresh()})
 async function loadAccounts(){const token=++accountSequence;try{const res=await credentialsApi.list();if(token!==accountSequence)return;accounts.value=(res.data||[]).filter(x=>String(x.exchange_id||'').toLowerCase()==='alpaca');const candidates=[route.query.credential_id,localStorage.getItem(ACCOUNT_STORAGE_KEY),selectedId.value].map(value=>String(value||'')).filter(Boolean);const next=props.credentialId!=null?(accounts.value.some(x=>String(x.id)===String(props.credentialId))?String(props.credentialId):''):(candidates.find(value=>accounts.value.some(x=>String(x.id)===value))||String(accounts.value[0]?.id||''));if(selectedId.value===next)await refresh();else selectedId.value=next}catch(e){if(token===accountSequence){ready.value=false;account.value=null;error.value=e.localizedMessage||e.message}}}
 watch(()=>props.credentialId??route.query.credential_id,id=>{if(id&&accounts.value.some(x=>String(x.id)===String(id)))selectedId.value=String(id)})

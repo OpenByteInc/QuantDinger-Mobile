@@ -136,9 +136,10 @@
           <article v-for="item in visibleHistory" :key="item.id || `${item.symbol}-${item.created_at}`" class="history-item">
             <header><div><strong>{{ normalizeSymbol(item.symbol) }}</strong><span :class="historyTone(item)">{{ historySideText(item) }}</span></div><div><small>{{ statusText(item.status) }}</small><time>{{ formatTime(item.created_at) }}</time></div></header>
             <div class="history-metrics">
-              <span><small>{{ $t('chart_trade.fill_price') }}</small><b>{{ formatPrice(item.avg_fill_price || item.price) }}</b></span>
-              <span><small>{{ $t('chart_trade.filled_quantity') }}</small><b>{{ formatQuantity(item.filled_amount || item.requested_base_qty) }} {{ baseAsset }}</b></span>
-              <span><small>{{ $t('chart_trade.trade_value') }}</small><b>{{ formatNumber(item.amount || item.notional_usdt) }} {{ quoteAsset }}</b></span>
+              <span><small>{{ $t(activeTab==='orders'?'chart_trade.price':'chart_trade.fill_price') }}</small><b>{{ formatPrice(activeTab==='orders'?item.price:item.avg_fill_price) }}</b></span>
+              <span v-if="activeTab==='orders'"><small>{{ $t('chart_trade.size') }}</small><b>{{ formatQuantity(item.requested_base_qty) }} {{ baseAsset }}</b></span>
+              <span><small>{{ $t('chart_trade.filled_quantity') }}</small><b>{{ formatQuantity(item.filled_amount) }} {{ baseAsset }}</b></span>
+              <span><small>{{ $t('chart_trade.trade_value') }}</small><b>{{ formatNumber(Number(item.filled_amount||0)*Number(item.avg_fill_price||0)) }} {{ quoteAsset }}</b></span>
               <span><small>{{ $t('chart_trade.fee') }}</small><b>{{ tradeFeeText(item) }}</b></span>
               <span v-if="showRealizedPnl(item)"><small>{{ $t('chart_trade.realized_pnl') }}</small><b :class="Number(item.realized_pnl)>=0?'up':'down'">{{ formatSigned(item.realized_pnl) }} {{ quoteAsset }}</b></span>
             </div>
@@ -208,6 +209,8 @@ import { showConfirmDialog, showToast } from 'vant'
 import { credentialsApi, quickTradeApi } from '@/api'
 import { useCredentialsStore, useQuickTradeStore } from '@/stores'
 
+import { progressiveRefresh } from '@/utils/progressiveRefresh'
+
 const SUPPORTED_EXCHANGES = new Set(['binance', 'okx', 'bitget', 'bybit', 'gate', 'htx'])
 
 export default {
@@ -224,7 +227,10 @@ export default {
     return {
       positionHistory:[], positionHistorySupported:true, historyPageSize:5, tradeHistoryPage:1, positionHistoryPage:1, closeScope:'full', refreshing:false, dataError:'', orderError:'', balanceReady:false, requestId:0, contextKey:'',
       marketOrderConfirmations: {},
+      refreshContextVersion: 0,
+      appliedRefreshVersions: {},
       postTradeRefreshTimers: [],
+      orderBookReceivedAt: 0,
       credentialPickerOpen: false,
       protectionOpen: false,
       protectionLoading: false,
@@ -298,9 +304,10 @@ export default {
       return this.credentials.map((item) => ({ text: `${item.name || item.exchange_id} · ${String(item.exchange_id).toUpperCase()}`, value: item.id, exchange: item.exchange_id }))
     },
     marketType() { return this.quickTradeStore.marketType },
-    balance() { return this.quickTradeStore.balance },
-    positions() { return this.quickTradeStore.positions },
-    history() { return this.quickTradeStore.history },
+    accountDataCurrent() { return this.contextKey===JSON.stringify([this.selectedCredentialId,this.marketType,this.normalizedSymbol,this.product?.instrument_id||'',this.product?.product_type||'',this.product?.api_family||'']) },
+    balance() { return this.accountDataCurrent ? this.quickTradeStore.balance : null },
+    positions() { return this.accountDataCurrent ? this.quickTradeStore.positions : [] },
+    history() { return this.accountDataCurrent ? this.quickTradeStore.history : [] },
     openOrders() { return this.history.filter(row=>OPEN_ORDER_STATUSES.has(String(row.status).toLowerCase())&&!this.isMarketOrderPositionConfirmed(row)) },
     tradeHistoryPageCount() { return Math.max(1,Math.ceil(this.history.length/this.historyPageSize)) },
     positionHistoryPageCount() { return Math.max(1,Math.ceil(this.positionHistory.length/this.historyPageSize)) },
@@ -367,7 +374,7 @@ export default {
   },
   activated() { this.startPolling() },
   deactivated() { this.stopPolling() },
-  beforeUnmount() { this.stopPolling();this.clearPostTradeRefreshTimers();this.requestId++;this.orderBookRequestId++ },
+  beforeUnmount() { this.stopPolling();this.clearPostTradeRefreshTimers();this.refreshContextVersion=++this.requestId;this.orderBookRequestId++ },
   methods: {
     async openOrder(side) {
       if (!this.canOpenOrder || !['buy', 'sell'].includes(side)) return
@@ -426,7 +433,7 @@ export default {
     },
     schedulePostTradeRefresh() {
       this.clearPostTradeRefreshTimers()
-      this.postTradeRefreshTimers=[300,900,1800,3200].map(delay=>setTimeout(()=>{if(!document.hidden)this.refreshTradeData({freshPositions:true})},delay))
+      this.postTradeRefreshTimers=[300,900,1800,3200].map(delay=>setTimeout(()=>{if(!document.hidden)this.refreshTradeData({freshPositions:true,positionsOnly:true,confirmBalance:delay===3200})},delay))
     },
     applyRequestedAccount() {
       const requested=this.credentials.find(item=>String(item.id)===String(this.$route.query.credential_id))
@@ -489,45 +496,50 @@ export default {
       this.quickTradeStore.setExchangeId(exchangeId)
       this.$emit('context-change', { exchangeId, marketType: this.marketType })
     },
-    async refreshTradeData({ freshPositions = false } = {}) {
+    async refreshTradeData({ freshPositions = false, positionsOnly = false, confirmBalance = false } = {}) {
       const key=JSON.stringify([this.selectedCredentialId,this.marketType,this.normalizedSymbol,this.product?.instrument_id||'',this.product?.product_type||'',this.product?.api_family||''])
-      if(this.refreshing&&key===this.contextKey)return
+      if(this.refreshing&&key===this.contextKey&&!freshPositions)return
       const contextChanged=key!==this.contextKey
       const version=++this.requestId;this.contextKey=key
+      if(contextChanged){this.refreshContextVersion=version;this.appliedRefreshVersions={}}
       this.refreshing=true
-      let nextDataError=''
       if(contextChanged)this.dataError=''
       if(contextChanged){this.resetHistoryPagination();this.resetMarketOrderConfirmations();this.orderError='';this.balanceReady=false;this.dataSignatures={...this.dataSignatures,balance:'null',positions:'[]',history:'[]',positionHistory:'[]'};this.quickTradeStore.setBalance(null);this.quickTradeStore.setPositions([]);this.quickTradeStore.setHistory([]);this.positionHistory=[];this.positionHistorySupported=true}
       if(!this.selectedCredential||!this.isCrypto){this.refreshing=false;return}
       const product={...this.product,symbol:this.normalizedSymbol}
       const params={credential_id:this.selectedCredentialId,symbol:this.normalizedSymbol,market_type:this.marketType,limit:200}
-      const requests=[quickTradeApi.getBalance(this.selectedCredentialId,this.marketType,product),quickTradeApi.getHistory(params),quickTradeApi.getPosition({credentialId:this.selectedCredentialId,symbol:this.normalizedSymbol,marketType:this.marketType,product,refresh:freshPositions===true})]
-      if(this.marketType==='swap')requests.push(quickTradeApi.getPositionHistory(params))
-      const results=await Promise.allSettled(requests)
-      if(version!==this.requestId)return
-      if(results[0].status==='fulfilled'){
-        const data=results[0].value.data
-        const issue=balanceIssue(data,this.marketType)
-        if(issue){
-          this.updateStoreIfChanged('balance',null,value=>this.quickTradeStore.setBalance(value))
-          this.balanceReady=false
-          nextDataError=localizedBalanceIssue(issue,this.$t.bind(this),key=>this.$te?.(key)===true)
-        }else{
-          this.updateStoreIfChanged('balance',data,value=>this.quickTradeStore.setBalance(value))
-          this.balanceReady=true
-        }
+      const current=()=>key===this.contextKey&&version>=this.refreshContextVersion
+      const accept=name=>{
+        if(version<(this.appliedRefreshVersions[name]||0))return false
+        this.appliedRefreshVersions[name]=version
+        return true
       }
-      if(results[0].status==='rejected')this.balanceReady=false
-      if(results[2].status==='fulfilled')this.updateStoreIfChanged('positions',results[2].value.data,value=>this.quickTradeStore.setPositions(value))
-      if(results[1].status==='fulfilled'){
-        this.updateStoreIfChanged('history',results[1].value.data,value=>this.quickTradeStore.setHistory(value))
-        if(results[1].value.protectionAlerts?.length)this.orderError=this.$t('quickTrade.protection.reviewRequired')
-      }
-      this.pruneMarketOrderConfirmations()
-      if(this.marketType==='swap'&&results[3]?.status==='fulfilled'){this.positionHistorySupported=results[3].value.data.supported;const positions=results[3].value.data.positions;this.updateStoreIfChanged('positionHistory',positions,value=>{this.positionHistory=value})}
-      if(results.some(x=>x.status==='rejected'))nextDataError=this.$t('audit.loadFailed')
-      this.dataError=nextDataError
-      this.refreshing=false
+      let hadError=false
+      const failed=()=>{hadError=true;this.dataError=this.$t('audit.loadFailed')}
+      const jobs=[
+        {name:'balance',load:()=>quickTradeApi.getBalance(params.credential_id,params.market_type,product,freshPositions===true),apply:({data})=>{
+          const issue=balanceIssue(data,params.market_type)
+          this.updateStoreIfChanged('balance',issue?null:data,value=>this.quickTradeStore.setBalance(value))
+          this.balanceReady=!issue
+          if(issue){hadError=true;this.dataError=localizedBalanceIssue(issue,this.$t.bind(this),key=>this.$te?.(key)===true)}
+        },reject:()=>{this.balanceReady=false;failed()}},
+        {name:'history',load:()=>quickTradeApi.getHistory(params),apply:response=>{
+          this.updateStoreIfChanged('history',response.data,value=>this.quickTradeStore.setHistory(value))
+          if(response.protectionAlerts?.length)this.orderError=this.$t('quickTrade.protection.reviewRequired')
+          this.pruneMarketOrderConfirmations()
+        },reject:failed},
+        {name:'positions',load:()=>quickTradeApi.getPosition({credentialId:params.credential_id,symbol:params.symbol,marketType:params.market_type,product,refresh:freshPositions===true}),apply:({data})=>{
+          this.updateStoreIfChanged('positions',data,value=>this.quickTradeStore.setPositions(value))
+          this.pruneMarketOrderConfirmations()
+        },reject:failed}
+      ]
+      if(params.market_type==='swap')jobs.push({name:'positionHistory',load:()=>quickTradeApi.getPositionHistory(params),apply:({data})=>{
+        this.positionHistorySupported=data.supported
+        this.updateStoreIfChanged('positionHistory',data.positions,value=>{this.positionHistory=value})
+      },reject:failed})
+      const activeJobs=positionsOnly?jobs.filter(job=>job.name==='positions'||(confirmBalance&&job.name==='balance')):jobs
+      await progressiveRefresh(activeJobs,current,accept)
+      if(current()&&version===this.requestId){this.refreshing=false;if(!hadError)this.dataError=''}
     },
     orderBookFeedContext() {
       const exchangeId=String(this.selectedCredential?.exchange_id||this.product?.exchange_id||'').toLowerCase()
@@ -539,7 +551,7 @@ export default {
       this.orderBookContractMultiplier=multiplier
       return true
     },
-    applyOrderBookSnapshot(payload) {
+    applyOrderBookSnapshot(payload, receivedAt = Date.now()) {
       if(!payload||!Array.isArray(payload.bids)||!Array.isArray(payload.asks))return
       this.captureOrderBookMetadata(payload)
       const {exchangeId}=this.orderBookFeedContext()
@@ -547,6 +559,7 @@ export default {
         ? normalizeContractOrderBook(payload,this.orderBookContractMultiplier)
         : payload
       const compact={...normalized,bids:normalized.bids.slice(0,10),asks:normalized.asks.slice(0,10)}
+      this.orderBookReceivedAt=receivedAt
       const signature=this.stableDataSignature(compact)
       if(this.dataSignatures.orderBook!==signature){this.dataSignatures={...this.dataSignatures,orderBook:signature};this.orderBook=compact}
       this.orderBookError=false
@@ -568,7 +581,7 @@ export default {
         const payload=response?.data?.data||response?.data
         if(!payload||!Array.isArray(payload.bids)||!Array.isArray(payload.asks))throw new Error('INVALID_ORDER_BOOK')
         const metadataChanged=this.captureOrderBookMetadata(payload)
-        if(metadataChanged&&this.orderBook)this.applyOrderBookSnapshot(this.orderBook)
+        if(metadataChanged&&this.orderBook)this.applyOrderBookSnapshot(this.orderBook,this.orderBookReceivedAt)
         if(this.orderBookStreamStatus!=='live'||this.orderBookUsingRestFallback||!this.orderBook)this.applyOrderBookSnapshot(payload)
       }catch{
         if(version===this.orderBookRequestId&&(!this.orderBook||this.orderBookUsingRestFallback))this.orderBookError=true
@@ -625,6 +638,12 @@ export default {
       this.orderError=''
       let payload
       try { payload=buildOrder({credentialId:this.selectedCredentialId,symbol:this.normalizedSymbol,marketType:this.marketType,form:this.form,side,product:this.product,exchangeId:this.selectedCredential?.exchange_id}) } catch(error) { this.orderError=this.$t(error.message);return }
+      const reference=Number(this.orderBook?.mid||0)
+      const referenceAge=Date.now()-this.orderBookReceivedAt
+      if(payload.order_type==='market'&&reference>0&&referenceAge>=0&&referenceAge<5000&&this.orderBookContextKey===this.orderBookFeedContext().contextKey){
+        payload.reference_price=reference
+        payload.reference_price_at_ms=this.orderBookReceivedAt
+      }
       const available=this.availableForSide(side)
       const error=validateOrder(payload,{available,price:this.livePrice,balanceReady:this.balanceReady})
       if(error){showToast(this.$t(error));return}
@@ -634,6 +653,7 @@ export default {
         if(key!==this.contextKey){showToast(this.$t('audit.accountChanged'));return}
         const positionSide=side==='buy'?'long':'short',baselineSize=this.positionSizeForSide(positionSide)
         const response=await quickTradeApi.placeOrder(payload)
+        if(key!==this.contextKey)return
         const tradeId=response?.data?.trade_id||response?.data?.id
         if(this.marketType==='swap'&&payload.order_type==='market'&&tradeId)this.rememberMarketOrderConfirmation(tradeId,positionSide,baselineSize,'increase')
         if(['failed','dispatching'].includes(response?.data?.protection_status)) {
@@ -642,8 +662,8 @@ export default {
         } else if(response?.data?.protection_status==='pending_fill') {
           showToast(this.$t('quickTrade.protection.pendingFill'))
         } else showToast({message:this.$t('chart_trade.order_success'),type:'success'})
-        this.clearSpotInputs();await this.refreshTradeData({freshPositions:true});if(payload.order_type==='market')this.schedulePostTradeRefresh();this.activeTab='positions'
-      } catch(error) { if(error!=='cancel'&&error!=='close'&&error?.message)this.orderError=error.localizedMessage||error.message }
+        this.clearSpotInputs();void this.refreshTradeData({freshPositions:true});if(payload.order_type==='market')this.schedulePostTradeRefresh();this.activeTab='positions'
+      } catch(error) { if(key===this.contextKey&&error!=='cancel'&&error!=='close'&&error?.message)this.orderError=error.localizedMessage||error.message }
       finally {this.submitting=false}
     },
     prepareClose(position,orderType='market') {
@@ -713,7 +733,7 @@ export default {
         const tradeId=closeData.trade_id||closeData.id
         if(payload.order_type==='market'&&tradeId)this.rememberMarketOrderConfirmation(tradeId,payload.position_side,baselineSize,'decrease')
         showToast(this.$t('chart_trade.close_success'))
-        await this.refreshTradeData({freshPositions:true})
+        void this.refreshTradeData({freshPositions:true})
         if(payload.order_type==='market')this.schedulePostTradeRefresh()
         return true
       }
@@ -721,8 +741,9 @@ export default {
     },
     async cancelOrder(item) {
       if(this.submitting)return
+      const key=this.contextKey
       this.submitting=true
-      try{await showConfirmDialog({title:this.$t('audit.cancelOrder'),message:this.$t('audit.confirmCancel')+'\n'+item.symbol+' · '+item.id});await quickTradeApi.cancelOrder(item.id);await this.refreshTradeData()}catch(error){if(error?.message)this.dataError=error.message}finally{this.submitting=false}
+      try{await showConfirmDialog({title:this.$t('audit.cancelOrder'),message:this.$t('audit.confirmCancel')+'\n'+item.symbol+' · '+item.id});if(key!==this.contextKey)return;await quickTradeApi.cancelOrder(item.id);if(key===this.contextKey)void this.refreshTradeData({freshPositions:true})}catch(error){if(key===this.contextKey&&error?.message)this.dataError=error.message}finally{this.submitting=false}
     },
     async openProtection(position) {
       this.protectionPosition=position;this.protectionOpen=true;this.protectionPrice='';this.protectionKind='tp';this.protectionLoading=true
@@ -759,7 +780,7 @@ export default {
     positionSide(value) { return ['sell','short'].includes(String(value).toLowerCase())?'short':'long' },
     historySideText(item) {
       if(item?.is_close)return this.$t(String(item.close_side).toLowerCase()==='short'?'chart_trade.close_short':'chart_trade.close_long')
-      if(item?.market_type==='spot')return this.$t(String(item.side).toLowerCase()==='buy'?'chart_trade.buy':'chart_trade.sell')
+      if(item?.market_type==='spot'||item?.position_effect==='unknown')return this.$t(String(item.side).toLowerCase()==='buy'?'chart_trade.buy':'chart_trade.sell')
       return this.sideText(item?.side)
     },
     historyTone(item) {

@@ -112,10 +112,11 @@
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AssetLogo from '@/components/AssetLogo.vue'
-import { computed, onActivated, ref, watch } from 'vue'
+import { computed, onActivated, onDeactivated, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { globalMarketApi, marketApi, strategyApi, watchlistApi } from '@/api'
+import { getBaseUrl, globalMarketApi, marketApi, strategyApi, watchlistApi } from '@/api'
+import { startWatchlistQuoteStream } from '@/utils/watchlistQuoteStream'
 import { homePortfolioGroups } from '@/utils/homePortfolio'
 import { rankStrategies } from '@/utils/strategyDisplay'
 import { formatFuturesPrice } from '@/utils/futuresPricePrecision'
@@ -185,6 +186,11 @@ const indicesUpdatedLabel = computed(() => {
 })
 
 onActivated(loadData)
+let stopQuoteStream
+let watchlistVersion = 0
+function stopQuotes() { watchlistVersion++; stopQuoteStream?.(); stopQuoteStream = null }
+onDeactivated(stopQuotes)
+onBeforeUnmount(stopQuotes)
 watch(watchlistPageCount, count => { if (watchlistPage.value > count) watchlistPage.value = count })
 
 function selectPreference(value) { preference.value = value }
@@ -230,18 +236,29 @@ async function loadGlobalIndices() {
   } catch {} finally { indicesLoading.value = false }
 }
 async function loadWatchlist() {
+  stopQuotes()
+  const version = watchlistVersion
   watchlistLoading.value = true
   watchlistFailed.value = false
   try {
-    watchlist.value = (await watchlistApi.getList()).data || []
+    const list = (await watchlistApi.getList()).data || []
+    if (version !== watchlistVersion) return
+    watchlist.value = list
     if (watchlist.value.length) {
-      try { quotes.value = (await watchlistApi.getPrices()).data || [] } catch { quotes.value = [] }
+      stopQuoteStream = startWatchlistQuoteStream({
+        initialRows: quotes.value.filter(quote => list.some(item => String(item.asset_id) === String(quote.asset_id))),
+        url: () => `${getBaseUrl().replace(/\/$/, '')}/api/market/watchlist/stream`,
+        headers: () => { const token = localStorage.getItem('token'); return token ? { Authorization: `Bearer ${token}` } : {} },
+        snapshot: async () => (await watchlistApi.getPrices()).data || [],
+        onQuotes: rows => { if (version === watchlistVersion && rows.length) quotes.value = rows }
+      })
     } else quotes.value = []
   } catch {
+    if (version !== watchlistVersion) return
     watchlistFailed.value = true
     watchlist.value = []
     quotes.value = []
-  } finally { watchlistLoading.value = false }
+  } finally { if (version === watchlistVersion) watchlistLoading.value = false }
 }
 
 function readSession(key) { try { return JSON.parse(sessionStorage.getItem(key) || 'null') } catch { return null } }

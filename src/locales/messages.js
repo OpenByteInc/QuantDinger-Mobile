@@ -1,4 +1,5 @@
 import dingerMessages from './dinger-chart.js'
+import manualOrderMessages from './manual-order.js'
 import creditTopup from './credit-topup.js'
 import forthrightMessages from './forthright.js'
 import zhCN from './zh-CN.js'
@@ -84,6 +85,7 @@ const buildLocale = (base, locale) => {
     market_design: marketDesign[locale]
   })
   result = mergeLocale(result, expandKeys(reviewChat[locale]))
+  result = mergeLocale(result, expandKeys(manualOrderMessages[locale]))
   result = mergeLocale(result, expandKeys(strategyRuntime[locale]))
   result = mergeLocale(result, expandKeys(mobileParity[locale]))
   result = mergeLocale(result, expandKeys(strategyLaunch[locale]))

@@ -3,7 +3,7 @@
     <van-nav-bar fixed placeholder safe-area-inset-top :title="t('profile_detail.details')" left-arrow @click-left="router.back()"><template #right><button class="text-button" :disabled="loading || busy" @click="refresh">{{ t('profile_detail.refresh') }}</button></template></van-nav-bar>
     <div class="detail-content">
       <header v-if="credential" class="account-heading"><ExchangeLogo :exchange="credential.exchange_id" :size="36"/><div><h1>{{ credential.name || brand }}</h1><p>{{ brand }} · {{ environment }}</p></div></header>
-      <ForthrightUnlock v-if="credential?.exchange_id === 'forthright'" :credential-id="id" />
+      <ForthrightUnlock v-if="credential?.exchange_id === 'forthright'" :credential-id="id" :refresh-version="authorizationRefresh" />
       <p class="section-note">{{ t('profile_detail.allAccounts') }}<span v-if="isStockBroker"> · {{ account?.currency || 'USD' }}</span></p>
       <van-loading v-if="loading && !backgroundRefreshing" class="inline-loading"/>
       <div v-if="errors.length" class="account-errors" role="alert"><b>{{ t('profile_detail.partial') }}</b><p v-for="(error,index) in errors" :key="index">{{ error }}</p><button class="text-button" :disabled="loading" @click="refresh">{{ t('profile_detail.refresh') }}</button></div>
@@ -52,6 +52,7 @@ const {t,te,locale}=useI18n(),route=useRoute(),router=useRouter()
 const credential=ref(null),account=ref(null),balances=ref({}),positions=ref([]),orders=ref([]),history=ref([]),errors=ref([]),updated=ref(null)
 const positionCount=ref(null),recentFills=ref(null)
 const loading=ref(false),backgroundRefreshing=ref(false),busy=ref(false),activeTab=ref('overview'),marketFilter=ref('all'),visibleCount=ref(20)
+const authorizationRefresh=ref(0)
 let sequence=0,alive=true
 const id=computed(()=>Number(route.params.id)),isAlpaca=computed(()=>credential.value?.exchange_id==='alpaca')
 const isDirectBroker=computed(()=>isDirectOpenApiBroker(credential.value?.exchange_id)),isStockBroker=computed(()=>stockBroker(credential.value?.exchange_id))
@@ -128,7 +129,7 @@ async function refresh(background=false){
       }
     })
     if(results.some(r=>r.status==='fulfilled'))updated.value=Date.now()
-  }catch(e){if(token===sequence)errors.value=[e.localizedMessage||e.message]}finally{if(token===sequence)loading.value=false}
+  }catch(e){if(token===sequence)errors.value=[e.localizedMessage||e.message]}finally{if(token===sequence){loading.value=false;authorizationRefresh.value++}}
 }
 async function cancel(row){if(busy.value||!canCancelAccountOrder(row))return;const credentialId=id.value;busy.value=true;try{await showConfirmDialog({title:t('audit.cancelOrder'),message:`${t('audit.confirmCancel')}\n${credential.value.name||brand.value} · ${row.symbol}\n${row.id}`});if(!alive||id.value!==credentialId)return;if(isDirectBroker.value)await brokerApi.cancelOrder(credential.value.exchange_id,credentialId,row.id);else await alpacaApi.cancelOrder(row.id,{credential_id:credentialId});showToast(t('account_ui.submitted'));await refresh()}catch(e){if(e?.message)showToast(e.localizedMessage||e.message)}finally{busy.value=false}}
 async function closePosition(row){

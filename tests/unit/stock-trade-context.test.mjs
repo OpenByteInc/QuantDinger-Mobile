@@ -188,6 +188,61 @@ test('late history from another account cannot replace current records', async (
   assert.deepEqual(vm.history,[{id:'current'}])
 })
 
+test('slow history does not block trading or release an in-flight command lock',async()=>{
+  const vm=panel();vm.tradeContext='18:HKStock:03690'
+  let finish
+  vm.request=()=>new Promise(resolve=>{finish=resolve})
+  const pending=vm.loadHistory()
+  assert.equal(vm.busy,false)
+  assert.equal(vm.historyLoading,true)
+  vm.busy=true
+  finish({data:[]})
+  await pending
+  assert.equal(vm.busy,true)
+  assert.equal(vm.historyLoading,false)
+})
+
+test('late history cannot clear the new account loading state',async()=>{
+  const vm=panel();vm.tradeContext='18:HKStock:03690'
+  const requests=[]
+  vm.request=()=>new Promise(resolve=>requests.push(resolve))
+  const first=vm.loadHistory()
+  vm.tradeContext='20:HKStock:03690'
+  const second=vm.loadHistory()
+  requests[0]({data:[]})
+  await first
+  assert.equal(vm.historyLoading,true)
+  requests[1]({data:[]})
+  await second
+  assert.equal(vm.historyLoading,false)
+})
+
+test('late stock order responses preserve the newly selected account form',async()=>{
+  const vm=panel()
+  Object.assign(vm,{market:'USStock',symbol:'AAPL',displaySymbol:'AAPL',tradeContext:'18:USStock:AAPL',canSubmit:true,
+    selectedCredential:{id:18,exchange_id:'tiger'},currency:'USD',chartPrice:100})
+  vm.form={inputMode:'quantity',quantity:1,orderType:'limit',price:100}
+  vm.validateOrder=()=>''
+  let acknowledge,refreshed=0
+  brokerApi.placeOrder=()=>new Promise(resolve=>{acknowledge=resolve})
+  vm.refresh=()=>{refreshed++}
+  try {
+    const pending=vm.submit('buy')
+    vm.resolveReview(true)
+    await Promise.resolve()
+    vm.selectedCredential={id:20,exchange_id:'tiger'}
+    vm.tradeContext='20:USStock:AAPL'
+    vm.form.quantity=7
+    vm.error='new account message'
+    acknowledge({data:{protection_status:'failed'}})
+    await pending
+    assert.equal(vm.form.quantity,7)
+    assert.equal(vm.error,'new account message')
+    assert.equal(vm.busy,false)
+    assert.equal(refreshed,1)
+  } finally { delete brokerApi.placeOrder }
+})
+
 test('slow responses from the previous account cannot overwrite the selected account', async () => {
   const vm = panel()
   vm.selectedCredential = { id: 18, exchange_id: 'forthright' }

@@ -3,19 +3,130 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
 
-test('mobile restores saved authorization from the broker API response envelope', async () => {
-  const source = fs.readFileSync(new URL('../../src/components/ForthrightUnlock.vue', import.meta.url), 'utf8')
+const source = fs.readFileSync(new URL('../../src/components/ForthrightUnlock.vue', import.meta.url), 'utf8')
+const response = state => ({ code: 1, data: { state } })
+function setup(api) {
   const script = source.match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '')
+  const props = { credentialId: 18, refreshVersion: 0 }, watchers = []
+  let teardown, poll, stopped = false
   const scope = {
-    ref: value => ({ value }), watch: () => {},
-    defineProps: () => ({ credentialId: 18 }), useI18n: () => ({ t: key => key }),
-    brokerApi: { authorization: async id => {
-      assert.equal(id, 18)
-      return { code: 1, data: { state: 'verified' } }
-    }, unlock: () => { throw new Error('must not unlock on page load') } }
+    ref: value => ({ value }), watch: (read, callback) => watchers.push(callback),
+    defineProps: () => props, useI18n: () => ({ t: key => key }), brokerApi: api,
+    startVisiblePolling: (refresh, options) => { poll = { refresh, ...options }; return () => { stopped = true } },
+    onBeforeUnmount: callback => { teardown = callback }
   }
-  vm.runInNewContext(script + '\nresult = { restore, phase, busy }', scope)
-  await scope.result.restore()
-  assert.equal(scope.result.phase.value, 'unlocked')
-  assert.equal(scope.result.busy.value, false)
+  vm.runInNewContext(script + '\nresult = { restore, unlock, phase, code, message, busy, checking, root }', scope)
+  return { ...scope.result, props, watchers, poll, teardown: () => teardown(), stopped: () => stopped }
+}
+
+test('mobile restores historical verification and polls the new SMS requirement without unlocking', async () => {
+  let latest = 'verified'
+  const state = setup({ authorization: async id => {
+    assert.equal(id, 18)
+    return response(latest)
+  }, unlock: () => assert.fail('A status read must not unlock') })
+  await state.restore()
+  assert.equal(state.phase.value, 'unlocked')
+  latest = 'needs_sms'
+  await state.poll.refresh()
+  assert.equal(state.phase.value, 'verify')
+  state.code.value = '1234'
+  await state.poll.refresh()
+  assert.equal(state.code.value, '1234')
+  assert.equal(state.busy.value, false)
+})
+
+test('an old status response cannot overwrite a completed manual verification', async () => {
+  let finish
+  const state = setup({ authorization: () => new Promise(resolve => { finish = resolve }), unlock: async () => ({ code: 1, data: { authorization: { state: 'verified' } } }) })
+  const pending = state.restore()
+  await state.unlock('1234')
+  finish(response('needs_sms'))
+  await pending
+  assert.equal(state.phase.value, 'unlocked')
+  assert.equal(state.checking.value, false)
+})
+
+test('a failed manual re-verification clears the historical green state', async () => {
+  const state = setup({ unlock: async () => { throw new Error('brokerAccounts.forthright.unlockRequired') } })
+  state.phase.value = 'unlocked'
+  await state.unlock('')
+  assert.equal(state.phase.value, 'idle')
+  assert.equal(state.message.value, 'brokerAccounts.forthright.unlockRequired')
+})
+
+test('broker SMS errors expose the verification form and keep the broker error code', async () => {
+  const state = setup({ unlock: async () => {
+    const error = new Error('localized message')
+    error.response = { data: { error: 'brokerAccounts.forthright.secondAuthRequired' } }
+    throw error
+  } })
+  await state.unlock('')
+  assert.equal(state.phase.value, 'verify')
+  assert.equal(state.busy.value, false)
+})
+
+test('switching accounts ignores stale reads and SMS responses, even when returning to the same account', async () => {
+  let finishRead, finishUnlock, reads = 0
+  const state = setup({
+    authorization: () => ++reads === 1 ? new Promise(resolve => { finishRead = resolve }) : Promise.resolve(response('unknown')),
+    unlock: () => new Promise(resolve => { finishUnlock = resolve })
+  })
+  const read = state.restore(), unlock = state.unlock('1234')
+  state.code.value = '1234'
+  state.props.credentialId = 19
+  await state.watchers[0]()
+  state.props.credentialId = 18
+  await state.watchers[0]()
+  finishRead(response('verified')); finishUnlock({ code: 1, data: {} })
+  await Promise.all([read, unlock])
+  assert.equal(state.phase.value, 'idle')
+  assert.equal(state.code.value, '')
+  assert.equal(state.busy.value, false)
+})
+
+test('manual verification respects a newer broker rejection preserved by the server', async () => {
+  const state = setup({ unlock: async () => ({ code: 1, data: { authorization: { state: 'needs_sms' } } }) })
+  await state.unlock('1234')
+  assert.equal(state.phase.value, 'verify')
+})
+
+test('refreshing reads status only and does not interrupt an active SMS submission', async () => {
+  let reads = 0, finish
+  const state = setup({ authorization: async () => { reads++; return response('unknown') }, unlock: () => new Promise(resolve => { finish = resolve }) })
+  await state.watchers[1]()
+  const pending = state.unlock('1234')
+  await state.watchers[1]()
+  assert.equal(reads, 1)
+  assert.equal(state.busy.value, true)
+  finish({ code: 1, data: {} })
+  await pending
+  assert.equal(state.busy.value, false)
+})
+
+test('polling stops on teardown and late responses cannot restore the verification state', async () => {
+  let finish
+  const state = setup({ authorization: () => new Promise(resolve => { finish = resolve }) })
+  assert.equal(Boolean(state.poll.enabled()), false)
+  state.root.value = { getClientRects: () => [{}] }
+  assert.equal(state.poll.enabled(), true)
+  const pending = state.restore()
+  assert.equal(state.poll.enabled(), false)
+  state.code.value = '1234'
+  state.teardown()
+  finish(response('verified'))
+  await pending
+  assert.equal(state.stopped(), true)
+  assert.equal(state.code.value, '')
+  assert.equal(state.phase.value, 'idle')
+})
+
+test('re-verification remains available after success and account refresh is connected', () => {
+  const button = source.match(/<van-button[^>]*@click="unlock\(''\)"[^>]*>/)?.[0]
+  assert.ok(button)
+  assert.doesNotMatch(button, /v-if|v-show/)
+  assert.match(source, /brokerAccounts\.forthright\.reverify/)
+  const detail = fs.readFileSync(new URL('../../src/views/profile/CredentialDetail.vue', import.meta.url), 'utf8')
+  assert.match(detail, /:refresh-version="authorizationRefresh"/)
+  assert.match(detail, /authorizationRefresh\.value\+\+/)
 })

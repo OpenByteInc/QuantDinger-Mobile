@@ -38,15 +38,17 @@ test('HK-prefixed saved selections match fills and canonical search results', ()
 
 const script=readFileSync(new URL('../../src/components/AlpacaTradePanel.vue',import.meta.url),'utf8')
   .split('<script setup>')[1].split('</script>')[0].replace(/^import .*$/gm,'')
+import { progressiveRefresh } from '../../src/utils/progressiveRefresh.js'
+
 function panel(api) {
-  return new Function('deps',`const {computed,reactive,ref,stockSymbolsMatch,stockFillRows,alpacaApi}=deps;
+  return new Function('deps',`const {computed,reactive,ref,stockSymbolsMatch,stockFillRows,alpacaApi,progressiveRefresh}=deps;
     const watch=()=>{},onMounted=()=>{},onBeforeUnmount=()=>{},onActivated=()=>{},onDeactivated=()=>{};
     const defineExpose=()=>{};
     const defineProps=()=>({symbol:'BRK/B'}),defineEmits=()=>()=>{};
     const useI18n=()=>({t:key=>key,te:()=>false}),useRoute=()=>({query:{}}),useRouter=()=>({});
     ${script}
-    return {refresh,selectedId,positions,orders,openOrders,symbolPositions,visibleOrders,activeTab};
-  `)({computed,reactive,ref,stockSymbolsMatch,stockFillRows,alpacaApi:api})
+    return {refresh,selectedId,account,ready,error,positions,orders,openOrders,symbolPositions,visibleOrders,activeTab};
+  `)({computed,reactive,ref,stockSymbolsMatch,stockFillRows,alpacaApi:api,progressiveRefresh})
 }
 
 test('Alpaca history uses fills while pending orders remain separately available',async()=>{
@@ -74,4 +76,47 @@ test('Alpaca share-class aliases also protect sell inventory and pending orders'
   assert.equal(validateAlpacaOrder(order,ctx),'')
   assert.equal(validateAlpacaOrder(order,{...ctx,openOrders:[{symbol:'BRK/B',side:'sell'}]}),'account_ui.sellAvailable')
   assert.equal(validateAlpacaOrder(order,{...ctx,positions:[{symbol:'BRKB',quantity:20}]}),'account_ui.sellAvailable')
+})
+
+const flushRefresh = async () => { for (let i = 0; i < 12; i++) await Promise.resolve() }
+
+test('Alpaca readiness does not wait for history but requires a valid account',async()=>{
+  let finishHistory
+  let accountData={buying_power:1000}
+  const vm=panel({
+    account:async()=>({data:accountData}),positions:async()=>({data:[]}),orders:async()=>({data:[]}),
+    fills:()=>new Promise(resolve=>{finishHistory=resolve})
+  })
+  vm.selectedId.value='7'
+  const first=vm.refresh()
+  await flushRefresh()
+  assert.equal(vm.ready.value,true)
+  finishHistory({data:[]})
+  await first
+  accountData=null
+  const second=vm.refresh()
+  await flushRefresh()
+  assert.equal(vm.ready.value,false)
+  assert.equal(vm.account.value,null)
+  finishHistory({data:[]})
+  await second
+})
+
+test('Alpaca account switching discards old results and errors while history is pending',async()=>{
+  let finishAccount,rejectHistory
+  const vm=panel({
+    account:({credential_id:id})=>id===7?new Promise(resolve=>{finishAccount=resolve}):Promise.resolve({data:{buying_power:2000}}),
+    positions:async()=>({data:[]}),orders:async()=>({data:[]}),
+    fills:({credential_id:id})=>id===7?new Promise((_resolve,reject)=>{rejectHistory=reject}):Promise.resolve({data:[]})
+  })
+  vm.selectedId.value='7'
+  const first=vm.refresh()
+  vm.selectedId.value='8'
+  await vm.refresh()
+  finishAccount({data:{buying_power:1}})
+  rejectHistory(new Error('old account failure'))
+  await first
+  assert.equal(vm.account.value.buying_power,2000)
+  assert.equal(vm.ready.value,true)
+  assert.equal(vm.error.value,'')
 })

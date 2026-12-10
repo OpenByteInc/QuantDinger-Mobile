@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { submitOrderOnce } from '@/utils/orderSubmission'
 import { showToast } from 'vant'
 import { resolveServerUrl } from '@/config'
 import router from '@/router'
@@ -279,9 +280,14 @@ export const quickTradeApi = {
       data: res.data || null
     }
   },
-  getBalance: async (credentialId, marketType = 'swap', product = null) => {
+  getBalance: async (credentialId, marketType = 'swap', product = null, refresh = false) => {
     const res = await http.get('/api/quick-trade/balance', {
-      params: { credential_id: credentialId, market_type: marketType },
+      params: {
+        credential_id: credentialId,
+        market_type: marketType,
+        symbol: product?.symbol || undefined,
+        refresh: refresh === true ? '1' : undefined
+      },
       suppressErrorToast: true
     })
     return {
@@ -304,7 +310,7 @@ export const quickTradeApi = {
       data: unwrapItems(res.data, 'positions')
     }
   },
-  placeOrder: (payload) => http.post('/api/quick-trade/place-order', payload),
+  placeOrder: (payload) => submitOrderOnce('/api/quick-trade/place-order', payload, (data, headers) => http.post('/api/quick-trade/place-order', data, { headers })),
   closePosition: (payload) => http.post('/api/quick-trade/close-position', payload),
   cancelOrder: (tradeId) => http.post('/api/quick-trade/cancel-order', { trade_id: tradeId }),
   getHistory: async (params = {}) => {
@@ -933,8 +939,8 @@ export const billingApi = {
 
 export default http
 
-async function alpacaRequest(method, path, data = {}) {
-  const response = await http.request({method, url: `/api/alpaca/${path}`, raw: true, ...(method === 'get' || method === 'delete' ? {params: data} : {data})})
+async function alpacaRequest(method, path, data = {}, headers = {}) {
+  const response = await http.request({method, url: `/api/alpaca/${path}`, raw: true, headers, ...(method === 'get' || method === 'delete' ? {params: data} : {data})})
   if (response?.success !== true) throw new Error(localizedApiMessage(response?.error || response?.message || 'api_errors.request_failed'))
   return response
 }
@@ -943,7 +949,7 @@ export const alpacaApi = {
   positions: params => alpacaRequest('get', 'positions', params),
   orders: params => alpacaRequest('get', 'orders', params),
   fills: params => alpacaRequest('get', 'fills', params),
-  placeOrder: payload => alpacaRequest('post', 'order', payload),
+  placeOrder: payload => submitOrderOnce('/api/alpaca/order', payload, (data, headers) => alpacaRequest('post', 'order', data, headers)),
   cancelOrder: (id, params) => alpacaRequest('delete', `order/${encodeURIComponent(id)}`, params)
 }
 
@@ -981,6 +987,7 @@ async function brokerRequest(id, method, path, payload = {}, options = {}) {
     url: `/api/${broker}/${path}`,
     raw: true,
     suppressErrorToast: Boolean(options.suppressErrorToast),
+    headers: options.headers,
     ...(method === 'get' || method === 'delete' ? { params: payload } : { data: payload })
   })
   if (response?.success !== true) {
@@ -1004,6 +1011,6 @@ export const brokerApi = {
   orders: (id, credentialId, params = {}) => brokerRequest(id, 'get', 'orders', { credential_id: credentialId, ...params }),
   fills: (id, credentialId, params = {}) => brokerRequest(id, 'get', 'fills', { credential_id: credentialId, ...params }),
   /** @param {string} id @param {number} credentialId @param {BrokerOrderPayload} payload */
-  placeOrder: (id, credentialId, payload, options = {}) => brokerRequest(id, 'post', 'order', { credential_id: credentialId, ...payload }, options),
+  placeOrder: (id, credentialId, payload, options = {}) => submitOrderOnce(`/api/${id}/order`, { credential_id: credentialId, ...payload }, (data, headers) => brokerRequest(id, 'post', 'order', data, { ...options, headers })),
   cancelOrder: (id, credentialId, orderId) => brokerRequest(id, 'delete', `order/${encodeURIComponent(orderId)}`, { credential_id: credentialId })
 }

@@ -60,7 +60,8 @@
         <button :class="{active:tab==='history'}" @click="loadHistory">{{ $t('chart_trade.history') }}</button>
         <button class="refresh-records" :disabled="busy" :aria-label="$t('common.refresh')" @click="tab==='history' ? loadHistory() : refresh()"><van-icon name="replay" /></button>
       </nav>
-      <div class="stock-records">
+      <div class="stock-records" :aria-busy="tab==='history' && historyLoading">
+        <van-loading v-if="tab==='history' && historyLoading" size="18px" />
         <article v-for="row in visibleRows" :key="row.id || row.order_id || row.symbol">
           <div><strong>{{ row.symbol || displaySymbol }}</strong><span :class="tone(row)">{{ rowLabel(row) }}</span></div>
           <dl v-if="tab==='positions'">
@@ -79,7 +80,7 @@
           <button v-if="tab==='positions' && Number(row.quantity)>0" class="cancel" :disabled="busy" @click="prepareSell(row)">{{ $t('chart_trade.sell') }}</button>
           <button v-if="tab==='orders' && canCancel(row)" class="cancel" :disabled="busy" @click="cancel(row)">{{ $t('audit.cancelOrder') }}</button>
         </article>
-        <van-empty v-if="!visibleRows.length" :description="$t('profile_detail.empty')" />
+        <van-empty v-if="!visibleRows.length && !(tab==='history' && historyLoading)" :description="$t('profile_detail.empty')" />
       </div>
     </template>
 
@@ -134,7 +135,7 @@ export default {
     chartPrice: { type: Number, default: null }
   },
   data() {
-    return { activeOrderSide: 'buy', lotRule: null, account: null, positions: [], orders: [], history: [], ready: false, review: null, reviewOpen: false, reviewResolver: null, disposed: false, error: '', busy: false, brokerBusy: false, pickerOpen: false, tab: 'positions', selectedCredentialId: null, form: { quantity: '', notional: '', inputMode: 'quantity', price: '', orderType: 'market', riskEnabled: false, tpPrice: '', slPrice: '', trailingPercent: '' } }
+    return { activeOrderSide: 'buy', lotRule: null, account: null, positions: [], orders: [], history: [], historyLoading: false, ready: false, review: null, reviewOpen: false, reviewResolver: null, disposed: false, error: '', busy: false, brokerBusy: false, pickerOpen: false, tab: 'positions', selectedCredentialId: null, form: { quantity: '', notional: '', inputMode: 'quantity', price: '', orderType: 'market', riskEnabled: false, tpPrice: '', slPrice: '', trailingPercent: '' } }
   },
   computed: {
     protectionCapabilities() { return protectionCapabilities(this.selectedCredential?.exchange_id,this.market,this.form.orderType) },
@@ -162,7 +163,7 @@ export default {
     protectionCapabilities(value) { if(!value.fixed)this.form.riskEnabled=false;if(!value.trailing)this.form.trailingPercent='' },
     credentials: { immediate: true, handler(items) { if (!items.some(item => String(item.id) === String(this.selectedCredentialId))) this.applyRequestedAccount(items) } },
     '$route.query.credential_id'() { this.applyRequestedAccount(this.credentials) },
-    tradeContext() { if (this.isHKStock) this.form.inputMode = 'quantity'; this.resolveReview(false); this.form.quantity = ''; this.form.notional = ''; this.form.price = ''; this.form.riskEnabled = false; this.form.tpPrice = ''; this.form.slPrice = ''; this.form.trailingPercent = ''; this.history = []; this.error = ''; this.brokerBusy = false; this.refresh() }
+    tradeContext() { if (this.isHKStock) this.form.inputMode = 'quantity'; this.resolveReview(false); this.form.quantity = ''; this.form.notional = ''; this.form.price = ''; this.form.riskEnabled = false; this.form.tpPrice = ''; this.form.slPrice = ''; this.form.trailingPercent = ''; this.history = []; this.historyLoading = false; this._historyVersion = (this._historyVersion || 0) + 1; this.error = ''; this.brokerBusy = false; this.refresh() }
   },
   async mounted() {
     if (!this.credentialsStore.items.length) {
@@ -188,10 +189,16 @@ export default {
     prepareSell(row) { this.activeOrderSide = 'sell'; this.form.inputMode = 'quantity'; const available = Number(row.salable_qty ?? row.available_qty ?? row.quantity) || 0; this.form.quantity = String(this.isHKStock ? (this.lotSize ? Math.floor(available / this.lotSize) : 0) : available); this.form.notional = ''; this.error = ''; this.$nextTick(() => this.$el.querySelector('.stock-ticket')?.scrollIntoView({block:'center', behavior:'smooth'})) },
     async loadHistory() {
       if (this.busy) return
-      this.tab = 'history'; this.busy = true
       const context = this.tradeContext
+      if (this.historyLoading && this._historyContext === context) return
+      const version = (this._historyVersion || 0) + 1
+      this._historyVersion = version
+      this._historyContext = context
+      this.historyLoading = true
+      this.tab = 'history'
       this.history = []; this.error = ''
-      try { const result = await this.request('fills', {symbol:this.displaySymbol, limit:100}); if (!this.disposed && context === this.tradeContext) this.history = stockFillRows(result.data) } catch (error) { if (!this.disposed && context === this.tradeContext) this.error = forthrightErrorMessage(error, this.$t.bind(this)) } finally { this.busy = false; if (!this.disposed && context !== this.tradeContext) await this.refresh() }
+      const current = () => !this.disposed && context === this.tradeContext && version === this._historyVersion
+      try { const result = await this.request('fills', {symbol:this.displaySymbol, limit:100}); if (current()) this.history = stockFillRows(result.data) } catch (error) { if (current()) this.error = forthrightErrorMessage(error, this.$t.bind(this)) } finally { if (current()) this.historyLoading = false }
     },
     orderIssue(side) {
       if (this.selectedCredential?.exchange_id !== 'forthright') return ''
@@ -213,24 +220,27 @@ export default {
     async refresh() {
       if (!this.selectedCredential || this.busy) return
       if (this.selectedCredential.exchange_id === 'alpaca') { this.account = null; this.positions = []; this.orders = []; return }
-      this.busy = true; this.error = ''; this.ready = false
+      this.error = ''; this.ready = false
       const credential = this.selectedCredential, market = this.market, symbol = this.symbol
       const context = this.tradeContext
-      this.lotRule = null
-      this.account = null; this.positions = []; this.orders = []
+      const version = (this._refreshVersion || 0) + 1
+      this._refreshVersion = version
+      const current = () => !this.disposed && version === this._refreshVersion && context === this.tradeContext && credential.id === this.selectedCredential?.id && market === this.market && symbol === this.symbol
+      if (this._refreshContext !== context) { this.lotRule = null; this.account = null; this.positions = []; this.orders = []; this._refreshContext = context }
       const calls = [() => this.request('account', {}, credential, market), () => this.request('positions', {}, credential, market), () => this.request('orders', { status: 'open', limit: 100 }, credential, market)]
       if (market === 'HKStock') calls.push(() => brokerApi.instrumentRules(credential.id, symbol, credential.exchange_id))
       const results = []
-      if (credential.exchange_id === 'forthright') { for (const call of calls) { try { results.push({status:'fulfilled', value:await call()}) } catch (reason) { results.push({status:'rejected', reason}) } } } else results.push(...await Promise.allSettled(calls.map(call => call())))
-      if (credential.id !== this.selectedCredential?.id || market !== this.market || symbol !== this.symbol) { this.busy = false; return this.refresh() }
-      if (results[0].status === 'fulfilled') this.account = results[0].value.data || null
-      if (results[1].status === 'fulfilled') this.positions = Array.isArray(results[1].value.data) ? results[1].value.data : []
-      if (results[2].status === 'fulfilled') this.orders = Array.isArray(results[2].value.data) ? results[2].value.data : []
-      if (results[3]?.status === 'fulfilled') this.lotRule = {...results[3].value.data, context}
+      const apply = [value => { this.account = value.data || null }, value => { this.positions = Array.isArray(value.data) ? value.data : [] }, value => { this.orders = Array.isArray(value.data) ? value.data : [] }, value => { this.lotRule = {...value.data, context} }]
+      const run = async (call, index) => {
+        try { const value = await call(); results[index] = {status:'fulfilled', value}; if (current()) apply[index](value) }
+        catch (reason) { results[index] = {status:'rejected', reason} }
+      }
+      if (credential.exchange_id === 'forthright') { for (const [index, call] of calls.entries()) await run(call, index) }
+      else await Promise.all(calls.map(run))
+      if (!current()) { if (!this.disposed && version === this._refreshVersion) return this.refresh(); return }
       const failed = results.find(result => result.status === 'rejected')
       this.ready = !failed && Boolean(this.account)
       if (failed) this.error = failed.reason?.localizedMessage || failed.reason?.message || this.$t('audit.loadFailed')
-      this.busy = false
     },
     selectCredential(payload) {
       if (this.busy || this.brokerBusy) return
@@ -246,20 +256,21 @@ export default {
       const payload = this.buildOrder(side)
       const issue = this.validateOrder(payload)
       if (issue) { this.error = this.$t(issue); return }
-      const credential = this.selectedCredential
+      const credential = this.selectedCredential, context = this.tradeContext
       this.busy = true
       if (!await this.openReview(payload)) { this.busy = false; if (!this.disposed) await this.refresh(); return }
       if (this.disposed || credential.id !== this.selectedCredential?.id || payload.symbol !== this.displaySymbol || payload.marketType !== this.market) { this.busy = false; if (!this.disposed) await this.refresh(); return }
       this.busy = true; this.error = ''
       try {
         const response = this.directBroker() ? await brokerApi.placeOrder(this.selectedCredential.exchange_id, this.selectedCredential.id, payload) : await alpacaApi.placeOrder({ credential_id: this.selectedCredential.id, ...payload })
+        if (this.disposed || context !== this.tradeContext) return
         const unconfirmed = ['failed','dispatching'].includes(response?.data?.protection_status)
         showToast({ message: this.$t(unconfirmed ? 'quickTrade.protection.reviewRequired' : 'broker_mobile.orderPlaced'), type: unconfirmed ? 'fail' : 'success' })
         this.form.quantity = ''
         this.form.notional = ''; this.tab = 'orders'
-        await this.refreshAfterBusy()
+        this.refreshAfterBusy()
         if (unconfirmed) this.error = this.$t('quickTrade.protection.reviewRequired')
-      } catch (error) { const message = forthrightErrorMessage(error, this.$t.bind(this)); await this.refreshAfterBusy(); this.error = message } finally { this.busy = false }
+      } catch (error) { if (!this.disposed && context === this.tradeContext) { const message = forthrightErrorMessage(error, this.$t.bind(this)); this.refreshAfterBusy(); this.error = message } } finally { this.busy = false; if (!this.disposed && context !== this.tradeContext) void this.refresh() }
     },
     canCancel(row) { return OPEN_STATUSES.has(String(row.status || '').toLowerCase()) && !['pending_cancel', 'pending_replace'].includes(String(row.status || '').toLowerCase()) },
     async cancel(row) {
@@ -270,11 +281,12 @@ export default {
       if (this.disposed || context !== this.tradeContext) { this.busy = false; if (!this.disposed) await this.refresh(); return }
       try {
         await brokerApi.cancelOrder(credential.exchange_id, credential.id, row.id || row.order_id)
-        await this.refreshAfterBusy()
-        if (this.tab === 'history') { this.busy = false; await this.loadHistory() }
-      } catch (error) { this.error = forthrightErrorMessage(error, this.$t.bind(this)) } finally { this.busy = false }
+        if (this.disposed || context !== this.tradeContext) return
+        this.refreshAfterBusy()
+        if (this.tab === 'history') void this.loadHistory()
+      } catch (error) { if (!this.disposed && context === this.tradeContext) this.error = forthrightErrorMessage(error, this.$t.bind(this)) } finally { this.busy = false; if (!this.disposed && context !== this.tradeContext) void this.refresh() }
     },
-    async refreshAfterBusy() { this.busy = false; await this.refresh(); this.busy = true },
+    refreshAfterBusy() { this.busy = false; void this.refresh() },
     amount(value) { const number = value == null || value === '' ? Number.NaN : Number(value); return Number.isFinite(number) ? number.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—' },
     price(value) { const number = Number(value); return Number.isFinite(number) && number !== 0 ? number.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : '—' },
     quantity(value) { const number = value == null || value === '' ? Number.NaN : Number(value); return Number.isFinite(number) ? number.toLocaleString(undefined, { maximumFractionDigits: 8 }) : '—' },

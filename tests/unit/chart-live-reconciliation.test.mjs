@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
 import vm from 'node:vm'
+import { progressiveRefresh } from '../../src/utils/progressiveRefresh.js'
 import { mergeStreamBar, reconcileChartSnapshot } from '../../src/utils/chartStream.js'
 
 const chart = fs.readFileSync(new URL('../../src/views/indicator/Chart.vue', import.meta.url), 'utf8')
@@ -80,10 +81,10 @@ test('background account refresh stays ready, but a failed balance read blocks t
   const context = vm.createContext({ quickTradeApi: {
     getBalance: () => new Promise((resolve, reject) => { resolveBalance = resolve; rejectBalance = reject }),
     getHistory: async () => ({ data: [] }), getPosition: async () => ({ data: [] })
-  }, balanceIssue: () => '' })
+  }, progressiveRefresh, balanceIssue: () => '' })
   const component = vm.runInContext(`({${method}})`, context)
   const state = { selectedCredentialId: 1, selectedCredential: {}, isCrypto: true, marketType: 'spot', normalizedSymbol: 'BTC/USDT',
-    contextKey: JSON.stringify([1, 'spot', 'BTC/USDT', '', '', '']), requestId: 0, balanceReady: true,
+    contextKey: JSON.stringify([1, 'spot', 'BTC/USDT', '', '', '']), requestId: 0, refreshContextVersion: 0, appliedRefreshVersions: {}, balanceReady: true,
     updateStoreIfChanged() {}, pruneMarketOrderConfirmations() {}, $t: key => key }
   let pending = component.refreshTradeData.call(state)
   assert.equal(state.balanceReady, true)
