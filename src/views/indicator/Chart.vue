@@ -170,6 +170,7 @@ const parameterOptions=p=>{
 }
 const chartContextSignature=()=>JSON.stringify([streamContext.value,form.indicatorId,form.params])
 function applyChartData(data,context=snapshotContext()){
+ if(data.server_feed)stopStream()
  clearScheduledChartBar()
  chartData.value=data;displayedChartContext.value=context;updated.value=Date.now();writeChartSnapshot(context,data,updated.value)
 }
@@ -186,7 +187,7 @@ async function warmBaseChart(){
   const result=await klineApi.getKline({market:form.market,symbol:form.symbol,timeframe:form.timeframe,exchangeId:form.market.toLowerCase()==='crypto'?form.exchangeId:undefined,marketType:form.market.toLowerCase()==='crypto'?form.marketType:'spot',instrumentId:selectedInstrumentId.value||undefined,limit:360,suppressErrorToast:true})
   if(current!==warmRequest||context!==snapshotContext()||(displayedChartContext.value===context&&chartData.value?.candles?.length))return
   const candles=toCandles(result.data||[])
-  if(candles.length)applyChartData({candles},context)
+  if(candles.length)applyChartData({candles,server_feed:result.meta?.server_feed===true},context)
  }catch{}
 }
 async function loadChart(silent=false,queueIfBusy=false){
@@ -207,11 +208,14 @@ async function loadChart(silent=false,queueIfBusy=false){
  try{
   let data
   if(form.indicatorId){const params=Object.fromEntries(parameters.value.map(p=>[p.name,p.type==='bool'?Boolean(form.params[p.name]):isNumeric(p)?Number(form.params[p.name]):form.params[p.name]]));data=(await indicatorApi.previewChart({indicator_id:form.indicatorId,market:form.market,symbol:form.symbol,timeframe:form.timeframe,exchange_id:form.market.toLowerCase()==='crypto'?form.exchangeId:undefined,market_type:form.market.toLowerCase()==='crypto'?form.marketType:'spot',instrument_id:selectedInstrumentId.value||undefined,params,limit:360},{suppressErrorToast:true})).data}
-  else data={candles:(await klineApi.getKline({market:form.market,symbol:form.symbol,timeframe:form.timeframe,exchangeId:form.market.toLowerCase()==='crypto'?form.exchangeId:undefined,marketType:form.market.toLowerCase()==='crypto'?form.marketType:'spot',instrumentId:selectedInstrumentId.value||undefined,limit:360,suppressErrorToast:true})).data}
+  else {
+   const result=await klineApi.getKline({market:form.market,symbol:form.symbol,timeframe:form.timeframe,exchangeId:form.market.toLowerCase()==='crypto'?form.exchangeId:undefined,marketType:form.market.toLowerCase()==='crypto'?form.marketType:'spot',instrumentId:selectedInstrumentId.value||undefined,limit:360,suppressErrorToast:true})
+   data={candles:result.data,server_feed:result.meta?.server_feed===true}
+  }
   if(current!==request||context!==chartContextSignature())return
   data.candles=toCandles(data.candles||[])
   if(form.market==='Futures'&&!data.candles.length)throw new Error(t('brokerAccounts.forthright.feedUnavailable'))
-  if(pendingBar&&lastTick>=started)data.candles=reconcileChartSnapshot(data.candles,chartData.value?.candles,pendingBar)
+  if(!data.server_feed&&pendingBar&&lastTick>=started)data.candles=reconcileChartSnapshot(data.candles,chartData.value?.candles,pendingBar)
   applyChartData(data)
  }catch(e){if(current===request&&context===chartContextSignature()&&!chartData.value?.candles?.length){error.value=e?.localizedMessage||t(e?.message||'audit.loadFailed');chartData.value=null}}
  finally{if(current===request){loading.value=false;chartRefreshing.value=false;activeChartRequestContext='';if(queuedChartLoad){const nextSilent=queuedChartLoadSilent;queuedChartLoad=false;queuedChartLoadSilent=true;queueMicrotask(()=>loadChart(nextSilent))}}}
@@ -235,6 +239,7 @@ function scheduleChartBar(bar){
 function stopStream(){streamGeneration++;stream?.disconnect();stream=null;clearStreamFallback();clearScheduledChartBar();lastTick=0;pendingBar=null;lastScheduledClosedBar=0}
 function startStream(){
  stopStream()
+ if(chartData.value?.server_feed&&displayedChartContext.value===snapshotContext())return
  if(!pageActive||document.hidden||form.market.toLowerCase()!=='crypto')return
  const generation=streamGeneration
  stream=new ExchangeKlineWs()

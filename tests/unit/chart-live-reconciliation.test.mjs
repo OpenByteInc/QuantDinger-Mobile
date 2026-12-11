@@ -15,6 +15,15 @@ test('slow chart snapshots preserve all new candles and the latest tick while re
   assert.deepEqual(rows.map(row => row.timestamp), [60000, 120000, 180000, 240000])
 })
 
+test('a server-selected chart feed never subscribes to a native exchange overlay', () => {
+  const context = vm.createContext({
+    chartData: { value: { server_feed: true } }, displayedChartContext: { value: 'market' },
+    snapshotContext: () => 'market', pageActive: true, form: { market: 'Crypto' }, document: { hidden: false },
+    stopStream() {}, ExchangeKlineWs: class { constructor () { assert.fail('direct subscription') } }
+  })
+  vm.runInContext(chart.slice(chart.indexOf('function startStream()'), chart.indexOf('function requestRecovery()')) + '\nstartStream()', context)
+})
+
 test('new candles refresh indicators without close flags and close/append do not double refresh', () => {
   let callbacks
   const loads = []

@@ -633,12 +633,6 @@ export default {
       this.orderError=''
       let payload
       try { payload=buildOrder({credentialId:this.selectedCredentialId,symbol:this.normalizedSymbol,marketType:this.marketType,form:this.form,side,product:this.product,exchangeId:this.selectedCredential?.exchange_id}) } catch(error) { this.orderError=this.$t(error.message);return }
-      const reference=Number(this.orderBook?.mid||0)
-      const referenceAge=Date.now()-this.orderBookReceivedAt
-      if(payload.order_type==='market'&&reference>0&&referenceAge>=0&&referenceAge<5000&&this.orderBookContextKey===this.orderBookFeedContext().contextKey){
-        payload.reference_price=reference
-        payload.reference_price_at_ms=this.orderBookReceivedAt
-      }
       const available=this.availableForSide(side)
       const error=validateOrder(payload,{available,price:this.livePrice,balanceReady:this.balanceReady})
       if(error){showToast(this.$t(error));return}

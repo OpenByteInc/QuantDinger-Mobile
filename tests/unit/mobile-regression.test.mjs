@@ -261,7 +261,7 @@ test('order acknowledgement releases submit state before a slow account refresh 
  finishRefresh()
 })
 
-test('only a fresh order book from the current execution context can size a market order',async()=>{
+test('market sizing never sends an unverified order book price to the server',async()=>{
  for(const condition of ['fresh','stale','other-account','future']){
   let sent
   const panel=loadPanel({placeOrder:async payload=>{sent=payload;return {data:{status:'submitted'}}}})
@@ -269,7 +269,8 @@ test('only a fresh order book from the current execution context can size a mark
   panel.orderBook={mid:65001};panel.orderBookReceivedAt=Date.now()+(condition==='future'?10000:condition==='stale'?-6000:-100)
   panel.orderBookContextKey=condition==='other-account'?'other':panel.orderBookFeedContext().contextKey
   await panel.submitOrder('buy')
-  assert.equal(sent.reference_price,condition==='fresh'?65001:undefined,condition)
+  assert.equal(sent.reference_price,undefined,condition)
+  assert.equal(sent.reference_price_at_ms,undefined,condition)
  }
 })
 
