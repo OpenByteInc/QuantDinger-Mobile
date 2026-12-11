@@ -50,17 +50,36 @@ function panel() {
   return { vm, pending, displayed, api }
 }
 
-test('overlapping confirmations show completed positions while the next query is pending', async () => {
+test('an action discards pre-action positions even while its fresh query is pending', async () => {
   const { vm, pending, displayed } = panel()
   const first = vm.refreshTradeData({ freshPositions: true })
   const next = vm.refreshTradeData({ freshPositions: true })
   pending[0]({ data: ['filled-position'] })
   await first
-  assert.deepEqual(displayed.at(-1), ['filled-position'])
+  assert.deepEqual(displayed.at(-1), [])
   assert.equal(vm.refreshing, true)
   pending[1]({ data: ['latest-position'] })
   await next
   assert.deepEqual(displayed.at(-1), ['latest-position'])
+  assert.equal(vm.refreshing, false)
+})
+
+test('an action invalidates older balance errors while fresh account data is pending', async () => {
+  const { vm, pending, api } = panel()
+  const balances = []
+  vm.$t = key => key
+  api.getBalance = () => new Promise((resolve, reject) => balances.push({ resolve, reject }))
+  const before = vm.refreshTradeData()
+  const after = vm.refreshTradeData({ freshPositions: true })
+  balances[0].reject(new Error('old request failed'))
+  pending[0]({ data: ['pre-action'] })
+  await before
+  assert.equal(vm.dataError, '')
+  assert.equal(vm.refreshing, true)
+  balances[1].resolve({ data: { available: 100 } })
+  pending[1]({ data: [] })
+  await after
+  assert.equal(vm.balanceReady, true)
   assert.equal(vm.refreshing, false)
 })
 

@@ -7,6 +7,7 @@
       <van-button v-if="!accounts.length" size="small" @click="$router.push('/profile/credentials/new')">{{ $t('account_ui.connectAction') }}</van-button>
       <div class="field-label">{{ $t('brokerAccounts.forthright.contract') }}<button class="contract-picker" type="button" :disabled="busy || !credentialId" @click="pickerOpen=true"><span><strong>{{ contract || $t('brokerAccounts.forthright.contract') }}</strong><small>{{ selectedContract?.prodName || $t('brokerAccounts.forthright.contractHint') }}</small></span><van-loading v-if="busy" size="16"/><van-icon v-else name="arrow-down"/></button></div>
       <div v-if="selectedContract" class="contract-facts"><span>{{ selectedContract.marketCode }}</span><span>{{ $t('brokerAccounts.forthright.expiry') }} {{ selectedContract.lastTradeDate || selectedContract.expiryYmd }}</span><span v-if="selectedContract.price_tick">{{ $t('brokerAccounts.forthright.tickSize') }} {{ selectedContract.price_tick }} {{ priceUnit }}</span></div>
+      <AccountSyncStatus v-if="credentialId" scope="balance" :updated-at="balanceSyncedAt" :loading="balanceLoading" :failed="Boolean(balanceError)" />
       <div class="balance-strip" :aria-busy="balanceLoading"><div v-for="balance in accountSummary?.balances || []" :key="balance.currency || balance.ccy"><span>{{ $t('profile_detail.cash') }}</span><strong>{{ money(balance.cash) }} <small>{{ balance.currency || String(balance.ccy || '').replace(/^HK-/, '') }}</small></strong></div><div v-for="metric in ['available_funds','initial_margin','maintenance_margin']" :key="metric"><span>{{ $t('brokerAccounts.forthright.' + metric) }}</span><strong>{{ money(accountSummary?.[metric]) }} <small>{{ accountSummary?.currency }}</small></strong></div><button type="button" :disabled="balanceLoading || !credentialId" :aria-label="$t('common.refresh')" @click="loadBalance"><van-icon name="replay" /></button></div>
     </div>
     <div class="ticket-section">
@@ -22,6 +23,7 @@
 </template>
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import AccountSyncStatus from './AccountSyncStatus.vue'
 import { startVisiblePolling } from '@/utils/visiblePolling'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -41,15 +43,17 @@ function openOrder(side) {
   activeOrderSide.value = side
 }
 defineExpose({ openOrder })
+const balanceSyncedAt = ref(0)
 const accountSummary = ref(null), balanceLoading = ref(false), balanceError = ref('')
-const stopPolling = startVisiblePolling(loadBalance, { enabled: () => Boolean(credentialId.value) && !busy.value && !balanceLoading.value })
+const stopPolling = startVisiblePolling(loadBalance, { interval: 60000, enabled: () => Boolean(credentialId.value) && !busy.value && !balanceLoading.value })
 onBeforeUnmount(stopPolling)
 function money(value) { return value == null || value === '' || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }
 async function loadBalance() {
+  stopPolling.reset()
   const id = credentialId.value
   if (!id || balanceLoading.value) return
   balanceLoading.value = true
-  try { const response = await brokerApi.account('forthright', id); if (id === credentialId.value) { accountSummary.value = response.data; balanceError.value = '' } } catch (e) { if (id === credentialId.value) balanceError.value = forthrightErrorMessage(e, t) } finally { balanceLoading.value = false }
+  try { const response = await brokerApi.account('forthright', id); if (id === credentialId.value) { accountSummary.value = response.data; balanceError.value = ''; balanceSyncedAt.value = Date.now() } } catch (e) { if (id === credentialId.value) balanceError.value = forthrightErrorMessage(e, t) } finally { balanceLoading.value = false }
 }
 watch(() => props.symbol, value => { const exact = value.replace(/^Futures:/i, ''); contract.value = contracts.value.some(item => item.prodCode === exact) ? exact : ''; price.value = ''; error.value = '' })
 const selectedContract = computed(() => contracts.value.find(item => item.prodCode === contract.value))
@@ -67,7 +71,7 @@ onMounted(async () => {
   } catch (e) { error.value = forthrightErrorMessage(e, t) }
 })
 async function loadContracts() {
-  accountSummary.value = null; balanceError.value = ''
+  accountSummary.value = null; balanceError.value = ''; balanceSyncedAt.value = 0
   busy.value = true; error.value = ''; contract.value = ''; contracts.value = []
   try {
     const response = await brokerApi.contracts(credentialId.value, instrument.value.trim())

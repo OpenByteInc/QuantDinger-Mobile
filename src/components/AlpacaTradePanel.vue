@@ -1,5 +1,6 @@
 <template>
   <section class="stock-panel" :class="{embedded}">
+    <AccountSyncStatus v-if="selectedId" :updated-at="positionSyncedAt" :loading="loading" :failed="Boolean(error)" />
     <header><template v-if="!embedded"><ExchangeLogo exchange="alpaca" :size="32"/><h2>{{ t('account_ui.tradeStocks') }}</h2></template><button :disabled="loading || busy" :aria-label="t('common.refresh')" @click="refresh"><van-icon name="replay"/></button></header>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div v-if="!accounts.length" class="empty-account"><p>{{ t('account_ui.connectStocksHint') }}</p><van-button block type="primary" @click="router.push('/profile/credentials/new?exchange=alpaca')">{{ t('account_ui.connectAction') }}</van-button></div>
@@ -74,6 +75,8 @@ import '@/styles/order-review.css'
 import {buildAlpacaOrder,validateAlpacaOrder} from '@/utils/alpacaOrder'
 import {stockSymbolsMatch,stockFillRows} from '@/utils/stockRecords'
 import { progressiveRefresh } from '@/utils/progressiveRefresh'
+import AccountSyncStatus from './AccountSyncStatus.vue'
+import { startAccountUpdates } from '@/utils/accountUpdates'
 const props=defineProps({symbol:{type:String,required:true},chartPrice:{type:Number,default:null},credentialId:{type:[Number,String],default:null},embedded:{type:Boolean,default:false}})
 const emit=defineEmits(['busy-change'])
 const {t,te}=useI18n(),route=useRoute(),router=useRouter()
@@ -100,7 +103,8 @@ const visibleOrders=computed(()=>(activeTab.value==='orders'?openOrders.value:or
 const orderInput=computed(()=>form.inputMode==='amount'?form.notional:form.quantity)
 const estimated=computed(()=>form.inputMode==='amount'?(Number(form.notional)>0?Number(form.notional):null):(Number(form.quantity)>0?Number(form.quantity)*Number(form.type==='limit'?form.price:props.chartPrice):null))
 const ACCOUNT_STORAGE_KEY='quantdinger.alpaca.credential_id'
-let sequence=0,accountSequence=0,timer,active=false,lastContext=''
+const positionSyncedAt=ref(0)
+let sequence=0,accountSequence=0,timer,active=false,lastContext='',stopAccountUpdates
 function number(value,digits=2){return value==null||value===''||!Number.isFinite(Number(value))?'—':Number(value).toLocaleString(undefined,{maximumFractionDigits:digits})}
 function environment(item){return t(/paper/i.test(item?.api_key_hint||'')?'audit.paperMode':'audit.liveMode')}
 function orderStatus(status){const key=`account_ui.status.${status}`;return te(key)?t(key):status}
@@ -113,12 +117,13 @@ function orderPrice(item){const value=hasFilledPrice(item)?filledPrice(item):lim
 function selectAccount(item){selectedId.value=String(item.id);accountMenuOpen.value=false}
 function closeAccountMenu(event){if(accountMenuOpen.value&&!accountSelectEl.value?.contains(event.target))accountMenuOpen.value=false}
 async function refresh(){
+  if(active)startAccountPolling()
   const token=++sequence;const id=Number(selectedId.value);ready.value=false;error.value=''
-  if(lastContext!==context.value){account.value=null;positions.value=[];orders.value=[];openOrders.value=[];lastContext=context.value}
+  if(lastContext!==context.value){positionSyncedAt.value=0;account.value=null;positions.value=[];orders.value=[];openOrders.value=[];lastContext=context.value}
   if(!id){loading.value=false;return}loading.value=true
   const params={credential_id:id},symbol=props.symbol,completed=new Set()
   const reject=e=>{error.value=e.localizedMessage||e.message||t('audit.loadFailed')}
-  const apply=(key,target)=>response=>{target.value=response.data||(key==='account'?null:[]);completed.add(key);ready.value=completed.size===3&&Boolean(account.value)}
+  const apply=(key,target)=>response=>{target.value=response.data||(key==='account'?null:[]);if(key==='positions')positionSyncedAt.value=Date.now();completed.add(key);ready.value=completed.size===3&&Boolean(account.value)}
   await progressiveRefresh([
     {load:()=>alpacaApi.account({...params,symbol}),apply:apply('account',account),reject},
     {load:()=>alpacaApi.positions(params),apply:apply('positions',positions),reject},
@@ -141,8 +146,9 @@ watch(context,async()=>{resolveReview(false);form.quantity='';form.notional='';f
 async function loadAccounts(){const token=++accountSequence;try{const res=await credentialsApi.list();if(token!==accountSequence)return;accounts.value=(res.data||[]).filter(x=>String(x.exchange_id||'').toLowerCase()==='alpaca');const candidates=[route.query.credential_id,localStorage.getItem(ACCOUNT_STORAGE_KEY),selectedId.value].map(value=>String(value||'')).filter(Boolean);const next=props.credentialId!=null?(accounts.value.some(x=>String(x.id)===String(props.credentialId))?String(props.credentialId):''):(candidates.find(value=>accounts.value.some(x=>String(x.id)===value))||String(accounts.value[0]?.id||''));if(selectedId.value===next)await refresh();else selectedId.value=next}catch(e){if(token===accountSequence){ready.value=false;account.value=null;error.value=e.localizedMessage||e.message}}}
 watch(()=>props.credentialId??route.query.credential_id,id=>{if(id&&accounts.value.some(x=>String(x.id)===String(id)))selectedId.value=String(id)})
 watch(selectedId,id=>{if(id)localStorage.setItem(ACCOUNT_STORAGE_KEY,id)})
-function stop(){resolveReview(false);active=false;clearInterval(timer);++sequence;++accountSequence;loading.value=false;accountMenuOpen.value=false}
-function start(){if(active)return;active=true;clearInterval(timer);loadAccounts();timer=setInterval(()=>{if(!document.hidden&&!busy.value&&!loading.value)refresh()},30000)}
+function stop(){resolveReview(false);active=false;clearInterval(timer);stopAccountUpdates?.();stopAccountUpdates=null;++sequence;++accountSequence;loading.value=false;accountMenuOpen.value=false}
+function startAccountPolling(){clearInterval(timer);timer=setInterval(()=>{if(!document.hidden&&!busy.value&&!loading.value)refresh()},60000)}
+function start(){if(active)return;active=true;loadAccounts();startAccountPolling();stopAccountUpdates=startAccountUpdates({context:()=>({credentialId:selectedId.value,symbol:props.symbol}),busy:()=>busy.value||loading.value,refresh})}
 onMounted(start)
 onMounted(()=>document.addEventListener('pointerdown',closeAccountMenu))
 onActivated(start)

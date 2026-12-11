@@ -112,8 +112,8 @@ test('all mobile audit copy is translated in all five languages',()=>{
 function loadPanel(api,dialog=async()=>{}){
  api={getPositionHistory:async()=>({data:{supported:true,positions:[]}}),getPositionProtection:async()=>({data:{supported:true,orders:[]}}),updatePositionProtection:async()=>({data:{}}),...api}
  const source=readFileSync(new URL('../../src/components/ChartTradePanel.vue',import.meta.url),'utf8').split('<script>')[1].split('</script>')[0].replace(/^import .*$/gm,'').replace('export default','return')
- const components={AppPagination:{},TradeOptionPicker:{},progressiveRefresh}
- const script='const {AppPagination,TradeOptionPicker,progressiveRefresh}=components;'+source
+ const components={AccountSyncStatus:{},AppPagination:{},TradeOptionPicker:{},progressiveRefresh}
+ const script='const {AccountSyncStatus,AppPagination,TradeOptionPicker,progressiveRefresh}=components;'+source
  const store={selectedCredentialId:7,marketType:'swap',balance:null,history:[],positions:[],setBalance(value){this.balance=value},setHistory(value){this.history=value},setPositions(value){this.positions=value}}
  const options=new Function('quickTradeApi','showConfirmDialog','showToast','ExchangeLogo','StockTradePanel','ForthrightFuturesPanel','buildOrder','validateOrder','tradeProductFields','OPEN_ORDER_STATUSES','balanceIssue','localizedBalanceIssue','components',script)(api,dialog,()=>{},null,null,null,buildOrder,validateOrder,tradeProductFields,OPEN_ORDER_STATUSES,balanceIssue,localizedBalanceIssue,components)
  const vm={...options.data(),quickTradeStore:store,selectedCredentialId:7,selectedCredential:{id:7,name:'Gate'},selectedCredentialLabel:'Gate',isCrypto:true,normalizedSymbol:'BTC/USDT',marketType:'swap',livePrice:65000,$t:key=>key,$te:()=>true,form:{...form},$emit:()=>{}}
@@ -126,6 +126,58 @@ function loadPanel(api,dialog=async()=>{}){
  Object.defineProperty(vm,'openOrders',{get:()=>options.computed.openOrders.call(vm)})
   return vm
 }
+
+test('account sync is minute-based, resets after an action and pauses while hidden',async t=>{
+ t.mock.timers.enable({apis:['setInterval','setTimeout','Date'],now:20000})
+ const originalWindow=globalThis.window,originalDocument=globalThis.document
+ globalThis.window={setInterval,clearInterval}
+ globalThis.document={hidden:false}
+ const counts={balance:0,positions:0,history:0}
+ const panel=loadPanel({
+  getBalance:async()=>{counts.balance++;return {data:{available:100}}},
+  getPosition:async()=>{counts.positions++;return {data:[]}},
+  getHistory:async()=>{counts.history++;return {data:[]}}
+ })
+ const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve()}
+ t.after(()=>{panel.stopPolling();globalThis.window=originalWindow;globalThis.document=originalDocument})
+ await panel.refreshTradeData()
+ panel.startAccountPolling()
+ t.mock.timers.tick(59000);await flush()
+ assert.deepEqual(counts,{balance:1,positions:1,history:1})
+ t.mock.timers.tick(1000);await flush()
+ assert.deepEqual(counts,{balance:2,positions:2,history:2})
+ t.mock.timers.tick(50000);await panel.refreshTradeData({freshPositions:true})
+ assert.deepEqual(counts,{balance:3,positions:3,history:3})
+ t.mock.timers.tick(10000);await flush()
+ assert.equal(counts.positions,3)
+ t.mock.timers.tick(50000);await flush()
+ assert.deepEqual(counts,{balance:4,positions:4,history:4})
+ document.hidden=true;t.mock.timers.tick(60000);await flush()
+ assert.equal(counts.positions,4)
+ document.hidden=false;panel.stopPolling();t.mock.timers.tick(60000);await flush()
+ assert.equal(counts.positions,4)
+})
+
+test('protection changes sync the account once and ignore acknowledgements after an account switch',async()=>{
+ for(const operation of ['saveProtection','cancelProtection']){
+  for(const switchAccount of [false,true]){
+   let acknowledge
+   const panel=loadPanel({updatePositionProtection:()=>new Promise(resolve=>{acknowledge=resolve})})
+   panel.protectionPosition={symbol:'BTC/USDT',side:'long'};panel.protectionPrice='70000'
+   panel.contextKey='account-7'
+   const syncs=[],opened=[]
+   panel.refreshTradeData=async options=>syncs.push(options)
+   panel.openProtection=async position=>opened.push(position)
+   const pending=panel[operation]({id:'protection-1',kind:'tp'})
+   if(switchAccount)panel.contextKey='account-8'
+   acknowledge({data:{}});await pending
+   assert.equal(syncs.length,switchAccount?0:1)
+   assert.equal(opened.length,switchAccount?0:1)
+   if(!switchAccount)assert.deepEqual(syncs[0],{freshPositions:true})
+   assert.equal(panel.submitting,false)
+  }
+ }
+})
 
 test('full close retries only the server-confirmed remainder and refreshes uncached positions',async()=>{
  const sent=[],refreshes=[]

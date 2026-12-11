@@ -9,6 +9,7 @@
       </button>
     </header>
 
+    <AccountSyncStatus v-if="selectedCredential && selectedCredential.exchange_id!=='alpaca'" :updated-at="positionSyncedAt" :loading="refreshing" :failed="Boolean(error)" />
     <p v-if="error" class="stock-error" role="alert">{{ error }}</p>
     <div v-if="!credentials.length" class="stock-empty">
       <span>{{ $t('broker_mobile.noStockAccount') }}</span>
@@ -123,19 +124,22 @@ import { alpacaApi, brokerApi, credentialsApi } from '@/api'
 import { useCredentialsStore } from '@/stores'
 import { brokerCurrency, isDirectOpenApiBroker, US_STOCK_BROKER_IDS, HK_STOCK_BROKER_IDS } from '@/constants/exchanges'
 import { showConfirmDialog, showToast } from 'vant'
+import { startVisiblePolling } from '@/utils/visiblePolling'
+import AccountSyncStatus from '@/components/AccountSyncStatus.vue'
+import { startAccountUpdates } from '@/utils/accountUpdates'
 
 const OPEN_STATUSES = STOCK_OPEN_STATUSES
 
 export default {
   name: 'StockTradePanel',
-  components: { ExchangeLogo, AlpacaTradePanel, TradeOptionPicker },
+  components: { AccountSyncStatus, ExchangeLogo, AlpacaTradePanel, TradeOptionPicker },
   props: {
     market: { type: String, default: 'USStock' },
     symbol: { type: String, default: '' },
     chartPrice: { type: Number, default: null }
   },
   data() {
-    return { activeOrderSide: 'buy', lotRule: null, account: null, positions: [], orders: [], history: [], historyLoading: false, ready: false, review: null, reviewOpen: false, reviewResolver: null, disposed: false, error: '', busy: false, brokerBusy: false, pickerOpen: false, tab: 'positions', selectedCredentialId: null, form: { quantity: '', notional: '', inputMode: 'quantity', price: '', orderType: 'market', riskEnabled: false, tpPrice: '', slPrice: '', trailingPercent: '' } }
+    return { refreshing: false, positionSyncedAt: 0, activeOrderSide: 'buy', lotRule: null, account: null, positions: [], orders: [], history: [], historyLoading: false, ready: false, review: null, reviewOpen: false, reviewResolver: null, disposed: false, error: '', busy: false, brokerBusy: false, pickerOpen: false, tab: 'positions', selectedCredentialId: null, form: { quantity: '', notional: '', inputMode: 'quantity', price: '', orderType: 'market', riskEnabled: false, tpPrice: '', slPrice: '', trailingPercent: '' } }
   },
   computed: {
     protectionCapabilities() { return protectionCapabilities(this.selectedCredential?.exchange_id,this.market,this.form.orderType) },
@@ -166,6 +170,7 @@ export default {
     tradeContext() { if (this.isHKStock) this.form.inputMode = 'quantity'; this.resolveReview(false); this.form.quantity = ''; this.form.notional = ''; this.form.price = ''; this.form.riskEnabled = false; this.form.tpPrice = ''; this.form.slPrice = ''; this.form.trailingPercent = ''; this.history = []; this.historyLoading = false; this._historyVersion = (this._historyVersion || 0) + 1; this.error = ''; this.brokerBusy = false; this.refresh() }
   },
   async mounted() {
+    this.startUpdates()
     if (!this.credentialsStore.items.length) {
       try { const response = await credentialsApi.list(); this.credentialsStore.setItems(response.data || []) } catch {}
     }
@@ -173,8 +178,20 @@ export default {
     if (this.isHKStock) this.form.inputMode = 'quantity'
     await this.refresh()
   },
-  beforeUnmount() { this.disposed = true; this.resolveReview(false) },
+  activated() { this.startUpdates() },
+  deactivated() { this.stopUpdates() },
+  beforeUnmount() { this.disposed = true; this.stopUpdates(); this.resolveReview(false) },
   methods: {
+    startUpdates() {
+      if (this._stopAccountPolling) return
+      this._stopAccountPolling = startVisiblePolling(() => this.refresh(), { interval: 60000, enabled: () => !this.busy && !this.refreshing && this.selectedCredential?.exchange_id !== 'alpaca' && this.$el?.getClientRects().length > 0 })
+      this._stopAccountUpdates = startAccountUpdates({
+        context: () => this.selectedCredential?.exchange_id !== 'alpaca' && this.$el?.getClientRects().length > 0 ? { credentialId: this.selectedCredential?.id, symbol: this.displaySymbol, market: this.market } : null,
+        busy: () => this.busy || this.refreshing,
+        refresh: () => this.refresh()
+      })
+    },
+    stopUpdates() { this._stopAccountPolling?.(); this._stopAccountUpdates?.(); this._stopAccountPolling = null; this._stopAccountUpdates = null },
     async openOrder(side) {
       if (this.busy || this.brokerBusy || !['buy', 'sell'].includes(side)) return
       this.activeOrderSide = side
@@ -220,17 +237,19 @@ export default {
     async refresh() {
       if (!this.selectedCredential || this.busy) return
       if (this.selectedCredential.exchange_id === 'alpaca') { this.account = null; this.positions = []; this.orders = []; return }
+      this._stopAccountPolling?.reset?.()
+      this.refreshing = true
       this.error = ''; this.ready = false
       const credential = this.selectedCredential, market = this.market, symbol = this.symbol
       const context = this.tradeContext
       const version = (this._refreshVersion || 0) + 1
       this._refreshVersion = version
       const current = () => !this.disposed && version === this._refreshVersion && context === this.tradeContext && credential.id === this.selectedCredential?.id && market === this.market && symbol === this.symbol
-      if (this._refreshContext !== context) { this.lotRule = null; this.account = null; this.positions = []; this.orders = []; this._refreshContext = context }
+      if (this._refreshContext !== context) { this.positionSyncedAt = 0; this.lotRule = null; this.account = null; this.positions = []; this.orders = []; this._refreshContext = context }
       const calls = [() => this.request('account', {}, credential, market), () => this.request('positions', {}, credential, market), () => this.request('orders', { status: 'open', limit: 100 }, credential, market)]
       if (market === 'HKStock') calls.push(() => brokerApi.instrumentRules(credential.id, symbol, credential.exchange_id))
       const results = []
-      const apply = [value => { this.account = value.data || null }, value => { this.positions = Array.isArray(value.data) ? value.data : [] }, value => { this.orders = Array.isArray(value.data) ? value.data : [] }, value => { this.lotRule = {...value.data, context} }]
+      const apply = [value => { this.account = value.data || null }, value => { this.positions = Array.isArray(value.data) ? value.data : []; this.positionSyncedAt = Date.now() }, value => { this.orders = Array.isArray(value.data) ? value.data : [] }, value => { this.lotRule = {...value.data, context} }]
       const run = async (call, index) => {
         try { const value = await call(); results[index] = {status:'fulfilled', value}; if (current()) apply[index](value) }
         catch (reason) { results[index] = {status:'rejected', reason} }
@@ -240,6 +259,7 @@ export default {
       if (!current()) { if (!this.disposed && version === this._refreshVersion) return this.refresh(); return }
       const failed = results.find(result => result.status === 'rejected')
       this.ready = !failed && Boolean(this.account)
+      this.refreshing = false
       if (failed) this.error = failed.reason?.localizedMessage || failed.reason?.message || this.$t('audit.loadFailed')
     },
     selectCredential(payload) {

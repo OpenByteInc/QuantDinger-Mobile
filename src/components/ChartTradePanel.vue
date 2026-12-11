@@ -8,6 +8,7 @@
           <span>{{ selectedCredential ? selectedCredentialLabel : $t('chart_trade.select_account') }}</span><van-icon name="arrow"/>
         </button>
       </header>
+      <AccountSyncStatus v-if="selectedCredentialId" :updated-at="positionSyncedAt" :loading="refreshing" :failed="Boolean(dataError)" />
       <div class="inline-ticket">
         <p v-if="orderError || dataError" class="data-error" role="alert">{{ orderError || dataError }}</p>
         <div class="ticket-mode">
@@ -210,12 +211,14 @@ import { credentialsApi, quickTradeApi } from '@/api'
 import { useCredentialsStore, useQuickTradeStore } from '@/stores'
 
 import { progressiveRefresh } from '@/utils/progressiveRefresh'
+import AccountSyncStatus from '@/components/AccountSyncStatus.vue'
+import { startAccountUpdates } from '@/utils/accountUpdates'
 
 const SUPPORTED_EXCHANGES = new Set(['binance', 'okx', 'bitget', 'bybit', 'gate', 'htx'])
 
 export default {
   name: 'ChartTradePanel',
-  components: { AppPagination, ExchangeLogo, StockTradePanel, ForthrightFuturesPanel, TradeOptionPicker },
+  components: { AccountSyncStatus, AppPagination, ExchangeLogo, StockTradePanel, ForthrightFuturesPanel, TradeOptionPicker },
   props: {
     market: { type: String, default: 'Crypto' },
     symbol: { type: String, default: 'BTC/USDT' },
@@ -225,11 +228,10 @@ export default {
   emits: ['context-change', 'contract-change'],
   data() {
     return {
-      positionHistory:[], positionHistorySupported:true, historyPageSize:5, tradeHistoryPage:1, positionHistoryPage:1, closeScope:'full', refreshing:false, dataError:'', orderError:'', balanceReady:false, requestId:0, contextKey:'',
+      positionHistory:[], positionHistorySupported:true, historyPageSize:5, tradeHistoryPage:1, positionHistoryPage:1, closeScope:'full', positionSyncedAt:0, refreshing:false, dataError:'', orderError:'', balanceReady:false, requestId:0, contextKey:'',
       marketOrderConfirmations: {},
       refreshContextVersion: 0,
       appliedRefreshVersions: {},
-      postTradeRefreshTimers: [],
       orderBookReceivedAt: 0,
       credentialPickerOpen: false,
       protectionOpen: false,
@@ -374,7 +376,7 @@ export default {
   },
   activated() { this.startPolling() },
   deactivated() { this.stopPolling() },
-  beforeUnmount() { this.stopPolling();this.clearPostTradeRefreshTimers();this.refreshContextVersion=++this.requestId;this.orderBookRequestId++ },
+  beforeUnmount() { this.stopPolling();this.refreshContextVersion=++this.requestId;this.orderBookRequestId++ },
   methods: {
     async openOrder(side) {
       if (!this.canOpenOrder || !['buy', 'sell'].includes(side)) return
@@ -423,17 +425,8 @@ export default {
       const terminal=new Set(['filled','cancelled','canceled','failed','rejected','expired']),statuses=new Map(this.history.map(row=>[String(row.id||''),String(row.status||'').toLowerCase()])),now=Date.now()
       this.marketOrderConfirmations=Object.entries(this.marketOrderConfirmations).reduce((next,[key,marker])=>{if(now<=Number(marker.expiresAt||0)&&!terminal.has(statuses.get(key)))next[key]=marker;return next},{})
     },
-    clearPostTradeRefreshTimers() {
-      for(const timer of this.postTradeRefreshTimers)clearTimeout(timer)
-      this.postTradeRefreshTimers=[]
-    },
     resetMarketOrderConfirmations() {
-      this.clearPostTradeRefreshTimers()
       this.marketOrderConfirmations={}
-    },
-    schedulePostTradeRefresh() {
-      this.clearPostTradeRefreshTimers()
-      this.postTradeRefreshTimers=[300,900,1800,3200].map(delay=>setTimeout(()=>{if(!document.hidden)void this.refreshTradeData({freshPositions:true,positionsOnly:true,confirmBalance:delay===3200})},delay))
     },
     applyRequestedAccount() {
       const requested=this.credentials.find(item=>String(item.id)===String(this.$route.query.credential_id))
@@ -497,13 +490,14 @@ export default {
       this.$emit('context-change', { exchangeId, marketType: this.marketType })
     },
     async refreshTradeData({ freshPositions = false, positionsOnly = false, confirmBalance = false } = {}) {
+      if(freshPositions && this.pollTimer)this.startAccountPolling()
       const key=JSON.stringify([this.selectedCredentialId,this.marketType,this.normalizedSymbol,this.product?.instrument_id||'',this.product?.product_type||'',this.product?.api_family||''])
       if(this.refreshing&&key===this.contextKey&&!freshPositions)return
       const contextChanged=key!==this.contextKey
       const version=++this.requestId;this.contextKey=key
-      if(contextChanged){this.refreshContextVersion=version;this.appliedRefreshVersions={}}
+      if(contextChanged||(freshPositions&&!positionsOnly)){this.refreshContextVersion=version;this.appliedRefreshVersions={}}
       this.refreshing=true
-      if(contextChanged)this.dataError=''
+      if(contextChanged){this.dataError='';this.positionSyncedAt=0}
       if(contextChanged){this.resetHistoryPagination();this.resetMarketOrderConfirmations();this.orderError='';this.balanceReady=false;this.dataSignatures={...this.dataSignatures,balance:'null',positions:'[]',history:'[]',positionHistory:'[]'};this.quickTradeStore.setBalance(null);this.quickTradeStore.setPositions([]);this.quickTradeStore.setHistory([]);this.positionHistory=[];this.positionHistorySupported=true}
       if(!this.selectedCredential||!this.isCrypto){this.refreshing=false;return}
       const product={...this.product,symbol:this.normalizedSymbol}
@@ -530,6 +524,7 @@ export default {
         },reject:failed},
         {name:'positions',load:()=>quickTradeApi.getPosition({credentialId:params.credential_id,symbol:params.symbol,marketType:params.market_type,product,refresh:freshPositions===true}),apply:({data})=>{
           this.updateStoreIfChanged('positions',data,value=>this.quickTradeStore.setPositions(value))
+          this.positionSyncedAt=Date.now()
           this.pruneMarketOrderConfirmations()
         },reject:failed}
       ]
@@ -662,7 +657,7 @@ export default {
         } else if(response?.data?.protection_status==='pending_fill') {
           showToast(this.$t('quickTrade.protection.pendingFill'))
         } else showToast({message:this.$t('chart_trade.order_success'),type:'success'})
-        this.clearSpotInputs();void this.refreshTradeData({freshPositions:true});if(payload.order_type==='market')this.schedulePostTradeRefresh();this.activeTab='positions'
+        this.clearSpotInputs();void this.refreshTradeData({freshPositions:true});this.activeTab='positions'
       } catch(error) { if(key===this.contextKey&&error!=='cancel'&&error!=='close'&&error?.message)this.orderError=error.localizedMessage||error.message }
       finally {this.submitting=false}
     },
@@ -734,7 +729,6 @@ export default {
         if(payload.order_type==='market'&&tradeId)this.rememberMarketOrderConfirmation(tradeId,payload.position_side,baselineSize,'decrease')
         showToast(this.$t('chart_trade.close_success'))
         void this.refreshTradeData({freshPositions:true})
-        if(payload.order_type==='market')this.schedulePostTradeRefresh()
         return true
       }
       catch(error){if(key===this.contextKey&&error?.message)this.orderError=error.localizedMessage||error.message;return false}finally{this.submitting=false}
@@ -753,16 +747,29 @@ export default {
     },
     async saveProtection() {
       if(this.submitting||!this.protectionPosition||!(Number(this.protectionPrice)>0))return
+      const key=this.contextKey,position=this.protectionPosition
       this.submitting=true
-      try{await quickTradeApi.updatePositionProtection({credential_id:this.selectedCredentialId,symbol:this.normalizeSymbol(this.protectionPosition.symbol||this.symbol),position_side:this.positionSide(this.protectionPosition.side),action:'create',kind:this.protectionKind,price:Number(this.protectionPrice)});showToast({message:this.$t('chart_trade.protection_saved'),type:'success'});await this.openProtection(this.protectionPosition)}
-      catch(error){if(error?.message)this.dataError=error.message}
+      try{
+        await quickTradeApi.updatePositionProtection({credential_id:this.selectedCredentialId,symbol:this.normalizeSymbol(position.symbol||this.symbol),position_side:this.positionSide(position.side),action:'create',kind:this.protectionKind,price:Number(this.protectionPrice)})
+        if(key!==this.contextKey)return
+        showToast({message:this.$t('chart_trade.protection_saved'),type:'success'})
+        void this.refreshTradeData({freshPositions:true})
+        await this.openProtection(position)
+      }
+      catch(error){if(key===this.contextKey&&error?.message)this.dataError=error.message}
       finally{this.submitting=false}
     },
     async cancelProtection(order) {
       if(this.submitting||!this.protectionPosition)return
+      const key=this.contextKey,position=this.protectionPosition
       this.submitting=true
-      try{await quickTradeApi.updatePositionProtection({credential_id:this.selectedCredentialId,symbol:this.normalizeSymbol(this.protectionPosition.symbol||this.symbol),position_side:this.positionSide(this.protectionPosition.side),action:'cancel',kind:order.kind||'tp',order_id:String(order.id)});await this.openProtection(this.protectionPosition)}
-      catch(error){if(error?.message)this.dataError=error.message}
+      try{
+        await quickTradeApi.updatePositionProtection({credential_id:this.selectedCredentialId,symbol:this.normalizeSymbol(position.symbol||this.symbol),position_side:this.positionSide(position.side),action:'cancel',kind:order.kind||'tp',order_id:String(order.id)})
+        if(key!==this.contextKey)return
+        void this.refreshTradeData({freshPositions:true})
+        await this.openProtection(position)
+      }
+      catch(error){if(key===this.contextKey&&error?.message)this.dataError=error.message}
       finally{this.submitting=false}
     },
     setAmountByPercent(pct,side='buy') {
@@ -877,9 +884,20 @@ export default {
     startPolling() {
       this.stopPolling()
       this.restartOrderBookFeed()
-      this.pollTimer=window.setInterval(()=>{if(!document.hidden&&!this.submitting)void this.refreshTradeData()},10000)
+      this.startAccountPolling()
+      this._stopAccountUpdates = startAccountUpdates({
+        context: () => this.isCrypto ? { credentialId: this.selectedCredentialId, symbol: this.normalizedSymbol, market: this.marketType } : null,
+        busy: () => this.submitting || this.refreshing,
+        refresh: () => this.refreshTradeData({ freshPositions: true })
+      })
+    },
+    startAccountPolling() {
+      if(this.pollTimer)window.clearInterval(this.pollTimer)
+      this.pollTimer=window.setInterval(()=>{if(!document.hidden&&!this.submitting)void this.refreshTradeData()},60000)
     },
     stopPolling() {
+      this._stopAccountUpdates?.()
+      this._stopAccountUpdates = null
       if(this.pollTimer)window.clearInterval(this.pollTimer)
       if(this.orderBookTimer)window.clearInterval(this.orderBookTimer)
       if(this.scheduledRefreshTimer)clearTimeout(this.scheduledRefreshTimer)

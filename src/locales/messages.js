@@ -28,6 +28,7 @@ import completeness from './completeness.js'
 import referralRewards from './referral-rewards.js'
 import exchangeAccountErrors from './exchange-account-errors.js'
 import quickTradeProtection from './quick-trade-protection.js'
+import accountSyncMessages from './account-sync.js'
 import brokerMobile, { brokerAccountMessages } from './broker-mobile.js'
 import mobileParity from './mobile-parity.js'
 import strategyLaunch from './strategy-launch.js'
@@ -63,6 +64,7 @@ const buildLocale = (base, locale) => {
   let result = mergeLocale(withExchangeAccountErrors(base, locale), expandKeys(forthrightMessages[locale]))
   result = mergeLocale(result, expandKeys(dingerMessages[locale]))
   result = mergeLocale(result, expandKeys(quickTradeProtection[locale]))
+  result = mergeLocale(result, expandKeys(accountSyncMessages[locale]))
   result = mergeLocale(result, {
     professional_report: professionalReport[locale],
     auth_errors: authErrors[locale],
