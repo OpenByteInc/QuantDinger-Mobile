@@ -147,8 +147,8 @@ async function loadAccounts(){const token=++accountSequence;try{const res=await 
 watch(()=>props.credentialId??route.query.credential_id,id=>{if(id&&accounts.value.some(x=>String(x.id)===String(id)))selectedId.value=String(id)})
 watch(selectedId,id=>{if(id)localStorage.setItem(ACCOUNT_STORAGE_KEY,id)})
 function stop(){resolveReview(false);active=false;clearInterval(timer);stopAccountUpdates?.();stopAccountUpdates=null;++sequence;++accountSequence;loading.value=false;accountMenuOpen.value=false}
-function startAccountPolling(){clearInterval(timer);timer=setInterval(()=>{if(!document.hidden&&!busy.value&&!loading.value)refresh()},60000)}
-function start(){if(active)return;active=true;loadAccounts();startAccountPolling();stopAccountUpdates=startAccountUpdates({context:()=>({credentialId:selectedId.value,symbol:props.symbol}),busy:()=>busy.value||loading.value,refresh})}
+function startAccountPolling(){clearInterval(timer);timer=setInterval(()=>{if(!document.hidden&&!busy.value&&!loading.value)void refresh()},60000)}
+function start(){if(active)return;active=true;void loadAccounts();startAccountPolling();stopAccountUpdates=startAccountUpdates({context:()=>({credentialId:selectedId.value,symbol:props.symbol}),busy:()=>busy.value||loading.value,refresh})}
 onMounted(start)
 onMounted(()=>document.addEventListener('pointerdown',closeAccountMenu))
 onActivated(start)
