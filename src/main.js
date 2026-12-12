@@ -21,16 +21,16 @@ const app = createApp(App)
 
 app.use(pinia)
 app.use(i18n)
-app.use(router)
 
 const settingsStore = useSettingsStore()
 settingsStore.setTheme(settingsStore.theme)
 settingsStore.setAccent(settingsStore.accent)
+let startupLocale = settingsStore.locale
 if (import.meta.env.DEV && typeof window !== 'undefined') {
   const previewParams = new URLSearchParams(window.location.search)
   if (previewParams.get('preview') === '1') {
     const previewLocale = previewParams.get('lang')
-    if (previewLocale) settingsStore.setLocale(previewLocale)
+    if (previewLocale) startupLocale = previewLocale
   }
 }
 const exitRoutePaths = new Set(['/market', '/trading', '/ai', '/indicators/chart', '/profile', '/login'])
@@ -108,11 +108,28 @@ const initCapacitor = async () => {
   }
 }
 
-app.mount('#app')
+const LOCALE_STARTUP_TIMEOUT_MS = 2500
 
-router.isReady().then(() => {
-  initCapacitor()
-})
+async function startApp () {
+  let timer
+  try {
+    const ready = await Promise.race([
+      settingsStore.setLocale(startupLocale, false).catch(() => false),
+      new Promise(resolve => {
+        timer = setTimeout(() => resolve(false), LOCALE_STARTUP_TIMEOUT_MS)
+      })
+    ])
+    if (!ready) await settingsStore.setLocale('en-US', false)
+  } finally {
+    clearTimeout(timer)
+  }
+  app.use(router)
+  app.mount('#app')
+  await router.isReady()
+  await initCapacitor()
+}
+
+startApp()
 
 app.config.errorHandler = (err, vm, info) => {
   console.error('Global error:', err, info)

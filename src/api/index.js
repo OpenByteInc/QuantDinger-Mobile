@@ -693,6 +693,9 @@ export const klineApi = {
 }
 
 export const aiChatApi = {
+  feedback: (messageId, rating) => http.post('/api/ai/events', {
+    event_type: 'answer_feedback', message_id: messageId, rating
+  }),
   getModels: () => http.get('/api/billing/ai-models'),
   getTask: id => http.get(`/api/ai/research-tasks/${encodeURIComponent(id)}`),
   cancelTask: id => http.post(`/api/ai/research-tasks/${encodeURIComponent(id)}/cancel`),
@@ -719,13 +722,16 @@ export const aiChatApi = {
     if (!response.ok || !response.body) {
       let message = `Stream API ${response.status}`
       let usage = null
+      let failureCode = response.status === 429 ? 'rate_limit_exceeded' : ''
       try {
         const errorBody = await response.json()
+        failureCode = errorBody?.reason || errorBody?.error_code || failureCode
         message = errorBody?.msg || errorBody?.message || message
         usage = errorBody?.ai_usage || errorBody?.data?.ai_usage
       } catch (_) {}
       const error = new Error(message)
       error.status = response.status
+      error.streamErrorType = failureCode
       error.ai_usage = usage
       throw error
     }

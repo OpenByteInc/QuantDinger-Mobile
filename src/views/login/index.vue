@@ -742,9 +742,14 @@ export default {
       this.$nextTick(() => this.renderTurnstileIfNeeded())
     },
 
-    onLangSheetSelect(action) {
+    async onLangSheetSelect(action) {
       if (!action || action.value == null) return
-      this.settingsStore.setLocale(action.value)
+      try {
+        if (!await this.settingsStore.setLocale(action.value)) return
+      } catch {
+        showToast({ message: this.$t('api_errors.network_error'), type: 'fail' })
+        return
+      }
       this.showLangSheet = false
       showToast({ message: this.$t('common.success'), type: 'success' })
     },

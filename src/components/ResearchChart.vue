@@ -8,12 +8,20 @@
 import { markRaw } from 'vue'
 import { buildResearchChartOption } from '@/utils/researchCharts.mjs'
 
-let echartsRuntimePromise
-const loadEcharts = () => {
-  if (!echartsRuntimePromise) {
-    echartsRuntimePromise = import('@/utils/mobileEcharts.mjs').then(module => module.default)
-  }
-  return echartsRuntimePromise
+async function loadEcharts (option) {
+  const type = option.series[0]?.type
+  const chart = type === 'graph'
+    ? import('@/utils/researchCharts/graph.mjs')
+    : type === 'pie' ? import('@/utils/researchCharts/pie.mjs') : import('@/utils/researchCharts/cartesian.mjs')
+  const [runtime, series, zoom] = await Promise.all([
+    import('@/utils/mobileEcharts.mjs'),
+    chart,
+    option.dataZoom ? import('@/utils/researchCharts/zoom.mjs') : null
+  ])
+  const echarts = runtime.default
+  echarts.use(series.default)
+  if (zoom) echarts.use(zoom.default)
+  return echarts
 }
 
 export default {
@@ -26,7 +34,8 @@ export default {
     return {
       chart: null,
       resizeObserver: null,
-      disposed: false
+      disposed: false,
+      revision: 0
     }
   },
   watch: {
@@ -70,10 +79,12 @@ export default {
     },
     async renderChart() {
       if (!this.$refs.canvas || !this.spec) return
-      const echarts = await loadEcharts()
-      if (this.disposed || !this.$refs.canvas) return
+      const revision = ++this.revision
+      const option = buildResearchChartOption(this.spec, this.palette())
+      const echarts = await loadEcharts(option)
+      if (this.disposed || revision !== this.revision || !this.$refs.canvas) return
       if (!this.chart) this.chart = markRaw(echarts.init(this.$refs.canvas, null, { renderer: 'canvas' }))
-      this.chart.setOption(buildResearchChartOption(this.spec, this.palette()), true)
+      this.chart.setOption(option, true)
       this.chart.resize()
     }
   }

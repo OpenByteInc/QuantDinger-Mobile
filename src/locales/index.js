@@ -1,5 +1,5 @@
 import { createI18n } from 'vue-i18n'
-import { messages } from './messages'
+import { englishMessages, loadMessages } from './packs.js'
 import {
   Locale as VantLocale
 } from 'vant'
@@ -32,9 +32,9 @@ export const initialLocale = detectInitialLocale()
 const i18n = createI18n({
   legacy: false,
   globalInjection: true,
-  locale: initialLocale,
+  locale: 'en-US',
   fallbackLocale: 'en-US',
-  messages
+  messages: { 'en-US': englishMessages }
 })
 
 const applyVantLocale = (locale) => {
@@ -45,15 +45,28 @@ const applyVantLocale = (locale) => {
   else VantLocale.use('zh-CN', vantZhCN)
 }
 
-applyVantLocale(initialLocale)
-document.documentElement.setAttribute('lang', initialLocale)
+let request = 0
+applyVantLocale('en-US')
+document.documentElement.setAttribute('lang', 'en-US')
 
-export const setLocale = (lang) => {
-  if (!SUPPORTED_LOCALES.some((l) => l.value === lang)) return
+export const setLocale = async (lang, persist = true) => {
+  if (!SUPPORTED_LOCALES.some(item => item.value === lang)) return false
+  const version = ++request
+  if (!i18n.global.availableLocales.includes(lang)) {
+    try {
+      const pack = await loadMessages(lang)
+      if (version !== request) return false
+      i18n.global.setLocaleMessage(lang, pack)
+    } catch (error) {
+      if (version !== request) return false
+      throw error
+    }
+  }
   i18n.global.locale.value = lang
-  localStorage.setItem(STORAGE_KEY, lang)
   document.documentElement.setAttribute('lang', lang)
   applyVantLocale(lang)
+  if (persist) localStorage.setItem(STORAGE_KEY, lang)
+  return true
 }
 
 export const getLocale = () => i18n.global.locale.value

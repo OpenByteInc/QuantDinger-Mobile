@@ -170,7 +170,27 @@
                 <van-loading v-if="msg.loading" size="18" />
                 <ResearchTaskCard v-if="taskId(msg)" :task-id="taskId(msg)" @answer="msg.content = $event; scrollToBottom()" @usage="msg.taskAiUsage = $event" />
               </div>
-              <div class="message-footer"><AiUsageReceipt v-if="msg.role === 'assistant'" :usage="messageAiUsage(msg)" /><button v-if="msg.role === 'assistant' && msg.content && !msg.loading" type="button" :aria-label="text.copy" @click="copyText(msg.content)"><van-icon name="records" /></button><time v-if="msg.created_at">{{ formatTime(msg.created_at) }}</time></div>
+              <div v-if="replyIssue(msg)" class="reply-issue" role="status">
+                <span v-if="msg.request_status || msg.intent === 'interrupted'">{{ $t('ai_parity.' + replyIssue(msg)) }}</span>
+                <button v-if="replyIssue(msg) === 'creditLimit'" type="button" @click="$router.push({ name: 'ProfileCredits' })">{{ $t('ai_parity.checkBalance') }}</button>
+                <button v-if="editableQuestion(msg)" type="button" @click="composer = editableQuestion(msg)">{{ $t('ai_parity.editAgain') }}</button>
+              </div>
+              <div class="message-footer">
+                <select
+                  v-if="canRateReply(msg)"
+                  class="answer-rating"
+                  :disabled="msg.savingFeedback"
+                  :value="msg.feedback || ''"
+                  :aria-label="$t('ai_parity.answerRating')"
+                  @change="rateReply(msg, $event.target)"
+                >
+                  <option disabled value="">{{ $t('ai_parity.answerRating') }}</option>
+                  <option v-for="rating in ['helpful', 'inaccurate', 'off_topic', 'incomplete', 'slow']" :key="rating" :value="rating">
+                    {{ $t('ai_parity.' + (rating === 'incomplete' ? 'incompleteAnswer' : rating)) }}
+                  </option>
+                </select>
+                <AiUsageReceipt v-if="msg.role === 'assistant'" :usage="messageAiUsage(msg)" /><button v-if="msg.role === 'assistant' && msg.content && !msg.loading" type="button" :aria-label="text.copy" @click="copyText(msg.content)"><van-icon name="records" /></button><time v-if="msg.created_at">{{ formatTime(msg.created_at) }}</time>
+              </div>
               <div v-if="agentUsageItems(msg).length" class="agent-usage">
                 <span class="agent-usage-title">
                   <van-icon name="cluster-o" />
@@ -183,6 +203,7 @@
                 >
                   {{ item.label }}
                 </span>
+                <span v-for="row in marketObservationRows(msg)" :key="row" class="market-observation">{{ row }}</span>
               </div>
               <div v-if="visibleMessageActions(msg).length" class="action-strip">
                 <button
@@ -701,8 +722,10 @@ export default {
         if (pendingMsg.reportLoading) {
           pendingMsg.reportError = err?.response?.data?.msg || err?.message || this.text.generateFailed
         } else {
+          const failureCode = err?.streamErrorType || err?.response?.data?.error_code || 'stream_failed'
           this.updatePendingMessage(pendingMsg, {
-            content: this.$t('ai_parity.requestFailed'),
+            failureCode,
+            content: this.$t('ai_parity.' + this.replyIssue({ failureCode })),
             ai_usage: err?.response?.data?.ai_usage || err?.ai_usage || null,
             loading: false
           })
@@ -713,8 +736,49 @@ export default {
         this.scrollToBottom()
       }
     },
-    sleep(ms) {
-      return new Promise((resolve) => window.setTimeout(resolve, ms))
+    replyIssue(msg) {
+      if (msg.intent === 'interrupted') return 'partialAnswer'
+      const code = msg.request_status || msg.failureCode
+      if (!code || ['stop', 'delegated', 'completed'].includes(code)) return ''
+      if (['insufficient_credits', 'meter_budget_exceeded'].includes(code)) return 'creditLimit'
+      if (code === 'meter_input_limit') return 'shortenInput'
+      if (code === 'rate_limit_exceeded') return 'rateLimited'
+      if (code === 'timeout') return 'timedOut'
+      if (code === 'accepted') return 'unfinished'
+      if (code === 'length') return 'partialAnswer'
+      if (code === 'routing_unavailable') return 'routingUnavailable'
+      return 'requestInterrupted'
+    },
+    editableQuestion(msg) {
+      if (this.sending || this.composer || this.attachments.length || this.draftReferencedReportId ||
+          this.documents.length || this.composerTask ||
+          msg.intent === 'interrupted' || ['length', 'accepted'].includes(msg.request_status)) return ''
+      const question = msg.role === 'user' ? msg : this.messages[this.messages.indexOf(msg) - 1]
+      if (!question || question.role !== 'user' || question.attachments?.length ||
+          question.referenced_report_id || question.referencedReportId || !question.content ||
+          question.content.includes('[QuantDinger pasted text attachments')) return ''
+      return question.content
+    },
+    canRateReply(msg) {
+      return msg.role === 'assistant' && !!msg.content && Number.isInteger(msg.id) && msg.id > 0 &&
+        !msg.loading && !msg.isThinking && !msg.report && !msg.reportError && !msg.streamWarning &&
+        !msg.failureCode && !msg.routingFailed && !['interrupted', 'platform_agent', 'setup_guide'].includes(msg.intent)
+    },
+    async rateReply(msg, select) {
+      const rating = select.value
+      if (msg.savingFeedback || !this.canRateReply(msg) || rating === msg.feedback) return
+      msg.savingFeedback = true
+      try {
+        const result = await aiChatApi.feedback(msg.id, rating)
+        if (result?.code !== 1) throw new Error('feedback')
+        msg.feedback = rating
+        showToast(this.$t('ai_parity.rated'))
+      } catch (_) {
+        select.value = msg.feedback || ''
+        showToast(this.$t('ai_parity.ratingFailed'))
+      } finally {
+        msg.savingFeedback = false
+      }
     },
     extractStreamText(data) {
       if (typeof data === 'string') return data
@@ -742,18 +806,10 @@ export default {
       return nextMsg
     },
     async revealStreamText(pendingMsg, text) {
-      const value = String(text || '')
-      if (!value) return
-      const step = value.length > 160 ? 14 : value.length > 60 ? 8 : 3
-      for (let i = 0; i < value.length; i += step) {
-        this.updatePendingMessage(pendingMsg, {
-          content: `${pendingMsg.content || ''}${value.slice(i, i + step)}`,
-          loading: false
-        })
-        await this.$nextTick()
-        this.scrollToBottom()
-        await this.sleep(16)
-      }
+      if (!text) return
+      this.updatePendingMessage(pendingMsg, { content: (pendingMsg.content || '') + text, loading: false })
+      await this.$nextTick()
+      this.scrollToBottom()
     },
     async sendMessageStream(payload, pendingMsg) {
       let hasContent = false
@@ -822,9 +878,9 @@ export default {
             streamAccepted = true
             this.updatePendingMessage(pendingMsg, { ai_usage: data?.ai_usage || pendingMsg.ai_usage })
             const streamError = new Error(data?.msg || data?.message || this.text.generateFailed)
-            streamError.streamErrorType = data?.msg === 'researchTask.routingUnavailable'
+            streamError.streamErrorType = data?.error_code || (data?.msg === 'researchTask.routingUnavailable'
               ? 'routing_unavailable'
-              : data?.error_type || ''
+              : data?.error_type || '')
             throw streamError
           }
         })
@@ -850,20 +906,19 @@ export default {
         if (error?.streamAccepted || error?.streamHasContent) {
           const hasContent = Boolean(String(pendingMsg.content || '').trim()) && pendingMsg.content !== this.text.sending
           const routingUnavailable = error.streamErrorType === 'routing_unavailable'
-          const failureText = this.$t(routingUnavailable ? 'ai_parity.routingUnavailable' : 'ai_parity.requestFailed')
+          const failureCode = error.streamErrorType || 'stream_failed'
+          const failureText = error.streamErrorType && !routingUnavailable
+            ? this.$t('ai_parity.' + this.replyIssue({ failureCode }))
+            : this.$t(routingUnavailable ? 'ai_parity.routingUnavailable' : 'ai_parity.requestFailed')
           this.updatePendingMessage(pendingMsg, {
+            failureCode,
             content: hasContent ? pendingMsg.content : failureText,
             loading: false,
-            streamWarning: hasContent ? this.text.streamInterrupted : ''
+            streamWarning: hasContent ? failureText : ''
           })
-          if (!routingUnavailable) {
-            showToast({
-              message: hasContent ? this.text.streamInterrupted : (error?.message || this.text.generateFailed),
-              type: 'fail'
-            })
-          }
           return
         }
+        if (error?.streamErrorType) throw error
         if (![404, 405, 501].includes(error?.status)) throw error
         this.updatePendingMessage(pendingMsg, {
           content: this.text.sending,
@@ -912,6 +967,22 @@ export default {
     agentUsageAction(message) {
       const actions = Array.isArray(message?.actions) ? message.actions : []
       return actions.find((action) => action?.type === 'agent_usage') || null
+    },
+    marketObservationRows(msg) {
+      const rows = this.agentUsageAction(msg)?.payload?.observations
+      if (!Array.isArray(rows)) return []
+      const stamp = value => {
+        const t = Date.parse(value)
+        return Number.isFinite(t) ? new Date(t).toISOString().replace('T', ' ').replace(/\.\d{3}Z$/, 'Z') : ''
+      }
+      return [...new Set(rows.slice(0, 12).map(row => {
+        const start = stamp(row?.interval?.open || row?.observed_at_utc)
+        if (!start || !row?.symbol) return ''
+        const end = stamp(row.interval?.close_exclusive)
+        const reference = row.reference_only ? this.$t('ai_parity.referenceOnly') : ''
+        return [row.symbol, row.venue, row.source, row.timeframe, end ? start + ' → ' + end : start, reference]
+          .filter(Boolean).join(' · ')
+      }).filter(Boolean))]
     },
     agentUsageItems(message) {
       const payload = this.agentUsageAction(message)?.payload || {}
@@ -1344,6 +1415,9 @@ export default {
         this.sessionId = session.id
         this.messages = (res.data?.messages || []).map((msg) => ({
           id: msg.id,
+          feedback: msg.feedback || '',
+          request_status: msg.request_status || '',
+          intent: msg.intent || '',
           created_at: msg.created_at || msg.createdAt,
           ai_usage: msg.ai_usage || null,
           role: msg.role === 'assistant' ? 'assistant' : 'user',
@@ -1847,6 +1921,41 @@ export default {
   line-height: 1.72;
 }
 
+.reply-issue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.reply-issue button,
+.answer-rating {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  cursor: pointer;
+  max-width: 100%;
+  min-height: 40px;
+}
+
+.reply-issue button {
+  text-decoration: underline;
+}
+
+.answer-rating {
+  font-size: 12px;
+  width: auto;
+  max-width: 11em;
+}
+
+.answer-rating option {
+  background: Canvas;
+  color: CanvasText;
+}
+
 .stream-warning {
   display: flex;
   align-items: flex-start;
@@ -2109,6 +2218,15 @@ export default {
   color: var(--text-2);
   font-size: 10px;
   font-weight: 600;
+}
+
+.market-observation {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
 }
 
 .agent-usage {

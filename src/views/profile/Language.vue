@@ -78,8 +78,13 @@ export default {
     }
   },
   methods: {
-    onSelect(value) {
-      this.settingsStore.setLocale(value)
+    async onSelect(value) {
+      try {
+        if (!await this.settingsStore.setLocale(value)) return
+      } catch {
+        showToast({ message: this.$t('api_errors.network_error'), type: 'fail' })
+        return
+      }
       showToast({ message: this.$t('common.success'), type: 'success' })
     },
     onAccentSelect(value) {

@@ -187,9 +187,10 @@ export const useSettingsStore = defineStore('settings', {
   }),
 
   actions: {
-    setLocale(locale) {
+    async setLocale(locale, persist = true) {
+      if (!await applyLocale(locale, persist)) return false
       this.locale = locale
-      applyLocale(locale)
+      return true
     },
 
     setTheme(theme) {
