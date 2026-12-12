@@ -129,8 +129,8 @@ async function startApp () {
   await initCapacitor()
 }
 
-startApp()
-
 app.config.errorHandler = (err, vm, info) => {
   console.error('Global error:', err, info)
 }
+
+startApp().catch(error => app.config.errorHandler(error, null, 'startup'))
