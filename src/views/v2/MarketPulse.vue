@@ -73,7 +73,7 @@ async function loadGlobalIndices () {
 }
 
 function check () {
-  if (!document.hidden && Date.now() - lastFetch >= 60000) return loadGlobalIndices()
+  if (!document.hidden && Date.now() - lastFetch >= 60000) void loadGlobalIndices()
 }
 function start () {
   if (timer != null) return
