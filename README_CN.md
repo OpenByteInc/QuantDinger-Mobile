@@ -6,7 +6,7 @@
   <a href="banner-v6.png" title="查看完整 Mobile V6 海报"><img src="banner-v6.png" alt="QuantDinger Mobile V6 新版预览" width="720" /></a>
 </p>
 
-**QuantDinger Mobile** 是 **Open Byte Inc** 推出的 [QuantDinger](https://github.com/OpenByteInc/QuantDinger) **AI Trading OS** 的源码可见手机端与 H5 客户端。它把桌面平台最常用的工作流整理成适合手机操作的体验，包括策略发现、运行管理、AI 投研、行情与交易、市场购买和账户管理。
+**QuantDinger Mobile** 是 **Open Byte Inc** 推出的 [QuantDinger](https://github.com/OpenByteInc/QuantDinger) **AI Trading OS** 的开源手机端与 H5 客户端。它把桌面平台最常用的工作流整理成适合手机操作的体验，包括策略发现、运行管理、AI 投研、行情与交易、市场购买和账户管理。
 
 线上手机站：[m.quantdinger.com](https://m.quantdinger.com)
 
@@ -34,7 +34,7 @@
 
 五个主入口还连接以下完整流程：
 
-- **策略与指标市场：**支持搜索、筛选、排序和分页；展示业绩与价格；区分源码可见和源码保护；支持积分购买、查看已购内容和兼容性检查。
+- **策略与指标市场：**支持搜索、筛选、排序和分页；展示业绩与价格；区分开源和源码保护；支持积分购买、查看已购内容和兼容性检查。
 - **运行策略：**从已保存或已购买的策略开始，选择兼容账户，切换实盘或仅信号模式，配置带明确单位的参数、单次运行的总权益止损/止盈和通知渠道，并在最后提交时确认实盘风险。
 - **运行管理：**查看健康状态、延迟、待处理订单、净值、盈亏、持仓、交易所挂单、成交、AI 复盘和策略日志，并按当前状态启动、停止、编辑或删除。
 - **图表交易：**支持 12 种价格图表、Binance、OKX、Bitget、Bybit、Gate.io 和 HTX 的交易所实时 K 线、加密货币现货与永续的市价/限价单、可选止盈止损、持仓和订单记录；Alpaca 账户使用独立的美股股数下单流程。所有实盘订单提交前都要求确认。
@@ -358,9 +358,25 @@ QuantDinger-Mobile/
 
 ## 许可协议
 
-本仓库使用 **QuantDinger Frontend Source-Available License v1.0**，完整条款见 [`LICENSE`](./LICENSE)。
+本项目采用 [Apache License 2.0](./LICENSE)，可免费商用，允许自行部署、修改和再分发。请遵守协议中的声明保留等要求，并尊重[商标政策](https://github.com/OpenByteInc/QuantDinger/blob/main/TRADEMARKS.md)和第三方许可。
 
-简单说：符合条款的非商业用途和合格非营利用途可以免费使用；商业用途需要取得 **Open Byte Inc** 的书面授权。请保留版权声明、许可文件和应用内要求保留的 QuantDinger 品牌署名。
+[免费部署登记](https://quantdinger.com/index-zh-CN.html#license)完全自愿。[官方专业服务](https://quantdinger.com/index-zh-CN.html#services)与云端用量另行计费。
+
+## 法律声明与合规
+
+对外提供服务时，请使用自有品牌。可如实注明软件来源。未经书面许可，不得冒用 QuantDinger 名称、商标、Logo 或品牌形象，或暗示由官方运营、授权、合作或背书。自愿提交的部署资料仅作内部记录，登记不授予商标使用权，也不代表监管许可。
+
+QuantDinger 仅用于**合法研究、教育和合规交易**。不得用于欺诈、市场操纵、规避制裁、洗钱或
+其他违法活动。运营者有责任遵守其部署或使用本软件的每个司法辖区所适用的法律、许可要求、
+税务规则、券商或交易所条款以及数据法规。
+
+**本项目不提供法律、税务、投资、金融或监管建议。** 交易（包括自动交易和杠杆交易）可能导致
+部分或全部本金损失。历史数据、回测、模拟结果、AI 输出、指标和策略示例均不能保证未来表现。
+启用实盘执行前，用户必须独立审查策略、权限、订单限制和风险控制。
+
+本软件依据适用许可证条款提供，运营者自行承担使用风险。在法律允许的范围内，项目维护者和
+贡献者不对因使用或误用本软件导致的交易损失、数据丢失、服务中断、第三方故障、安全事件或
+监管后果承担责任。
 
 ## 联系方式
 
