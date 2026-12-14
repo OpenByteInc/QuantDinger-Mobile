@@ -16,11 +16,11 @@
           :aria-pressed="group === kind" @click="group = kind">{{ t('assetHome.' + label) }}</button>
       </div>
     </div>
-    <ul v-if="quotes.length" :aria-label="t('assetHome.' + groups[group])">
+    <ul v-if="quotes.length" :class="{ 'index-grid': group === 'indices' && quotes.length === 6 }" :aria-label="t('assetHome.' + groups[group])">
       <li v-for="quote in quotes" :key="quote.key">
         <span class="quote-name">{{ quote.label }}</span>
+        <strong>{{ quote.price }} <small v-if="quote.unit">{{ quote.unit }}</small></strong>
         <span class="move" :class="quote.tone">{{ quote.change }}</span>
-        <strong :class="quote.tone">{{ quote.price }} <small v-if="quote.unit">{{ quote.unit }}</small></strong>
       </li>
     </ul>
     <div v-else class="market-empty" role="status">
@@ -95,40 +95,43 @@ defineExpose({ refresh: loadGlobalIndices, loading })
 </script>
 
 <style scoped>
-.market-pulse { container-type:inline-size; border:1px solid var(--hairline); border-radius:var(--panel-radius); box-shadow:var(--panel-shadow); background:var(--sheet); padding:11px 14px 13px; margin:0 0 12px; }
-.market-head,.market-meta,.market-switch,.market-empty { display:flex; align-items:center; gap:7px; }
-.market-head { flex-wrap:wrap; justify-content:space-between; gap:8px; margin-bottom:10px; }
-.market-meta { color:var(--sub); font-size:11px; flex-wrap:wrap; }
-.market-meta svg { color:var(--brand); }
-h2 { margin:0; color:var(--ink); font-size:15px; font-weight:620; }
-.market-switch { background:var(--ground); border:1px solid var(--hairline); padding:3px; gap:2px; border-radius:var(--control-radius); }
-button { font:inherit; font-size:12px; font-weight:500; white-space:nowrap; border:none; background:none; color:var(--sub); border-radius:5px; min-height:36px; padding:4px 8px; cursor:pointer; }
+.market-pulse { container-type:inline-size; border:1px solid var(--hairline); border-radius:var(--panel-radius); box-shadow:var(--panel-shadow); background:var(--sheet); padding:14px; margin:0 0 12px; }
+.market-meta,.market-switch,.market-empty { display:flex; align-items:center; gap:6px; }
+.market-meta { color:var(--sub); font-size:12px; flex-wrap:wrap; }
+.market-meta svg { color:var(--action); }
+time { margin-inline-start:auto; }
+h2 { margin:0; color:var(--ink); font-size:16px; font-weight:600; line-height:1.4; }
+.market-switch { gap:0; margin-top:3px; border-bottom:1px solid var(--hairline); }
+button { font:inherit; font-size:13px; font-weight:500; border:none; background:none; color:var(--sub); min-height:40px; padding:4px; cursor:pointer; }
+.market-switch button { position:relative; flex:1 1 auto; min-width:0; overflow-wrap:anywhere; line-height:1.3; }
+.market-switch:lang(zh) button { flex-basis:0; }
 button:focus-visible { outline:2px solid var(--action); outline-offset:1px; }
-button[aria-pressed=true] { background:var(--sheet); color:var(--action); font-weight:600; box-shadow:0 1px 3px #0001; }
-ul { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:11px; list-style:none; padding:0; margin:0; }
-li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:3px 4px; padding-inline-end:12px; font-size:12px; line-height:1.3; }
-li:nth-child(even) { padding-inline:12px 0; border-inline-start:1px solid var(--hairline); }
-.quote-name { color:var(--sub); overflow-wrap:anywhere; }
-strong { grid-column:1/-1; font-size:18px; font-weight:600; letter-spacing:-.02em; }
-strong small { font-size:11px; font-weight:400; color:var(--sub); letter-spacing:normal; white-space:nowrap; }
-.move { font-size:11px; font-weight:600; padding:2px 5px; border-radius:4px; }
+button[aria-pressed=true] { color:var(--action); font-weight:600; }
+button[aria-pressed=true]::after { content:""; position:absolute; inset: auto 0 -1px; margin:auto; width:24px; height:2px; background:currentColor; border-radius:2px; }
+ul { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 16px; list-style:none; padding:0; margin:12px 0 0; }
+li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:3px 4px; min-width:0; font-size:13px; line-height:1.3; overflow-wrap:anywhere; }
+.quote-name { color:var(--sub); }
+strong { grid-column:1/-1; font-size:17px; font-weight:600; letter-spacing:-.02em; }
+strong small { font-size:11px; font-weight:400; color:var(--sub); letter-spacing:normal; }
+.move { grid-area:1/2; font-size:12px; font-weight:550; color:var(--sub); }
 .up { color:var(--green); }
 .down { color:var(--red); }
-.move.up,.move.down { background:color-mix(in srgb,currentColor 10%,transparent); }
 .market-empty { color:var(--sub); font-size:13px; min-height:52px; }
 .market-empty button { color:var(--action); }
-@container (max-width: 430px) {
-  .market-meta { flex:auto; min-width:min(100%,125px); gap:5px; }
-  .market-switch { flex:1 0 auto; max-width:100%; }
-  .market-switch button { flex:1 1 auto; min-width:0; padding-inline:4px; white-space:normal; overflow-wrap:anywhere; }
+@container (min-width: 300px) {
+  .index-grid { grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:0; margin-inline:-8px; }
+  .index-grid li { grid-template-columns:minmax(0,1fr); grid-template-rows:1fr auto auto; justify-items:center; text-align:center; padding-inline:4px; }
+  .index-grid li:not(:nth-child(3n+1)) { border-inline-start:1px solid var(--hairline); }
+  .index-grid .move { grid-area:auto; }
+  .index-grid strong { font-size:clamp(16px,5.25cqi,18px); }
 }
 @container (max-width: 320px) {
-  li { padding-inline-end:7px; font-size:11px; }
-  li:nth-child(even) { padding-inline-start:7px; }
-  .move { padding-inline:3px; }
-  .market-switch button { font-size:11px; padding-inline:2px; }
+  ul { column-gap:12px; }
+  li { font-size:12px; }
+  .market-switch button { font-size:12px; padding-inline:2px; }
   strong { font-size:16px; }
 }
+@media (max-width:380px) { .market-pulse { padding-inline:11px; } }
 @media (max-height:700px) {
   .market-pulse { padding-block:8px 10px; margin-bottom:10px; }
   ul { row-gap:7px; }

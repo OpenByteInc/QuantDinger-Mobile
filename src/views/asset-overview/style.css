@@ -1,8 +1,4 @@
 .asset-home.handheld {
-  --mint:#32edac;
-  --iris:#784aff;
-  --blue:#3078ff;
-  --apricot:#ff832a;
   --panel-radius:12px;
   --control-radius:7px;
   --panel-shadow:0 2px 6px #142f5105;
@@ -60,10 +56,10 @@ button.link {padding:3px 6px;border:none;background:none;color:var(--action)}
 .entry-options summary {color:var(--action);cursor:pointer;padding:10px 0 4px;font-size:13px;font-weight:500}
 .entry-options[open] summary {padding-bottom:10px}
 .asset-home .card h2 {font-size:15px;font-weight:600}
-.asset-home .summary {display:grid;gap:14px}
-.asset-home .summary>div {min-width:0}
-.summary strong {font-weight:600}
-.summary small {font-size:12px}
+.asset-home .summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:14px}
+.asset-home .summary>div {min-width:0;overflow-wrap:anywhere}
+.summary strong {font-weight:600;letter-spacing:-.02em}
+.asset-home .summary small {margin:0 0 5px;font-size:12px;line-height:1.4}
 .asset-home .workspace {scroll-margin-top:12px}
 .asset-home dialog footer {flex-shrink:0;padding:12px 0}
 .asset-home dialog .form-scroll {min-height:0;overflow:auto;overscroll-behavior:contain;margin-inline:-4px}
@@ -90,11 +86,6 @@ dialog .wide {margin:0}
 .balance-list small.attention:before {background:#d89614}
 .balance-list b {text-align:right}
 .grid {display:grid;grid-template-columns:1.4fr 1fr;gap:12px;margin-top:12px}
-.summary {display:flex;flex-wrap:wrap;gap:22px;align-items:center}
-.summary>div {flex:auto;min-width:110px;overflow-wrap:anywhere}
-.summary>div+div {border-left:1px solid var(--edge);padding-left:16px}
-.summary strong {font-size:clamp(18px,1.6vw,25px);letter-spacing:-.02em}
-.summary small {margin:0 0 5px}
 .asset-plot,.plot-placeholder {height:224px;margin-top:12px}
 .empty {display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--sub);padding:36px 12px;min-height:110px}
 .empty small {max-width:360px}
@@ -131,9 +122,7 @@ input[type=checkbox] {min-height:auto;width:16px;height:16px;flex-shrink:0}
 footer {justify-content:flex-end;border-top:1px solid var(--edge);padding-top:15px}
 .grid {grid-template-columns:1.3fr 1fr}
 
-.summary>div+div {padding-left:0;border:0}
 .grid {grid-template-columns:minmax(0,1fr)}
-.asset-home .summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .row,.line {gap:8px}
 .card {padding:14px;border-radius:12px}
 .balance-list button {gap:6px;padding:8px 0;min-height:44px;font-size:12px}
@@ -142,11 +131,9 @@ footer {justify-content:flex-end;border-top:1px solid var(--edge);padding-top:15
 .balance-list {max-height:none}
 .sub .row {flex:1 1 0;min-width:0}
 select {padding:6px 8px;font-size:13px}
-.summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
 .grid,.workspace {margin-top:11px;gap:11px}
 .asset-plot,.plot-placeholder {height:166px}
 .switch button {padding:5px 8px}
-.asset-home .summary {padding:14px}
 .balance-list .provider-name {grid-column:1/3}
 .balance-list button b {grid-column:3;grid-row:1}
 .balance-list small {padding-left:25px}
@@ -159,7 +146,6 @@ dialog input,dialog select {font-size:16px}
 .sub .scope-tag {padding:4px 10px;font-size:12px}
 .scope-switch button {min-height:38px;white-space:nowrap}
 .asset-home .scope-switch button.simulated.on {background:#e9991717;color:color-mix(in srgb,#dc9109 65%,var(--ink))}
-.summary.card small {display:flex;align-items:center;min-height:24px}
 .analysis-bar,.performance-chart {margin-bottom:14px}
 .asset-home .card h2 {font-size:16px;line-height:1.4}
 .asset-home .card.workspace {
@@ -183,7 +169,6 @@ dialog input,dialog select {font-size:16px}
 .asset-home .sub select {height:36px;border-radius:8px}
 .asset-home dialog button:not(.link) {min-height:40px}
 .asset-home dialog {overscroll-behavior:contain}
-.asset-home .summary small {font-size:12px;line-height:1.4}
 .asset-home .scope-tag.simulated {color:var(--v2-orange);background:color-mix(in srgb,var(--v2-orange) 10%,var(--sheet))}
 .asset-tabs {display:grid;border-bottom:1px solid var(--hairline);margin-bottom:14px}
 .asset-home .asset-tabs button {
@@ -267,7 +252,7 @@ dialog input,dialog select {font-size:16px}
   grid-auto-flow:column;
   grid-auto-columns:minmax(0,1fr);
   gap:4px;
-  margin-top:14px;
+  margin-top:16px;
   padding-top:8px;
   border-top:1px solid var(--hairline);
 }
@@ -280,32 +265,25 @@ dialog input,dialog select {font-size:16px}
   background:transparent;
   color:var(--ink);
   border:0;
-  font-size:13px;
-  font-weight:550;
+  font-size:12px;
+  font-weight:500;
   line-height:1.35;
   white-space:normal;
+  text-wrap:balance;
   overflow-wrap:anywhere;
   text-align:center;
 }
 .asset-actions .van-icon {
   display:grid;
   place-items:center;
-  width:34px;
-  height:34px;
-  border-radius:9px;
-  color:white;
-  background:linear-gradient(150deg,var(--start),var(--end) 90%);
-  font-size:19px;
-  -webkit-text-stroke:.25px;
+  width:36px;
+  height:36px;
+  border-radius:var(--panel-radius);
+  color:var(--action);
+  background:var(--wash);
+  font-size:20px;
 }
-.asset-actions button:nth-child(1) {--start:#bb91ff;--end:var(--iris)}
-.asset-actions button:nth-child(2) {--start:#ffca48;--end:var(--apricot)}
-.asset-actions button:nth-child(3) {--start:var(--mint);--end:#009fae}
-.asset-actions button:nth-child(4) {--start:#56c5ff;--end:var(--blue)}
-.asset-actions .quick-catalog {--start:#ff8697;--end:#ed3c68}
-.asset-actions .quick-add .van-icon {font-size:21px}
 .asset-actions button:enabled:active .van-icon {opacity:.76}
-@media(max-width:360px){.asset-home .asset-actions button {font-size:12px}}
 .asset-home .scope-link {flex-shrink:0;font-size:13px;min-height:40px}
 .asset-home dialog:has(.scope-manager) {width:min(760px,94vw)}
 .scope-manager {display:flex;flex-direction:column;min-height:0}
@@ -346,14 +324,14 @@ dialog input,dialog select {font-size:16px}
   box-shadow:var(--panel-shadow);
   background:var(--sheet);
 }
-.portfolio-top .sub {margin:0 0 13px;padding-bottom:10px;border-bottom:1px solid var(--hairline)}
+.portfolio-top .sub {margin:0 0 8px}
 .portfolio-top .sub h2 {font-size:16px;letter-spacing:-.02em}
 .asset-home .portfolio-top .sub select,.portfolio-top .scope-switch {
   background:var(--ground);
   border:1px solid var(--hairline);
   border-radius:var(--control-radius);
 }
-.asset-home .portfolio-top .sub select {font-weight:550;padding-inline:6px;font-size:12px}
+.asset-home .portfolio-top .sub select {font-weight:550;padding-inline:6px;font-size:12px;min-height:36px}
 .portfolio-top .sub .scope-tag {border-radius:5px;padding:3px 8px}
 .asset-home .portfolio-top .scope-switch {max-width:100%}
 .asset-home .card.summary {
@@ -363,9 +341,9 @@ dialog input,dialog select {font-size:16px}
   padding:0;
   box-shadow:none;
 }
-.asset-home .summary.card>div {align-self:start}
-.asset-home .summary.card small {margin-bottom:2px}
-.asset-home .card.summary strong {display:block;font-size:clamp(17px,5vw,22px);font-weight:650;letter-spacing:-.035em;line-height:1.3;overflow-wrap:anywhere}
+.asset-home .summary.card>div {display:flex;flex-direction:column}
+.asset-home .summary.card small {display:flex;align-items:center;min-height:32px;margin:0;font-size:13px}
+.asset-home .card.summary strong {display:block;margin-top:auto;font-size:clamp(17px,5vw,22px);font-weight:650;letter-spacing:-.025em;line-height:1.3;overflow-wrap:anywhere}
 .asset-home .card {padding:14px;background:var(--sheet);border:1px solid var(--hairline);border-radius:var(--panel-radius);box-shadow:var(--panel-shadow)}
 .asset-home .grid {gap:12px;margin-top:12px}
 .asset-home .grid .balance-entry {border-color:var(--hairline)}
@@ -380,7 +358,7 @@ dialog input,dialog select {font-size:16px}
   .portfolio-top .sub,.portfolio-top .sub .row {gap:6px}
   .asset-home .grid .card {padding-inline:11px}
   .asset-home .card.workspace {padding-inline:9px}
-  .asset-home .card.summary strong {font-size:clamp(15px,4.8vw,18px)}
+  .asset-home .card.summary strong {font-size:clamp(16px,5vw,19px)}
 }
 @media (max-height:650px) {
   .portfolio-top {padding-block:8px 5px}
