@@ -356,7 +356,7 @@
                   :key="key"
                   type="button"
                   role="tab"
-                  aria-controls="entry-panel"
+                  :aria-controls="'entry-panel-'+key"
                   :aria-selected="picture===!!i"
                   :tabindex="picture===!!i ? 0 : -1"
                   @click="selectEntryTab(!!i)">{{ tr(key) }}</button>
@@ -374,7 +374,7 @@
               </template>
               <div
                 v-if="modal==='save' && !picture"
-                id="entry-panel"
+                id="entry-panel-manualAction"
                 :role="addingPosition ? 'tabpanel' : null"
                 :aria-labelledby="addingPosition ? 'entry-manualAction' : null"
                 class="fields">
@@ -402,7 +402,7 @@
               </div>
               <div
                 v-if="importing"
-                id="entry-panel"
+                id="entry-panel-screenshotTab"
                 :role="addingPosition ? 'tabpanel' : null"
                 :aria-labelledby="addingPosition ? 'entry-screenshotTab' : null">
                 <ImportReview

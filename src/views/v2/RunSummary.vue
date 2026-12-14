@@ -76,9 +76,9 @@ function openHolding (position) {
 }
 function onToggle (event) {
   expanded.value = event.target.open
-  if (expanded.value) load()
+  if (expanded.value) return load()
 }
-watch(() => props.refreshedAt, () => { if (expanded.value) load() })
+watch(() => props.refreshedAt, () => { if (expanded.value) return load() })
 async function load () {
   if (loading.value) return
   loading.value = true

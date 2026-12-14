@@ -230,7 +230,7 @@ export default {
     refreshHome () {
       this.$refs.markets.refresh()
       this.$refs.watchlist?.refresh()
-      this.run(this.state ? 'refresh' : undefined)
+      return this.run(this.state ? 'refresh' : undefined)
     },
     tr (k, params = {}) { return this.$t('assetHome.' + k, params) },
     label (k) { return this.$te('assetHome.' + k) ? this.tr(k) : k || '—' },
@@ -508,7 +508,7 @@ export default {
         }
         const expired = !op && this.hasSource && clock() - (this.snap.at || 0) >= 300
         if (op !== 'refresh' && !next.busy && (next.needsSync || next.pending || expired)) {
-          this.refreshSnapshot(next.version)
+          void this.refreshSnapshot(next.version)
         }
         this.now = clock()
         if (op === 'import') this.$nextTick(() => this.$refs.workspace?.scrollIntoView({ block: 'nearest' }))

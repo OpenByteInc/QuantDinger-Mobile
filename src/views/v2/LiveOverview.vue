@@ -150,8 +150,8 @@ const section = ref('runs')
 const discovery = ref(null)
 const refreshing = computed(() => section.value === 'discover' ? !!discovery.value?.loading : loading.value)
 function refreshSection () {
-  if (section.value === 'discover') discovery.value?.refresh()
-  else loadData()
+  if (section.value === 'discover') return discovery.value?.refresh()
+  return loadData()
 }
 function selectSection (key) {
   if (section.value === key) return
@@ -159,7 +159,7 @@ function selectSection (key) {
   executionMode.value = 'all'
   keyword.value = ''
   statusFilter.value = key === 'mine' ? 'all' : 'running'
-  if (key !== 'discover') loadData()
+  if (key !== 'discover') void loadData()
   router.replace({ path: '/trading', query: key === 'runs' ? {} : { section: key } })
 }
 const executionMode = ref('all')
@@ -230,7 +230,7 @@ let activation = 0
 onActivated(async () => {
   const request = ++activation
   const enabled = marketApi.marketplaceEnabled().catch(() => false)
-  if (route.query.section !== 'discover') loadData()
+  if (route.query.section !== 'discover') void loadData()
   const available = await enabled
   if (request !== activation) return
   marketplaceEnabled.value = available
@@ -267,7 +267,7 @@ async function loadData() {
 function startRefreshTimer() {
   if (refreshTimer) return
   refreshTimer = window.setInterval(() => {
-    if (!document.hidden && section.value !== 'discover') loadData()
+    if (!document.hidden && section.value !== 'discover') void loadData()
   }, 30000)
 }
 

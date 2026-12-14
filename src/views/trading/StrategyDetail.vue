@@ -274,9 +274,9 @@ export default {
   },
   methods: {
     syncVisibility() {
-      this.syncGridOrderPolling()
+      void this.syncGridOrderPolling()
       clearTimeout(this.runtimeTimer)
-      if (!document.hidden && this.strategy) this.checkRuntime()
+      if (!document.hidden && this.strategy) return this.checkRuntime()
     },
     scheduleRuntimeCheck() {
       clearTimeout(this.runtimeTimer)
@@ -390,7 +390,7 @@ export default {
         }
       } finally {
         this.loading = false
-        this.followStopRelease()
+        void this.followStopRelease()
         this.scheduleRuntimeCheck()
       }
     },

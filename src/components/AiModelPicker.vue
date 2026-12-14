@@ -107,7 +107,7 @@ watch(() => user.token, (token, previous) => {
     emit('update:modelValue', '')
     emit('update:reasoning', '')
   }
-  if (token) load()
+  if (token) return load()
 }, { immediate: true })
 </script>
 <style scoped>
