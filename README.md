@@ -1,36 +1,53 @@
-# QuantDinger Mobile
+<div align="center">
+  <a id="top"></a>
+  <p><strong>English</strong> · <a href="README_CN.md">简体中文</a></p>
+  <a href="https://m.quantdinger.com">
+    <img src="docs/mobile.svg" alt="QuantDinger Mobile" width="100%">
+  </a>
+  <p><strong>QuantDinger Mobile</strong> · Open Byte Inc.</p>
+  <p>Check your portfolio, follow strategies and read AI research on your phone.</p>
+  <p><strong><a href="https://m.quantdinger.com">Open mobile</a> &nbsp;·&nbsp; <a href="#deploy">Deploy</a> &nbsp;·&nbsp; <a href="#develop">Develop locally</a> &nbsp;·&nbsp; <a href="#build-client">Build</a> &nbsp;·&nbsp; <a href="#help">Troubleshooting</a></strong></p>
+  <p>
+    <a href="https://github.com/OpenByteInc/QuantDinger-Mobile/releases/latest"><img src="https://img.shields.io/github/v/release/OpenByteInc/QuantDinger-Mobile?style=flat-square&amp;color=2563eb" alt="Latest release"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square" alt="Apache 2.0"></a>
+    <img src="https://img.shields.io/badge/Vue-3-148468?style=flat-square" alt="Vue 3">
+    <img src="https://img.shields.io/badge/Vite-7-6854ce?style=flat-square" alt="Vite 7">
+    <img src="https://img.shields.io/badge/Capacitor-6-1970c9?style=flat-square" alt="Capacitor 6">
+  </p>
+  <p><a href="https://github.com/OpenByteInc/QuantDinger">Main repository</a> &nbsp;·&nbsp; <a href="https://github.com/OpenByteInc/QuantDinger-Vue">Desktop client</a> &nbsp;·&nbsp; <a href="https://github.com/OpenByteInc/QuantDinger/tree/main/docs">Documentation</a></p>
+</div>
 
-<p align="right"><a href="README_CN.md">简体中文</a></p>
+The [QuantDinger](https://github.com/OpenByteInc/QuantDinger) mobile client shares one Vue 3 codebase across H5, Android and iOS. It connects to the same API as the desktop workspace. Serve H5 with Docker or a static host, or package a native app with Capacitor.
 
-<p align="center">
-  <a href="banner-v6.png" title="Open full Mobile V6 poster"><img src="banner-v6.png" alt="QuantDinger Mobile V6 app preview" width="720" /></a>
-</p>
-
-**QuantDinger Mobile** is the open-source mobile and H5 client for the [QuantDinger](https://github.com/OpenByteInc/QuantDinger) **AI Trading OS** by **Open Byte Inc**. It turns the desktop platform's most useful daily workflows into a focused phone experience: strategy discovery, live operations, AI research, charts and trading, marketplace purchases, and account management.
-
-Live mobile site: [m.quantdinger.com](https://m.quantdinger.com)
-
-The same Vue 3 app can be deployed as:
-
-- a web-based H5 app served by Docker or any static host
-- an Android app through Capacitor
-- an iOS app through Capacitor on macOS
+| Goal | Where to start |
+| --- | --- |
+| Open the self-hosted site | [Deploy the stack](#deploy) and open port 8889 on the host. |
+| Develop for the browser | [Start Vite](#develop) on port 5173 and [configure the API](#api-config). |
+| Package a native app | Follow the guide for [Android](#android) or [iOS](#ios), then [validate the build](#verify). |
 
 ## Product experience
 
-The current navigation is organized around five daily workflows:
-
 | Area | What it is for |
 |------|----------------|
-| Home | Discover data-backed strategies by preference, compare return, drawdown, Sharpe and payoff metrics, and follow a personal market watchlist. |
-| Run | Start and monitor live or signal-only strategy instances, inspect positions, orders, trades, P&L and strategy health. |
+| Home | Review portfolio balances, positions, cash movements and your watchlist. |
+| Run | Compare strategies, start live or signal-only runs, and check positions, fills, P&L and runtime health. |
 | AI Research | Select a symbol and ask for an evidence-linked professional report, trend check, news impact, or opportunity and risk review. |
 | Indicators | View multi-market charts and signals, switch symbols and venues, and place reviewed orders through supported connected accounts. |
 | Me | Manage exchange and broker credentials, purchases, credits and membership, notifications, account security, language, display mode and accent themes. |
 
 The interface ships in Simplified Chinese, Traditional Chinese, English, Japanese and Korean. Its layouts are tuned for narrow phone screens and safe areas as well as desktop browser previews.
 
-Additional flows are reached from those five entry points:
+<details>
+<summary><strong>Preview the mobile interface</strong></summary>
+
+<p align="center">
+  <a href="banner-v6.png" title="Open full Mobile V6 poster"><img src="banner-v6.png" alt="QuantDinger Mobile V6 app preview" width="720" /></a>
+</p>
+
+</details>
+
+<details>
+<summary><strong>Explore marketplace, trading and account features</strong></summary>
 
 - **Strategy and indicator marketplace:** search, filter, sort and paginate catalog items; compare performance and pricing; distinguish source-visible and source-protected assets; purchase with credits; review owned items and compatibility.
 - **Strategy launch:** select a saved or purchased strategy, choose a compatible account, run live or signal-only, configure typed parameters with visible units, set deployment-level equity stop-loss/take-profit, choose notifications, and acknowledge live-trading risk at the final submission step.
@@ -42,9 +59,28 @@ Additional flows are reached from those five entry points:
 
 Some capabilities appear only when the backend enables the related provider, exchange, payment method or notification channel.
 
+</details>
+
+<a id="ai-research-parity"></a>
+
+<details>
+<summary><strong>AI research and document attachments</strong></summary>
+
+The mobile research conversation supports model selection, usage receipts, report follow-ups, and persistent research task results. Professional analysis starts directly from the composer. Trading execution and the desktop source-code editor are not embedded in this screen.
+
+Long pasted text becomes an attachment card. Text PDF, DOCX, CSV and XLSX are parsed locally; only selected excerpts are sent with the message. Original files are not uploaded or stored in object storage. PDF pages and spreadsheet coordinates are retained. Scanned PDF OCR, legacy XLS and password-protected documents are not supported. Limits include 10 MB per file, five documents and 20,000 characters per message; large documents default to the first excerpt, not the entire file.
+
+Thanks to PDF.js (Apache-2.0), ExcelJS, Papa Parse, fflate and fast-xml-parser (MIT), and Lobe Icons (MIT) for the local document and model-brand capabilities. Model marks remain the property of their respective owners; attribution and the icon license are in `src/assets/model-logos/`.
+
+Use the pinned pnpm lockfile for reproducible installs. Native Android/iOS packages require a separate Capacitor build and device verification; an H5 deployment does not update an installed app.
+
+</details>
+
 ### Mobile scope
 
 The mobile client focuses on monitoring, research, marketplace discovery, strategy launch and trading operations. Source editing, indicator or strategy development, full backtest authoring and administration remain desktop workflows. Compatibility redirects keep older mobile links working without duplicating those desktop tools.
+
+<a id="deploy"></a>
 
 ## Recommended deployment
 
@@ -93,6 +129,10 @@ docker run -d --name quantdinger-mobile \
 
 `BACKEND_URL` controls the container's Nginx `/api/` proxy. In the main Compose stack it normally stays as `http://backend:5000`.
 
+<p align="right"><a href="#top">↑ Back to top</a></p>
+
+<a id="develop"></a>
+
 ## Local development
 
 ### Requirements
@@ -133,6 +173,8 @@ VITE_DEV_API_TARGET=http://127.0.0.1:5000 pnpm dev
 ```
 
 If DevTools shows `http://localhost:5173/api/...`, that is expected. The browser calls Vite first, then Vite forwards the request to the backend.
+
+<a id="api-config"></a>
 
 ## API URL behavior
 
@@ -182,6 +224,8 @@ GITHUB_REDIRECT_URI=https://api.example.com/api/auth/oauth/github/callback
 - Keep `com.quantdinger.mobile://login` in `OAUTH_ALLOWED_REDIRECTS` so the completed native login can return to the installed app.
 - When `VITE_DEFAULT_SERVER_URL` is unset, the native remote-H5 shell now turns the current `https://m.example.com` origin into an absolute OAuth start URL before calling Capacitor Browser. This is required because the native browser plugin cannot open a relative `/api/...` URL.
 - Android already declares the matching `com.quantdinger.mobile://login` intent filter. Native manifest or plugin changes still require rebuilding the app package.
+
+<a id="build-client"></a>
 
 ## Build
 
@@ -279,6 +323,8 @@ pnpm cap:ios
 
 Before testing native OAuth on iOS, register `com.quantdinger.mobile://login` under `CFBundleURLTypes` in the generated Xcode project.
 
+<a id="verify"></a>
+
 ## Validation
 
 ```bash
@@ -330,6 +376,10 @@ QuantDinger-Mobile/
 | i18n | vue-i18n |
 | HTTP | Axios |
 
+<p align="right"><a href="#top">↑ Back to top</a></p>
+
+<a id="help"></a>
+
 ## Troubleshooting
 
 | Symptom | What to check |
@@ -349,16 +399,6 @@ QuantDinger-Mobile/
 | [QuantDinger](https://github.com/OpenByteInc/QuantDinger) | Backend API, Docker Compose, database services, deployment docs |
 | [QuantDinger-Vue](https://github.com/OpenByteInc/QuantDinger-Vue) | Desktop web frontend |
 | **QuantDinger-Mobile** | This repository: mobile and H5 frontend |
-
-## AI research parity
-
-The mobile research conversation supports model selection, usage receipts, report follow-ups, and persistent research task results. Professional analysis starts directly from the composer. Trading execution and the desktop source-code editor are not embedded in this screen.
-
-Long pasted text becomes an attachment card. Text PDF, DOCX, CSV and XLSX are parsed locally; only selected excerpts are sent with the message. Original files are not uploaded or stored in object storage. PDF pages and spreadsheet coordinates are retained. Scanned PDF OCR, legacy XLS and password-protected documents are not supported. Limits include 10 MB per file, five documents and 20,000 characters per message; large documents default to the first excerpt, not the entire file.
-
-Thanks to PDF.js (Apache-2.0), ExcelJS, Papa Parse, fflate and fast-xml-parser (MIT), and Lobe Icons (MIT) for the local document and model-brand capabilities. Model marks remain the property of their respective owners; attribution and the icon license are in `src/assets/model-logos/`.
-
-Use the pinned pnpm lockfile for reproducible installs. Native Android/iOS packages require a separate Capacitor build and device verification; an H5 deployment does not update an installed app.
 
 ## License
 
@@ -395,3 +435,5 @@ arising from use or misuse of the software.
 - Website: [quantdinger.com](https://quantdinger.com)
 - Telegram: [t.me/worldinbroker](https://t.me/worldinbroker)
 - Email: [support@quantdinger.com](mailto:support@quantdinger.com)
+
+<p align="right"><a href="#top">↑ Back to top</a></p>

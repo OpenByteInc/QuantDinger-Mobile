@@ -1,38 +1,53 @@
-# QuantDinger 手机端
+<div align="center">
+  <a id="top"></a>
+  <p><a href="README.md">English</a> · <strong>简体中文</strong></p>
+  <a href="https://m.quantdinger.com">
+    <img src="docs/mobile.svg" alt="QuantDinger 移动端" width="100%">
+  </a>
+  <p><strong>QuantDinger 移动端</strong> · Open Byte Inc.</p>
+  <p>在手机上查看资产、跟踪策略运行、阅读 AI 研究报告。</p>
+  <p><strong><a href="https://m.quantdinger.com">体验移动端</a> &nbsp;·&nbsp; <a href="#deploy">部署</a> &nbsp;·&nbsp; <a href="#develop">本地开发</a> &nbsp;·&nbsp; <a href="#build-client">构建</a> &nbsp;·&nbsp; <a href="#help">常见问题</a></strong></p>
+  <p>
+    <a href="https://github.com/OpenByteInc/QuantDinger-Mobile/releases/latest"><img src="https://img.shields.io/github/v/release/OpenByteInc/QuantDinger-Mobile?style=flat-square&amp;color=2563eb" alt="最新版本"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square" alt="Apache 2.0"></a>
+    <img src="https://img.shields.io/badge/Vue-3-148468?style=flat-square" alt="Vue 3">
+    <img src="https://img.shields.io/badge/Vite-7-6854ce?style=flat-square" alt="Vite 7">
+    <img src="https://img.shields.io/badge/Capacitor-6-1970c9?style=flat-square" alt="Capacitor 6">
+  </p>
+  <p><a href="https://github.com/OpenByteInc/QuantDinger">主仓库</a> &nbsp;·&nbsp; <a href="https://github.com/OpenByteInc/QuantDinger-Vue">桌面端</a> &nbsp;·&nbsp; <a href="https://github.com/OpenByteInc/QuantDinger/tree/main/docs">文档中心</a></p>
+</div>
 
-<p align="right"><a href="README.md">English</a></p>
+[QuantDinger](https://github.com/OpenByteInc/QuantDinger) 移动端与桌面端共用后端 API。一套 Vue 3 代码支持 H5、Android 和 iOS，可通过 Docker 或静态站点部署，也可用 Capacitor 打包成原生应用。
 
-<p align="center">
-  <a href="banner-v6.png" title="查看完整 Mobile V6 海报"><img src="banner-v6.png" alt="QuantDinger Mobile V6 新版预览" width="720" /></a>
-</p>
-
-**QuantDinger Mobile** 是 **Open Byte Inc** 推出的 [QuantDinger](https://github.com/OpenByteInc/QuantDinger) **AI Trading OS** 的开源手机端与 H5 客户端。它把桌面平台最常用的工作流整理成适合手机操作的体验，包括策略发现、运行管理、AI 投研、行情与交易、市场购买和账户管理。
-
-线上手机站：[m.quantdinger.com](https://m.quantdinger.com)
-
-手机端主要服务于随身查看和轻量操作：查看行情与 AI 分析、管理策略和交易机器人、进行闪电交易、调整账户设置、维护交易所 API 等。它不是另一套独立系统，而是同一套后端之上的移动界面。
-
-同一套 Vue 3 代码可以发布为：
-
-- Docker 或静态站点托管的 H5 应用
-- 通过 Capacitor 打包的 Android 应用
-- 在 macOS + Xcode 环境下打包的 iOS 应用
+| 目标 | 从这里开始 |
+| --- | --- |
+| 自托管手机站 | [部署完整系统](#deploy)，通过主机的 8889 端口访问。 |
+| 开发 H5 页面 | [启动本地开发服务](#develop)，通过 5173 端口预览并[配置 API](#api-config)。 |
+| 打包原生应用 | 查看 [Android](#android) 或 [iOS](#ios) 打包指南，再执行[构建验证](#verify)。 |
 
 ## 当前产品功能
 
-目前底部导航围绕五个日常工作流组织：
-
 | 页面 | 主要用途 |
 |------|----------|
-| 首页 | 按偏好发现经过数据验证的策略，对比收益、回撤、夏普率和盈亏比，并查看个人自选行情。 |
-| 运行 | 启动和管理实盘或仅信号策略，检查持仓、订单、成交、盈亏和运行健康。 |
+| 首页 | 查看资产余额、持仓、资金流水和自选行情。 |
+| 运行 | 对比策略，启动实盘或仅信号运行，检查持仓、成交、盈亏和运行状态。 |
 | AI 投研 | 选择标的后生成带证据的专业报告，或执行趋势诊断、新闻影响、机会与风险分析。 |
 | 指标 | 查看多市场行情、K 线和信号，切换标的与交易场所，并通过已连接账户确认后下单。 |
 | 我的 | 管理交易所和券商凭证、已购内容、积分与会员、通知、账户安全、多语言、明暗模式和主题色。 |
 
 界面完整支持简体中文、繁体中文、英文、日文和韩文，并针对真机窄屏、安全区域和桌面浏览器预览做了响应式适配。
 
-五个主入口还连接以下完整流程：
+<details>
+<summary><strong>查看移动端界面预览</strong></summary>
+
+<p align="center">
+  <a href="banner-v6.png" title="查看完整 Mobile V6 海报"><img src="banner-v6.png" alt="QuantDinger Mobile V6 新版预览" width="720" /></a>
+</p>
+
+</details>
+
+<details>
+<summary><strong>展开市场、交易与账户功能</strong></summary>
 
 - **策略与指标市场：**支持搜索、筛选、排序和分页；展示业绩与价格；区分开源和源码保护；支持积分购买、查看已购内容和兼容性检查。
 - **运行策略：**从已保存或已购买的策略开始，选择兼容账户，切换实盘或仅信号模式，配置带明确单位的参数、单次运行的总权益止损/止盈和通知渠道，并在最后提交时确认实盘风险。
@@ -44,9 +59,24 @@
 
 部分能力只有在后端启用对应登录服务、交易场所、支付方式或通知渠道后才会显示。
 
+</details>
+
+<details>
+<summary><strong>AI 投研与文档附件</strong></summary>
+
+可以在输入框发起专业分析、切换模型、追问报告，查看用量回执和已保存的研究结果。策略源码编辑在桌面端完成。
+
+粘贴长文本会生成附件卡片。文本型 PDF、DOCX、CSV 和 XLSX 在本地解析，消息仅发送选中的摘录，并保留 PDF 页码和表格坐标。原文件不会上传或存入对象存储。暂不支持扫描件 OCR、旧版 XLS 和加密文档。每个文件最大 10 MB，每条消息最多包含 5 份文档、20,000 个字符。长文档默认选取首段。
+
+文档解析与模型图标使用 PDF.js（Apache-2.0）、ExcelJS、Papa Parse、fflate、fast-xml-parser 和 Lobe Icons（MIT）。模型商标归各自权利人所有，图标署名和许可见 `src/assets/model-logos/`。
+
+</details>
+
 ### 手机端功能边界
 
 手机端聚焦随身监控、AI 投研、市场发现、策略启动和交易操作。源码编辑、指标或策略开发、完整回测编排和系统管理仍属于桌面端工作流；兼容重定向会继续承接旧手机端链接，但不会在手机端重复维护这些桌面工具。
+
+<a id="deploy"></a>
 
 ## 推荐部署方式
 
@@ -99,6 +129,10 @@ docker run -d --name quantdinger-mobile \
 
 `BACKEND_URL` 控制容器内 Nginx 的 `/api/` 反向代理目标。主仓库 Compose 里通常保持为 `http://backend:5000`。
 
+<p align="right"><a href="#top">↑ 返回顶部</a></p>
+
+<a id="develop"></a>
+
 ## 本地开发
 
 ### 环境要求
@@ -139,6 +173,8 @@ VITE_DEV_API_TARGET=http://127.0.0.1:5000 pnpm dev
 ```
 
 开发者工具里看到 `http://localhost:5173/api/...` 是正常现象：浏览器先请求 Vite，Vite 再把请求转发到真正的后端。
+
+<a id="api-config"></a>
 
 ## API 地址应该怎么配
 
@@ -188,6 +224,8 @@ GITHUB_REDIRECT_URI=https://api.example.com/api/auth/oauth/github/callback
 - 把 `com.quantdinger.mobile://login` 加入 `OAUTH_ALLOWED_REDIRECTS`，完成登录后才能回到已安装的 App。
 - 未设置 `VITE_DEFAULT_SERVER_URL` 时，原生远端 H5 壳现在会先把当前 `https://m.example.com` 补成完整 OAuth 地址，再调用 Capacitor Browser。原生浏览器插件不能直接打开相对路径 `/api/...`。
 - Android 已声明对应的 `com.quantdinger.mobile://login` intent filter。修改原生清单或插件后仍需重新打包。
+
+<a id="build-client"></a>
 
 ## 构建
 
@@ -285,6 +323,8 @@ pnpm cap:ios
 
 在 iOS 真机测试第三方登录前，还要在生成的 Xcode 工程 `CFBundleURLTypes` 中注册 `com.quantdinger.mobile://login`。
 
+<a id="verify"></a>
+
 ## 验证
 
 ```bash
@@ -336,6 +376,10 @@ QuantDinger-Mobile/
 | 多语言 | vue-i18n |
 | 请求 | Axios |
 
+<p align="right"><a href="#top">↑ 返回顶部</a></p>
+
+<a id="help"></a>
+
 ## 常见问题
 
 | 现象 | 排查方向 |
@@ -383,3 +427,5 @@ QuantDinger 仅用于**合法研究、教育和合规交易**。不得用于欺�
 - 官网：[quantdinger.com](https://quantdinger.com)
 - Telegram：[t.me/worldinbroker](https://t.me/worldinbroker)
 - 邮箱：[support@quantdinger.com](mailto:support@quantdinger.com)
+
+<p align="right"><a href="#top">↑ 返回顶部</a></p>
