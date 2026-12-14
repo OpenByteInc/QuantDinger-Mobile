@@ -141,9 +141,14 @@ function isSessionExpiredBusinessResponse(res) {
   return false
 }
 
+function isPreviousSession(config) {
+  return config?.sessionRevision != null && config.sessionRevision !== useUserStore().sessionRevision
+}
+
 http.interceptors.request.use(
   (config) => {
     config.baseURL = getBaseUrl()
+    config.sessionRevision = useUserStore().sessionRevision
 
     const token = localStorage.getItem('token')
     if (token) {
@@ -159,6 +164,7 @@ http.interceptors.request.use(
 
 http.interceptors.response.use(
   (response) => {
+    if (isPreviousSession(response.config)) return Promise.reject(new axios.CanceledError())
     const res = response.data
     if (response.config?.raw) {
       return res
@@ -184,6 +190,7 @@ http.interceptors.response.use(
     return Promise.reject(error)
   },
   (error) => {
+    if (isPreviousSession(error.config)) return Promise.reject(new axios.CanceledError())
     let message = t('api_errors.network_error')
     if (error.response) {
       if (isAuthFeedbackRequest(error.config?.url)) {
@@ -362,8 +369,8 @@ export const strategyApi = {
       data: res.data || null
     }
   },
-  getDetail: async (id) => {
-    const res = await http.get(`/api/strategies/${id}`)
+  getDetail: async (id, { suppressErrorToast = false } = {}) => {
+    const res = await http.get(`/api/strategies/${id}`, { suppressErrorToast })
     return {
       ...res,
       data: res.data ? normalizeStrategy(res.data) : null
@@ -386,6 +393,7 @@ export const strategyApi = {
       ...res,
       data: {
         items: unwrapItems(payload, 'trades').map(normalizeTrade),
+        trade_stats: payload.trade_stats ?? null,
         cost_summary: payload.cost_summary && typeof payload.cost_summary === 'object' ? payload.cost_summary : {},
         ledger_mode: payload.ledger_mode || ''
       }
@@ -530,6 +538,15 @@ export const scriptSourceApi = {
 }
 
 export const marketApi = {
+  marketplaceEnabled: async () => {
+    try {
+      const config = await http.get('/api/settings/public-config', { suppressErrorToast: true })
+      return config.data?.marketplace_enabled !== false
+    } catch (error) {
+      if (error.response?.status === 404) return true
+      throw error
+    }
+  },
   getIndicators: async (params = {}) => {
     const res = await http.get('/api/community/indicators', { params })
     return {
@@ -702,7 +719,7 @@ export const aiChatApi = {
   approveTask: (id, token) => http.post(`/api/ai/research-tasks/${encodeURIComponent(id)}/approve`, { approval_token: token }),
   getPreflight: () => http.get('/api/ai/agent/preflight'),
   sendMessage: (payload) => http.post('/api/ai/chat/message', payload, { timeout: 600000, headers: { 'Idempotency-Key': payload.request_key } }),
-  streamMessage: async (payload, onEvent) => {
+  streamMessage: async (payload, onEvent, signal) => {
     const language = payload?.language || 'zh-CN'
     const headers = {
       'Content-Type': 'application/json',
@@ -716,6 +733,7 @@ export const aiChatApi = {
 
     const response = await fetch(`${getBaseUrl()}/api/ai/chat/message/stream`, {
       method: 'POST',
+      signal,
       headers,
       body: JSON.stringify(payload)
     })

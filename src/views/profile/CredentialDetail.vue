@@ -16,12 +16,12 @@
           <p class="section-note">{{ t(isFutures ? 'brokerAccounts.forthright.nativeCashHelp' : 'brokerAccounts.forthright.currencyHint') }}<template v-if="!isFutures"> {{ t('brokerAccounts.forthright.convertedCash') }}</template></p>
           <section class="metric-grid"><div v-for="balance in account?.balances || []" :key="balance.currency || balance.ccy"><span>{{ t(balance.available_cash != null ? 'brokerAccounts.forthright.nativeCash' : 'brokerAccounts.forthright.originalCash') }}</span><strong>{{ number(balance.available_cash ?? balance.cash,2) }} {{ balance.currency || String(balance.ccy || '').replace(/^HK-/, '') }}</strong></div></section>
         </template>
-        <section v-for="market in markets" v-if="!isStockBroker" :key="market" class="balance-section"><h2>{{ t('profile_detail.'+market) }} <small>{{ balances[market]?.currency || 'USDT' }}</small></h2><div class="metric-grid"><div><span>{{ t('profile_detail.total') }}</span><strong>{{ number(balances[market]?.total,2) }}</strong></div><div><span>{{ t('profile_detail.available') }}</span><strong>{{ number(balances[market]?.available,2) }}</strong></div></div></section>
+        <section v-for="market in markets" v-if="credential && !isStockBroker" :key="market" class="balance-section"><h2>{{ t('profile_detail.'+market) }} <small>{{ balances[market]?.currency || 'USDT' }}</small></h2><div class="metric-grid"><div><span>{{ t('profile_detail.total') }}</span><strong>{{ number(balances[market]?.total,2) }}</strong></div><div><span>{{ t('profile_detail.available') }}</span><strong>{{ number(balances[market]?.available,2) }}</strong></div></div></section>
       </template>
       <template v-else>
-        <div v-if="!isStockBroker" class="market-filter"><button v-for="market in ['all','spot','swap']" :key="market" :class="{active:marketFilter===market}" @click="marketFilter=market;visibleCount=20">{{ market==='all'?t('common.all'):t('profile_detail.'+market) }}</button></div>
+        <div v-if="credential && !isStockBroker" class="market-filter"><button v-for="market in ['all','spot','swap']" :key="market" :class="{active:marketFilter===market}" @click="marketFilter=market;visibleCount=20">{{ market==='all'?t('common.all'):t('profile_detail.'+market) }}</button></div>
         <p v-if="activeTab==='history'" class="section-note">{{ t('profile_detail.recent',{count:history.length}) }}</p>
-        <article v-for="(row,index) in visibleRows.slice(0,visibleCount)" :key="row.id || row.exchange_order_id || row.symbol+index" class="account-record">
+        <article v-for="(row,index) in visibleRows.slice(0,visibleCount)" :key="[activeTab,row._market,row.inst_id || row.symbol,row.side,row.id || row.exchange_order_id || index].join(':')" class="account-record">
           <header><strong>{{ row.symbol || row.inst_id || '—' }}</strong><span :class="['side', /sell|short/i.test(row.side)?'negative':'positive']">{{ side(row.side) }}</span><small>{{ activeTab==='positions' ? (isStockBroker?t('brokerAccounts.market.'+(row.market||'USStock')):t('profile_detail.'+row._market)) : status(row.status)+(isStockBroker?'':' · '+t('profile_detail.'+row._market)) }}</small></header>
           <p v-if="activeTab==='positions' && row.symbol_name" class="section-note position-company">{{ row.symbol_name }}</p>
           <dl><div v-for="field in recordFields(row)" :key="field.key"><dt>{{ t(field.label || 'profile_detail.'+field.key) }}</dt><dd>{{ field.value }}</dd></div></dl>
@@ -45,7 +45,7 @@ import {brokerRowCurrency,forthrightErrorMessage} from '@/utils/forthright'
 import ForthrightUnlock from '@/components/ForthrightUnlock.vue'
 import ExchangeLogo from '@/components/ExchangeLogo.vue'
 import {EXCHANGE_BRANDS,isDirectOpenApiBroker,isStockBroker as stockBroker} from '@/constants/exchanges'
-import {accountNumber,accountPrice,canCancelAccountOrder,snapshotIssue} from '@/utils/accountDetail'
+import {accountMoney,accountNumber,accountPrice,canCancelAccountOrder,snapshotIssue} from '@/utils/accountDetail'
 import {balanceIssue,localizedBalanceIssue} from '@/utils/balanceIssue'
 import {notificationTime} from '@/utils/notificationDetail'
 const {t,te,locale}=useI18n(),route=useRoute(),router=useRouter()
@@ -77,8 +77,12 @@ function status(value){if(value==='open')return t('profile_detail.open');const k
 function orderType(value){return ['market','limit'].includes(value)?t('chart_trade.order_'+value):value||'—'}
 function recordFields(row){
   const currency=brokerRowCurrency(row,credential.value?.exchange_id)
-  const money=value=>isStockBroker.value?(value==null||!currency?'—':`${price(value)} ${currency}`):price(value)
-  const quote=value=>row.market==='Futures'?accountPrice(value,locale.value,row.market,row.symbol):money(value)
+  const money=value=>accountMoney(value,currency,locale.value)
+  const quote=value=>{
+    if(row.market==='Futures')return accountPrice(value,locale.value,row.market,row.symbol)
+    if(!isStockBroker.value)return price(value)
+    return Number(value)>0?money(value):'—'
+  }
   if(activeTab.value==='positions')return [
     {key:'quantity',value:number(row.quantity??row.size,8)}, {key:'entry',value:quote(row.avg_entry_price??row.entry_price)},
     ...(isStockBroker.value?[{key:'current',value:quote(row.current_price)},{key:'value',value:money(row.market_value)},{key:'pnl',value:money(row.unrealized_pnl)}]:[])

@@ -12,7 +12,7 @@
         <span class="balance-label">{{ $t('profile.credits') }}</span>
         <button type="button" class="balance-history" @click="$refs.creditsHistory?.scrollIntoView({ block: 'start' })">{{ $t('profile.credits_log') }}<van-icon name="arrow" /></button>
       </div>
-      <div class="balance-value">{{ formatCredits(billing.credits) }}</div>
+      <div class="balance-value">{{ formatCreditBalance(billing.credits) }}</div>
       <div class="balance-sub">
         <span v-if="isVip">{{ $t('profile.vip_active', { date: formatDate(billing.vip_expires_at) }) }}</span>
         <span v-else-if="billing.vip_expires_at">{{ $t('profile.vip_expired') }}</span>
@@ -96,7 +96,7 @@
             <div :class="['amount', Number(item.amount || 0) >= 0 ? 'up' : 'down']">
               {{ formatSigned(item.amount) }}
             </div>
-            <div class="balance-tag">= {{ formatCredits(item.balance_after) }}</div>
+            <div class="balance-tag">= {{ formatCreditBalance(item.balance_after) }}</div>
           </div>
         </div>
       </div>
@@ -314,6 +314,7 @@
 </template>
 
 <script>
+import { formatCreditBalance } from '@/utils/creditBalance'
 import AppPagination from '@/components/AppPagination.vue'
 import { showToast } from 'vant'
 import QRCode from 'qrcode'
@@ -472,6 +473,7 @@ export default {
     this.browserFinishedListener?.remove()
   },
   methods: {
+    formatCreditBalance,
     tr(key, fallback, params) {
       const translated = this.$t(key, params)
       return translated && translated !== key ? translated : fallback

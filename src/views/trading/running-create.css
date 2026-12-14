@@ -291,13 +291,13 @@
 .contract-card div:last-child { padding-right: 0; border-right: 0; }
 .contract-card span { font-size: 10px; }
 .contract-card strong { font-size: 12px; font-weight: 500; white-space: normal; overflow-wrap: anywhere; }
-.runtime-source-card { padding: 14px 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
+.runtime-source-card { padding: 14px; }
 .runtime-source-card > header strong { font-size: 14px; font-weight: 600; }
 .runtime-source-card > header small { font-size: 11px; line-height: 1.55; }
 .runtime-symbol { min-height: 58px; border: 0; border-radius: 8px; background: var(--surface-raised); }
 .runtime-symbol small { font-size: 10px; }
 .runtime-symbol em { font-size: 11px; }
-.runtime-options { display: flex; align-items: center; justify-content: space-between; }
+.runtime-options { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .runtime-options > span, .runtime-timeframes > span { font-size: 11px; }
 .runtime-options > div { width: 180px; border: 0; padding: 0; gap: 16px; background: transparent; }
 .runtime-options button { min-height: 40px; border-bottom: 2px solid transparent; border-radius: 0; font-size: 12px; }

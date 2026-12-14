@@ -44,6 +44,10 @@ export const translateStrategyRuntimeMessage = (message, translate, exchangeErro
     return value && value !== key ? value : ''
   }
 
+  if (text === 'live_price_stale') return localize('live_detail.staleQuote') || text
+  const marketData = text.match(/^marketData\.([a-z_]+)$/)
+  if (marketData) return localize(`live_detail.marketData.${marketData[1]}`) || text
+
   const submitted = text.match(/^(?:alpaca|ibkr|tiger|webull|forthright) order submitted: (\w+) (\S+) status=([^,]+), awaiting fill$/i)
   if (submitted) {
     return localize('trading-assistant.logs.message.brokerOrderSubmitted', {

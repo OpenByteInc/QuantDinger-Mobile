@@ -3,15 +3,80 @@ import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import test from 'node:test'
 import messages from '../../src/locales/live-detail.js'
+import { translateStrategyRuntimeMessage } from '../../src/utils/strategyLogs.js'
+import { strategyStopPending } from '../../src/utils/strategyCommandPolling.js'
+
+test('market data failures are readable in each mobile locale without losing unknown codes', () => {
+  const codes = 'region_restricted proxy_failure symbol_not_found rate_limited incomplete_market_data exchange_unavailable unsupported_timeframe no_market_data'.split(' ')
+  for (const locale of Object.values(messages)) {
+    const translate = key => key.split('.').slice(1).reduce((value, name) => value?.[name], locale) || key
+    for (const code of codes) {
+      assert.ok(locale.marketData[code])
+      assert.equal(translateStrategyRuntimeMessage('marketData.' + code, translate), locale.marketData[code])
+    }
+    assert.equal(translateStrategyRuntimeMessage('marketData.unknown', translate), 'marketData.unknown')
+  }
+})
+
+test('the stale price error is readable in each mobile locale', () => {
+  for (const locale of Object.values(messages)) {
+    const text = translateStrategyRuntimeMessage('live_price_stale', key => locale[key.replace('live_detail.', '')])
+    assert.equal(text, locale.staleQuote)
+    assert.notEqual(text, 'live_price_stale')
+  }
+})
 
 const source = readFileSync(new URL('../../src/views/trading/StrategyDetail.vue', import.meta.url), 'utf8')
 const script = source.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '').replace('export default', 'globalThis.component =')
-const context = vm.createContext({ AppPagination: {}, StrategyReviewAssistant: {} })
+const context = vm.createContext({ AppPagination: {}, StrategyReviewAssistant: {}, strategyStopPending })
 vm.runInContext(script, context)
 const options = context.component
 function instance() {
   const view = { ...options.methods, $t: key => messages['zh-CN'][key.replace('live_detail.', '')] || key }
   return view
+}
+
+test('close confirmation separates virtual settlement and live orders and stays on the same strategy', async () => {
+  const prompts = []
+  const submissions = []
+  const view = {
+    ...instance(), componentActive: true, strategyId: 3, isRunning: false,
+    strategy: { id: 3, status: 'stopped', execution_mode: 'signal', desired_runtime_epoch: 1 },
+    isLiveStrategy: false, executionMode: 'signal',
+    submitStop: close => submissions.push(close)
+  }
+  context.showConfirmDialog = async prompt => prompts.push(prompt)
+  context.strategyApi = { getDetail: async () => ({ data: { ...view.strategy } }) }
+  await view.confirmStop(true)
+  assert.equal(prompts[0].message, messages['zh-CN'].confirmVirtualSettlement)
+  assert.equal(prompts[0].title, messages['zh-CN'].settleVirtual)
+  view.executionMode = 'live'
+  view.isLiveStrategy = true
+  view.isRunning = true
+  view.strategy = { id: 3, status: 'running', execution_mode: 'live', desired_runtime_epoch: 2 }
+  await view.confirmStop(true)
+  assert.equal(prompts[1].message, 'trading.confirm_stop_close_msg')
+  context.showConfirmDialog = async () => { view.strategyId = 4 }
+  await view.confirmCloseRetained()
+  assert.deepEqual(submissions, [true, true])
+})
+
+for (const alreadyRefreshed of [true, false]) {
+  test(`a restart invalidates the old confirmation with local refresh = ${alreadyRefreshed}`, async () => {
+    const calls = []
+    const view = {
+      ...instance(), componentActive: true, strategyId: 3, isRunning: true, executionMode: 'signal',
+      strategy: { id: 3, desired_runtime_epoch: 5, status: 'running', execution_mode: 'signal' },
+      load: async () => calls.push('reload'), submitStop: () => calls.push('stop')
+    }
+    const next = { ...view.strategy, desired_runtime_epoch: 6 }
+    context.showConfirmDialog = async () => { if (alreadyRefreshed) view.strategy = next }
+    context.strategyApi = { getDetail: async () => { calls.push('read'); return { data: next } } }
+    context.showToast = notice => calls.push(notice.message)
+    await view.confirmStop(false)
+    assert.deepEqual(calls, [...(alreadyRefreshed ? [] : ['read']), messages['zh-CN'].runtimeChanged, 'reload'])
+    assert.equal(view.actionLoading, false)
+  })
 }
 
 test('settlement shows deficit adjustment separately and retains authoritative net PnL', () => {
@@ -26,6 +91,33 @@ test('settlement shows deficit adjustment separately and retains authoritative n
     view.costSummary = { account_adjustment: value }
     assert.equal(options.computed.settlementItems.call(view).some(item => item.key === 'adjustment'), false)
   }
+})
+
+test('overview uses settled fills after fees, even if orders were grouped or only partly loaded', () => {
+  const view = {
+    ...instance(),
+    strategy: { initial_capital: 100 },
+    performance: {}, equityPoints: [], runtimeHealth: {},
+    executionTrades: [
+      { type: 'close_long', profit: 0.1, net_pnl: -0.1 },
+      { type: 'close_short', profit: 0.3, net_pnl: 0 },
+      { type: 'reduce_long', profit: 0.5, net_pnl: 0.2 },
+      { type: 'open_short', profit: 1 },
+      { type: 'bad_debt', profit: 1 }
+    ]
+  }
+  const summary = () => options.computed.performanceSummary.call(view)
+  assert.equal(summary().wins, 1)
+  assert.equal(summary().completedTrades, 3)
+  view.tradeStats = { completed_trades: 120, wins: 57 }
+  assert.equal(summary().completedTrades, 120)
+  assert.equal(summary().winRate, 47.5)
+  view.tradeStats = { completed_trades: 0, wins: 0 }
+  assert.equal(summary().completedTrades, 0)
+  view.tradeStats = { completed_trades: 1, wins: 57 }
+  assert.equal(summary().completedTrades, 3)
+  view.ledgerFailed = true
+  assert.equal(summary().completedTrades, null)
 })
 
 test('deficit credits do not count as profitable trades or completed exits', () => {

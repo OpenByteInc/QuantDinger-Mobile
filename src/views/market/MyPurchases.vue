@@ -179,10 +179,10 @@ export default {
     },
     goMarket() {
       if (this.typeFilter) {
-        this.$router.push({ path: '/market', query: { asset_type: this.typeFilter } })
+        this.$router.push({ path: '/market/all', query: { asset_type: this.typeFilter } })
         return
       }
-      this.$router.push('/market')
+      this.$router.push('/market/all')
     },
     assetLabel(item) {
       return getAssetLabel(getAssetType(item), this.$t)

@@ -34,10 +34,11 @@ test('missing financial values remain unknown while confirmed zero is preserved'
 test('ledger grouping is opt-in and preserves server settlement and fill metadata', async () => {
   const calls = []
   const summary = { net_realized_pnl: 12 }
+  const tradeStats = { completed_trades: 2, wins: 1, win_rate: 0.5 }
   const api = vm.runInNewContext(`({ ${ledgerMethod} })`, {
     http: { get: async (url, options) => {
       calls.push({ url, params: options.params })
-      return { code: 1, data: { trades: [{ id: 'order:3', fill_count: 2, children: [{ id: 1, amount: '6' }, { id: 2, amount: '7' }] }], cost_summary: summary } }
+      return { code: 1, data: { trades: [{ id: 'order:3', fill_count: 2, children: [{ id: 1, amount: '6' }, { id: 2, amount: '7' }] }], cost_summary: summary, trade_stats: tradeStats } }
     } },
     unwrapItems: (payload, key) => payload[key],
     normalizeTrade: normalizeStrategyTrade
@@ -48,6 +49,7 @@ test('ledger grouping is opt-in and preserves server settlement and fill metadat
   assert.equal(calls[1].params.group_by, 'order')
   assert.equal(result.data.items[0].children[1].quantity, 7)
   assert.equal(result.data.cost_summary, summary)
+  assert.equal(result.data.trade_stats, tradeStats)
 })
 
 test('all mobile languages describe expandable fills', () => {

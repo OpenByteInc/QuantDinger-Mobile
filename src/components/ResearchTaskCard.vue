@@ -29,7 +29,7 @@ async function refresh() {
     const response = await aiChatApi.getTask(props.taskId)
     if (!alive || current !== sequence) return
     task.value = response.data; error.value = false
-    if (state.value.failure) emit('answer', t('ai_parity.taskError'))
+    if (state.value.failure) emit('answer', t(state.value.error === 'researchTask.outputLimit' ? 'ai_parity.outputLimit' : 'ai_parity.taskError'))
     else if (state.value.answer) emit('answer', state.value.answer)
     else if (state.value.final_report?.answer || state.value.report?.answer) emit('answer', state.value.final_report?.answer || state.value.report?.answer)
     if (task.value?.ai_usage) emit('usage', task.value.ai_usage)

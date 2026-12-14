@@ -1,30 +1,25 @@
 <template>
-  <span class="asset-logo" :class="{ 'is-crypto': asset.market === 'Crypto', 'has-logo': loaded }" aria-hidden="true">
-    <span v-if="!loaded" class="asset-monogram" :class="{ 'is-long': monogram.length > 3 }">{{ monogram }}</span>
-    <img v-if="source" :key="source" :src="source" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" :class="{ loaded }" @load="loaded = true" @error="nextSource" />
+  <span ref="root" class="asset-logo" :class="{ 'is-crypto': asset.market === 'Crypto', 'has-logo': !!source }" aria-hidden="true">
+    <span v-if="!source" class="asset-monogram" :class="{ 'is-long': monogram.length > 3 }">{{ monogram }}</span>
+    <img v-if="source" :src="source" class="loaded" alt="" draggable="false" @error="source = ''" />
   </span>
 </template>
 
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { assetMonogram, assetLogoSources } from '@/utils/assetLogo'
+import { observeLogo } from '@/utils/assetLogoCache.mjs'
 
 const props = defineProps({ asset: { type: Object, required: true } })
+const root = ref(null)
+const source = ref('')
 const sourceKey = computed(() => assetLogoSources(props.asset).join('\n'))
 const monogram = computed(() => assetMonogram(props.asset))
-const sourceIndex = ref(0)
-const loaded = ref(false)
-const source = computed(() => sourceKey.value.split('\n')[sourceIndex.value] || '')
 
-function nextSource() {
-  loaded.value = false
-  sourceIndex.value += 1
-}
-
-watch(sourceKey, () => {
-  sourceIndex.value = 0
-  loaded.value = false
-})
+watch([root, sourceKey], ([element, key], previous, onCleanup) => {
+  source.value = ''
+  if (element && key) onCleanup(observeLogo(element, key.split('\n'), data => { source.value = data }))
+}, { flush: 'post' })
 </script>
 
 <style scoped>

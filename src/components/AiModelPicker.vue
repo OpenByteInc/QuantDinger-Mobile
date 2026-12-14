@@ -25,11 +25,15 @@
   </van-popup>
 </template>
 <script setup>
-import { computed, onDeactivated, onMounted, ref, watch } from 'vue'
-import { aiChatApi } from '@/api'
+import { computed, onActivated, onDeactivated, ref, watch } from 'vue'
+import { aiChatApi, authApi } from '@/api'
+import { useUserStore } from '@/stores'
+import { modelPreferenceVersion, rememberAiModel, resolveAiModel } from '@/utils/aiModelPreference.mjs'
 import AiModelLogo from './AiModelLogo.vue'
 const props = defineProps({ modelValue: { type: String, default: '' }, reasoning: { type: String, default: '' }, disabled: Boolean })
 const emit = defineEmits(['update:modelValue', 'update:reasoning'])
+const user = useUserStore()
+const userId = computed(() => user.userInfo?.id)
 const models = ref([]), open = ref(false), loading = ref(false), error = ref(false), search = ref(''), detail = ref('')
 const trigger = ref(null)
 const buckets = ['input', 'output', 'cache_read', 'cache_write']
@@ -40,7 +44,8 @@ const capability = computed(() => {
   return Array.isArray(value?.options) && value.options.length ? value : null
 })
 function select(id) {
-  if (props.disabled) return
+  if (props.disabled || !models.value.some(item => item.id === id)) return
+  rememberAiModel(userId.value, id)
   if (id !== props.modelValue) {
     emit('update:modelValue', id)
     emit('update:reasoning', '')
@@ -56,15 +61,54 @@ function restoreFocus() {
   if (trigger.value?.offsetParent && !props.disabled) trigger.value.focus({ preventScroll: true })
 }
 watch(open, value => { if (value) { search.value = ''; detail.value = '' } })
-watch(() => props.disabled, value => { if (value) open.value = false })
-onDeactivated(() => { open.value = false })
-async function load() {
-  loading.value = true; error.value = false
-  try { const res = await aiChatApi.getModels(); models.value = res.data?.models || []; if (!models.value.some(item => item.id === props.modelValue)) emit('update:modelValue', res.data?.default_model || '') }
-  catch { error.value = true }
-  finally { loading.value = false }
+function restoreModel() {
+  if (props.disabled || !models.value.length) return
+  const id = resolveAiModel(userId.value, models.value, props.modelValue)
+  if (id && id !== props.modelValue) {
+    emit('update:modelValue', id)
+    emit('update:reasoning', '')
+  }
 }
-onMounted(load)
+watch(() => props.disabled, value => {
+  if (value) open.value = false
+  else restoreModel()
+})
+watch(modelPreferenceVersion, restoreModel)
+onActivated(restoreModel)
+onDeactivated(() => { open.value = false })
+let sequence = 0
+async function load() {
+  const request = ++sequence
+  const token = user.token
+  loading.value = true; error.value = false
+  try {
+    const [res, info] = await Promise.all([
+      aiChatApi.getModels(),
+      userId.value ? null : authApi.getInfo().catch(() => null)
+    ])
+    if (request !== sequence || token !== user.token) return
+    if (!userId.value && info?.data?.id) user.setUserInfo(info.data)
+    models.value = res.data?.models || []
+    const id = resolveAiModel(userId.value, models.value, props.modelValue, res.data?.default_model)
+    if (id !== props.modelValue) {
+      emit('update:modelValue', id)
+      emit('update:reasoning', '')
+    }
+  } catch {
+    if (request === sequence) error.value = true
+  } finally {
+    if (request === sequence) loading.value = false
+  }
+}
+watch(() => user.token, (token, previous) => {
+  if (previous) {
+    open.value = false
+    models.value = []
+    emit('update:modelValue', '')
+    emit('update:reasoning', '')
+  }
+  if (token) load()
+}, { immediate: true })
 </script>
 <style scoped>
 .model-trigger {

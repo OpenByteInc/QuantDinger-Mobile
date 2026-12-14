@@ -20,6 +20,18 @@ function create(api = {}) {
   return { view, options }
 }
 
+test('saved review labels stay tied to each evidence window when the next question changes range', () => {
+  const { view } = create()
+  view.$t = (key, values) => String(values.days)
+  view.formatTime = value => String(value)
+  const message = { role: 'assistant', created_at: 123, context: { window: { start: 1000, end: 1000 + 86400 * 90 } } }
+  view.lookbackDays = '7'
+  assert.equal(view.reviewPeriodLabel(message), '90 · 123')
+  assert.equal(view.reviewPeriodLabel({ role: 'assistant', lookback_days: 30 }), '30')
+  assert.equal(view.reviewPeriodLabel({ role: 'assistant', context: {} }), '')
+  assert.equal(view.reviewPeriodLabel({ role: 'user', created_at: 123 }), '')
+})
+
 test('review sends the PC conversation contract and continues saved history', async () => {
   const requests = []
   const { view } = create({ generateReview: async (id, payload) => {

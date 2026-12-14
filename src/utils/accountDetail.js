@@ -1,8 +1,17 @@
 import { formatFuturesPrice } from './futuresPricePrecision.js'
 
 export function accountNumber(value, digits = 6, locale = 'en-US') {
-  if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) return '—'
-  return Number(value).toLocaleString(locale, {maximumFractionDigits: digits})
+  if (value == null || String(value).trim() === '' || !Number.isFinite(Number(value))) return '—'
+  const n = Number(value)
+  const options = digits >= 6 && n !== 0 && Math.abs(n) < 10 ** -digits
+    ? { maximumSignificantDigits: 8 }
+    : { maximumFractionDigits: digits }
+  return n.toLocaleString(locale, options)
+}
+
+export function accountMoney(value, currency, locale = 'en-US') {
+  const amount = accountNumber(value, 6, locale)
+  return currency && amount !== '—' ? `${amount} ${currency}` : '—'
 }
 
 export function canCancelAccountOrder(order) {

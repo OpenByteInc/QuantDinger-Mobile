@@ -2,8 +2,6 @@
   --ink: var(--v2-text);
   --muted: var(--v2-muted);
   --hairline: var(--v2-line);
-  width: 100%; max-width: 520px; min-width: 0; margin: 0 auto;
-  padding: var(--safe-area-top, 0px) var(--page-gutter) 24px;
   background: var(--v2-surface); color: var(--ink); font-family: var(--font-sans);
 }
 .strategy-page button { color: inherit; cursor: pointer; }
@@ -11,118 +9,12 @@
 .strategy-page button:focus-visible {
   outline: 2px solid var(--v2-brand-strong) !important; outline-offset: 3px;
 }
-.market-pulse-meta, .section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.market-pulse-meta { gap: 6px 12px; padding: 8px 0; color: var(--muted); line-height: 1.5; }
-.market-pulse-meta p { min-width: 0; margin: 0; font-size: 11px; }
-.market-pulse-meta small { flex-shrink: 0; font-size: 10px; white-space: nowrap; }
-.market-quotes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
-.market-quote { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; min-height: 68px; padding: 6px 12px; border: 1px solid color-mix(in srgb, var(--hairline) 55%, transparent); border-radius: 10px; background: var(--v2-surface-2); text-align: left; }
-.market-quote-name { overflow: hidden; color: var(--muted); font-size: 11px; font-weight: 500; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
-.market-quote-price { display: flex; align-items: baseline; gap: 2px; min-width: 0; font-size: 18px; font-weight: 600; line-height: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.market-quote-price small { font-size: 12px; font-weight: 500; }
-.market-quote-move { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; color: var(--muted); line-height: 14px; white-space: nowrap; }
-.market-quote-move > span { font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.market-quote-move > small { font-size: 10px; }
-.quote-skeleton i { min-height: 68px; border-radius: 10px; background: var(--v2-surface-2); }
-.indices-empty { margin: 12px 0 0; padding: 16px; border-radius: 12px; background: var(--v2-surface-2); color: var(--muted); font-size: 12px; }
+.section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .section-heading { min-height: 40px; margin-bottom: 8px; }
 .section-heading h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.4; }
 .section-heading button { display: inline-flex; align-items: center; justify-content: flex-end; flex-shrink: 0; min-height: 40px; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; }
 .section-heading button:hover, .report-action:hover { color: var(--v2-brand-strong); }
-.portfolio-section { margin-top: 18px; padding: 4px 12px 12px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--v2-surface-2); }
-.portfolio-section .section-heading { margin-bottom: 0; }
-.portfolio-section .section-heading h2 { font-size: 13px; }
-.portfolio-section .section-heading button { font-size: 11px; }
-.portfolio-empty { display: flex; align-items: center; gap: 10px; padding-top: 2px; }
-.portfolio-empty > .van-icon { flex-shrink: 0; color: var(--v2-soft); font-size: 24px; }
-.portfolio-empty strong { display: block; font-size: 12px; font-weight: 500; }
-.portfolio-empty p { margin: 3px 0 0; font-size: 11px; line-height: 1.5; color: var(--muted); }
-.portfolio-scope { margin: 0 0 12px; font-size: 12px; color: var(--muted); }
-.portfolio-group { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--hairline); }
-.portfolio-currency { font-size: 12px; font-weight: 500; }
-.portfolio-group > div { min-width: 0; text-align: right; }
-.portfolio-group small { display: block; font-size: 11px; color: var(--muted); }
-.portfolio-group strong { display: block; margin-top: 4px; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.spotlight-section, .recommendation-section, .watchlist-section { margin-top: 24px; }
-.backtest-label { flex-shrink: 0; font-size: 11px; color: var(--muted); }
-.preference-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0 12px; border-bottom: 1px solid var(--hairline); background: var(--v2-surface-2); }
-.preference-tabs button { position: relative; min-height: 44px; padding: 8px 4px; border: 0; background: transparent; color: var(--muted); font-size: 12px; }
-.preference-tabs button.active { color: var(--v2-brand-strong); font-weight: 600; }
-.preference-tabs button.active::after { content: ''; position: absolute; bottom: -1px; left: 28%; right: 28%; height: 2px; background: var(--v2-brand-strong); border-radius: 2px 2px 0 0; }
-.preference-tabs button:focus-visible { outline-offset: -3px !important; }
-.ranking-caption { margin: 0 0 10px; font-size: 10px; line-height: 1.5; color: var(--muted); }
-.spotlight-card { border: 1px solid var(--hairline); border-radius: 14px; overflow: hidden; background: var(--v2-surface); }
-.spotlight-content { padding: 16px; }
-.spotlight-title { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0; border: 0; background: transparent; text-align: left; }
-.spotlight-title span { min-width: 0; font-family: var(--font-display); font-size: 18px; font-weight: 600; line-height: 1.35; letter-spacing: -.015em; overflow-wrap: anywhere; }
-.spotlight-title .van-icon { flex-shrink: 0; color: var(--muted); font-size: 16px; }
-.spotlight-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
-.spotlight-thesis { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; padding-top: 12px; border-top: 1px solid var(--hairline); font-size: 12px; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }
-.spotlight-metrics { display: grid; grid-template-columns: 1.25fr 1fr .8fr; align-items: end; gap: 12px; padding: 20px 0 16px; }
-.spotlight-metrics span { display: block; font-size: 11px; line-height: 1.5; color: var(--muted); }
-.spotlight-metrics strong { display: flex; align-items: baseline; min-height: 34px; margin-top: 6px; font-size: 20px; font-weight: 600; line-height: 34px; font-variant-numeric: tabular-nums; letter-spacing: -.025em; overflow-wrap: anywhere; }
-.spotlight-metrics .featured-return strong { font-size: 28px; }
-.spotlight-actions { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 12px; margin-top: 16px; }
-.strategy-page .primary-action { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 8px; background: var(--action-color, var(--v2-brand)); color: var(--text-on-action, var(--v2-on-brand)); font-size: 14px; font-weight: 600; }
-.report-action { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 44px; padding: 8px 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; }
-.report-action .van-icon { font-size: 12px; }
-.performance-note { margin: 8px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
-.recommendation-list { border-top: 1px solid var(--hairline); }
-.recommendation-row { display: grid; grid-template-columns: minmax(0, 1fr) 74px 58px 10px; align-items: center; gap: 12px; width: 100%; min-height: 84px; padding: 14px 0; border: 0; border-bottom: 1px solid var(--hairline); background: transparent; text-align: left; }
-.recommendation-row:hover { background: var(--v2-surface-2); }
-.strategy-identity { min-width: 0; }
-.strategy-identity strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
-.strategy-identity small { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.recommendation-row > .van-icon { align-self: center; color: var(--muted); font-size: 12px; }
-.recommendation-return, .recommendation-risk { min-width: 0; text-align: right; }
-.recommendation-return small, .recommendation-risk small { display: block; color: var(--muted); font-size: 10px; line-height: 1.4; }
-.recommendation-return strong, .recommendation-risk strong { display: block; margin-top: 4px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.strategy-skeleton { display: grid; gap: 8px; margin-top: 8px; }
-.strategy-skeleton i { height: 80px; border-radius: 8px; background: var(--v2-surface-2); }
 .compact-loading, .section-error { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 80px; font-size: 12px; color: var(--muted); }
 .section-error button { min-height: 40px; padding: 0 12px; border: 1px solid var(--hairline); border-radius: 8px; background: transparent; color: var(--v2-brand-strong); }
-.watchlist-section .section-heading h2 { display: flex; align-items: center; gap: 8px; }
-.watchlist-count { display: inline-grid; place-items: center; min-width: 24px; padding: 2px 6px; border-radius: 6px; background: var(--v2-surface-2); color: var(--muted); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.watchlist-table { margin-top: 8px; padding: 0 12px; border: 1px solid var(--hairline); border-radius: 12px; overflow: hidden; }
-.watchlist-labels, .watchlist-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(96px, .65fr) 64px; gap: 8px; align-items: center; }
-.watchlist-labels { margin-inline: -12px; padding: 10px 12px; background: var(--v2-surface-2); font-size: 10px; line-height: 1.4; color: var(--muted); }
-.watchlist-labels span:not(:first-child) { text-align: right; }
-.watchlist-row { width: 100%; min-height: 60px; padding: 10px 0; border: 0; background: transparent; text-align: left; }
-.watchlist-row + .watchlist-row { border-top: 1px solid var(--hairline); }
-.watchlist-row:hover { background: var(--v2-surface-2); }
-.watchlist-row:focus-visible { outline-offset: -2px !important; border-radius: 6px; }
-.watch-identity { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.watch-name { min-width: 0; }
-.watch-name b { display: block; font-size: 13px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; }
-.watch-name small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; line-height: 1.4; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.watch-price, .watch-change { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.watch-price { display: flex; align-items: baseline; justify-content: flex-end; gap: 3px; min-width: 0; text-align: right; font-size: 13px; font-weight: 600; letter-spacing: -.02em; }
-.watch-price strong { font-size: inherit; font-weight: inherit; }
-.watch-price-unit { flex-shrink: 0; color: var(--muted); font-size: 9px; font-weight: 500; letter-spacing: 0; }
-.watch-change { padding: 0; background: transparent; text-align: right; color: var(--muted); font-size: 12px; font-weight: 600; }
-.watchlist-empty { display: grid; grid-template-columns: 24px 1fr; gap: 8px 12px; padding: 16px 0; }
-.watchlist-empty > .van-icon { color: var(--muted); font-size: 22px; }
-.watchlist-empty strong, .watchlist-empty small { display: block; font-size: 13px; font-weight: 500; }
-.watchlist-empty small { margin-top: 4px; font-size: 12px; line-height: 1.5; font-weight: 400; color: var(--muted); }
-.watchlist-empty button { grid-column: 2; justify-self: start; min-height: 40px; padding: 0 12px; border: 1px solid var(--hairline); border-radius: 8px; background: transparent; color: var(--v2-brand-strong); font-size: 12px; }
 .strategy-page .up { color: var(--v2-green) !important; }
 .strategy-page .down { color: var(--v2-red) !important; }
-.risk-value { color: var(--v2-orange); }
-@media (max-width: 360px) {
-
-  .market-quote { padding-inline: 8px; }
-  .spotlight-content { padding: 12px; }
-  .spotlight-metrics { gap: 8px; }
-  .spotlight-metrics strong { font-size: 18px; }
-  .spotlight-metrics .featured-return strong { font-size: 25px; }
-  .recommendation-row { grid-template-columns: minmax(0, 1fr) 62px 48px 8px; gap: 8px; }
-  .recommendation-return strong, .recommendation-risk strong { font-size: 13px; }
-  .watchlist-table { padding-inline: 10px; }
-  .watchlist-labels { margin-inline: -10px; padding-inline: 10px; }
-  .watchlist-labels, .watchlist-row { grid-template-columns: minmax(0, 1fr) 94px 56px; gap: 6px; }
-  .watch-market-icon { width: 28px; height: 28px; }
-  .watch-identity { gap: 6px; }
-  .watch-name b, .watch-price { font-size: 12px; }
-  .portfolio-group { gap: 8px; }
-  .portfolio-group strong { font-size: 15px; }
-}

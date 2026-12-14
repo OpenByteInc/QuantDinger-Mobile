@@ -41,12 +41,23 @@ const CRYPTO_EXCHANGE_IDS = new Set([
 export const useUserStore = defineStore('user', {
   state: () => ({
     token: localStorage.getItem('token') || '',
+    sessionRevision: 0,
     userInfo: null,
     isLoggedIn: !!localStorage.getItem('token')
   }),
 
   actions: {
     setToken(token) {
+      if (this.token !== token) {
+        this.sessionRevision++
+        this.userInfo = null
+        localStorage.removeItem('watchlist_active_symbol')
+        localStorage.removeItem('watchlist_active_market')
+        for (const store of [
+          useStrategyStore, useCredentialsStore, useDashboardStore, useAiAnalysisStore,
+          useMarketStore, useNotificationStore, useWatchlistStore, useQuickTradeStore
+        ]) store().$reset()
+      }
       this.token = token
       this.isLoggedIn = !!token
       if (token) {
@@ -61,10 +72,7 @@ export const useUserStore = defineStore('user', {
     },
 
     logout() {
-      this.token = ''
-      this.userInfo = null
-      this.isLoggedIn = false
-      localStorage.removeItem('token')
+      this.setToken('')
     }
   }
 })

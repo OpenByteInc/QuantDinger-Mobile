@@ -52,7 +52,7 @@ onBeforeUnmount(unwatchViewport)
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 40px 4px 24px;
+  padding: clamp(20px, 5vh, 40px) 4px 24px;
   scrollbar-width: thin;
 }
 .research-shell :deep(.welcome-card) {
@@ -98,12 +98,11 @@ onBeforeUnmount(unwatchViewport)
   padding: 12px;
   margin-top: 12px;
   border: 1px solid var(--v2-line);
-  border-radius: 16px;
+  border-radius: var(--panel-radius);
   background: var(--v2-surface);
-  backdrop-filter: none;
-  box-shadow: none;
+  box-shadow: var(--panel-shadow);
 }
-.research-shell :deep(.ask-card:focus-within) { border-color: var(--v2-brand); }
+.research-shell :deep(.ask-card:focus-within) { border-color: var(--v2-brand); box-shadow: 0 0 0 3px var(--accent-soft); }
 .research-shell :deep(.ask-card .context-chip) {
   display: inline-flex;
   justify-content: flex-start;
@@ -121,7 +120,8 @@ onBeforeUnmount(unwatchViewport)
 }
 .research-shell :deep(.context-chip strong) { font-size: 12px; font-weight: 500; }
 .research-shell :deep(.context-chip .van-icon) { color: var(--v2-muted); font-size: 14px; }
-.research-shell :deep(.ask-card textarea) { display: block; min-height: 48px; padding: 0 2px; font-size: 14px; line-height: 1.6; }
+.research-shell :deep(.ask-card textarea) { display: block; min-height: 48px; padding: 0 2px; font-size: 16px; line-height: 1.5; }
+.research-shell :deep(.ask-card textarea:focus-visible) { outline: none; }
 .research-shell :deep(.empty .ask-card textarea) { min-height: 56px; }
 .research-shell :deep(.composer-actions) { gap: 6px; margin-top: 10px; }
 .research-shell :deep(.left-actions) { flex: 1; min-width: 0; gap: 4px; }
@@ -168,8 +168,8 @@ onBeforeUnmount(unwatchViewport)
 }
 .research-shell :deep(.send-action .van-icon) { font-size: 22px; line-height: 1; }
 .research-shell :deep(.send-action:disabled) { opacity: 1; color: var(--v2-soft); border-color: var(--v2-line); background: var(--v2-surface-2); }
-.research-shell :deep(.research-shortcuts) { margin: 32px 0 0; }
-.research-shell :deep(.starter-grid) { display: flex; flex-direction: column; gap: 0; margin: 0; border: 0; }
+.research-shell :deep(.research-shortcuts) { margin: 24px 0 0; }
+.research-shell :deep(.starter-grid) { display: flex; flex-direction: column; gap: 0; margin: 0; padding-inline: 14px; border: 1px solid var(--panel-line); background: var(--v2-surface); border-radius: var(--panel-radius); }
 .research-shell :deep(.starter-grid button) {
   justify-content: flex-start;
   min-height: 56px;
@@ -185,8 +185,14 @@ onBeforeUnmount(unwatchViewport)
   font-weight: var(--weight-regular);
   line-height: var(--leading-body);
 }
+.research-shell :deep(.starter-grid button:last-child) { border-bottom: none; }
 .research-shell :deep(.starter-grid button > span) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.research-shell :deep(.starter-grid .van-icon) { flex: 0 0 20px; font-size: 18px; color: var(--v2-muted); }
+.research-shell :deep(.starter-grid .van-icon:first-child) {
+  display: grid; place-items: center; flex: 0 0 28px; height: 28px; font-size: 17px;
+  color: white; background: var(--glyph-blue); border-radius: 7px;
+}
+.research-shell :deep(.starter-grid button:nth-child(2) .van-icon:first-child) { background: var(--glyph-violet); }
+.research-shell :deep(.starter-grid button:nth-child(3) .van-icon:first-child) { background: var(--glyph-aqua); }
 .research-shell :deep(.starter-grid .van-icon:last-child) { flex-basis: 16px; font-size: 14px; color: var(--v2-soft); }
 .research-shell :deep(.research-hint) { margin: 0 0 8px; color: var(--v2-muted); font-size: 12px; line-height: 1.6; }
 .research-shell :deep(.bubble),
@@ -198,11 +204,11 @@ onBeforeUnmount(unwatchViewport)
   .research-shell :deep(.welcome-intro) { gap: 10px; }
   .research-shell :deep(.welcome-intro .quant-cat) { width: 44px; flex-basis: 44px; }
   .research-shell :deep(.welcome-title-row h2) { font-size: 20px; }
-  .research-shell :deep(.welcome-title-row p) { font-size: 11px; }
+  .research-shell :deep(.welcome-title-row p) { font-size: 12px; }
   .research-shell :deep(.ask-card) { padding: 10px; }
   .research-shell :deep(.left-actions) { gap: 2px; }
-  .research-shell :deep(.icon-action), .research-shell :deep(.memory-action) { width: 26px; }
-  .research-shell :deep(.icon-action.report-direct) { width: auto; max-width: 70px; padding: 0 3px; }
+  .research-shell :deep(.icon-action), .research-shell :deep(.memory-action) { width: 30px; }
+  .research-shell :deep(.icon-action.report-direct) { width: auto; max-width: 62px; padding: 0 3px; }
   .research-shell :deep(.model-trigger) { font-size: 11px; gap: 3px; }
   .research-shell :deep(.research-intro) { padding-top: 32px; }
 }

@@ -26,7 +26,7 @@
           <span><van-icon name="description" />{{ $t('script_strategy.source_choose_action') }}</span>
           <van-icon name="arrow" />
         </button>
-        <button type="button" class="source-market-action" @click="goToStrategyMarket">
+        <button v-if="marketplaceEnabled" type="button" class="source-market-action" @click="goToStrategyMarket">
           {{ $t('trading.create_market_cta') }}
           <van-icon name="arrow" />
         </button>
@@ -447,7 +447,7 @@
         </div>
       </div>
       <van-empty v-else :description="sourcePickerEmptyDescription">
-        <van-button round type="primary" size="small" @click="goToStrategyMarket">
+        <van-button v-if="marketplaceEnabled" round type="primary" size="small" @click="goToStrategyMarket">
           {{ $t('trading.create_market_cta') }}
         </van-button>
       </van-empty>
@@ -471,7 +471,7 @@ import { defineComponent } from 'vue'
 import { contractChanged } from '@/utils/strategyDisplay'
 import SymbolPicker from '@/components/SymbolPicker.vue'
 import { showToast } from 'vant'
-import { credentialsApi, scriptSourceApi, strategyApi, userApi } from '@/api'
+import { credentialsApi, marketApi, scriptSourceApi, strategyApi, userApi } from '@/api'
 import { useCredentialsStore } from '@/stores'
 import { ASSET_TYPES } from '@/utils/marketRoutes'
 import {
@@ -582,6 +582,7 @@ export default defineComponent({
       runtimeOriginal: {},
       loadingSources: false,
       savingSourceDefinition: false,
+      marketplaceEnabled: false,
       sourcePickerRenderCount: 12
     }
   },
@@ -966,6 +967,7 @@ export default defineComponent({
     try {
       this.loadRecentSources()
       const editing = Number(this.$route.query?.edit) > 0
+      if (!editing) marketApi.marketplaceEnabled().then(enabled => { this.marketplaceEnabled = enabled }).catch(() => {})
       await Promise.all([
         this.loadCredentials(),
         this.loadNotificationSettings(),

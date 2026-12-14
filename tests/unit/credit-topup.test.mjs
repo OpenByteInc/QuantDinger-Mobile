@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
+import { formatCreditBalance } from '../../src/utils/creditBalance.js'
 
 const source = readFileSync(new URL('../../src/views/profile/Credits.vue', import.meta.url), 'utf8')
 const script = source.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '').replace('export default', 'result =')
-const component = vm.runInNewContext(script, { result: null, AppPagination: {}, visaLogo: '', mastercardLogo: '' })
+const component = vm.runInNewContext(script, { result: null, formatCreditBalance, AppPagination: {}, visaLogo: '', mastercardLogo: '' })
 
 test('mobile top-up amount accepts only positive integers within both limits', () => {
   const context = { topup: { enabled: true, min_usd: 10, max_usd: 1000, credits_per_usd: 500 } }
@@ -53,4 +54,11 @@ test('typed and pasted non-integer values are rejected without changing the amou
     component.methods.onTopupAmountInput.call(context, { target: { value } })
     assert.equal(context.topupAmount, value)
   }
+})
+
+test('credit balances display exactly two decimals with thousands separators', () => {
+  assert.equal(component.methods.formatCreditBalance('3463.369'), '3,463.37')
+  assert.equal(component.methods.formatCreditBalance(0), '0.00')
+  assert.equal(component.methods.formatCreditBalance(32.5), '32.50')
+  assert.equal(component.methods.formatCreditBalance(-12.345), '-12.35')
 })

@@ -18,7 +18,7 @@
             </div>
           </div>
         </div>
-        <div class="research-shortcuts">
+        <div v-if="context.symbol" class="research-shortcuts">
           <p class="research-hint">{{ $t('research_home.tryAsking') }}</p>
           <div class="starter-grid">
             <button v-for="example in examples" :key="example.key" type="button" :title="example.description" @click="selectExample(example)">
@@ -176,19 +176,20 @@
                 <button v-if="editableQuestion(msg)" type="button" @click="composer = editableQuestion(msg)">{{ $t('ai_parity.editAgain') }}</button>
               </div>
               <div class="message-footer">
-                <select
-                  v-if="canRateReply(msg)"
-                  class="answer-rating"
-                  :disabled="msg.savingFeedback"
-                  :value="msg.feedback || ''"
-                  :aria-label="$t('ai_parity.answerRating')"
-                  @change="rateReply(msg, $event.target)"
-                >
-                  <option disabled value="">{{ $t('ai_parity.answerRating') }}</option>
-                  <option v-for="rating in ['helpful', 'inaccurate', 'off_topic', 'incomplete', 'slow']" :key="rating" :value="rating">
-                    {{ $t('ai_parity.' + (rating === 'incomplete' ? 'incompleteAnswer' : rating)) }}
-                  </option>
-                </select>
+                <div v-if="canRateReply(msg)" class="answer-rating" role="group" :aria-label="$t('ai_parity.answerRating')">
+                  <button
+                    v-for="rating in ['helpful', 'unhelpful']"
+                    :key="rating"
+                    type="button"
+                    :disabled="msg.savingFeedback"
+                    :title="$t('ai_parity.' + rating)"
+                    :aria-label="$t('ai_parity.' + rating)"
+                    :aria-pressed="replyRating(msg) === rating"
+                    @click="rateReply(msg, rating)"
+                  >
+                    <van-icon :name="replyRating(msg) === rating ? 'good-job' : 'good-job-o'" :class="{ 'thumb-down': rating === 'unhelpful' }" aria-hidden="true" />
+                  </button>
+                </div>
                 <AiUsageReceipt v-if="msg.role === 'assistant'" :usage="messageAiUsage(msg)" /><button v-if="msg.role === 'assistant' && msg.content && !msg.loading" type="button" :aria-label="text.copy" @click="copyText(msg.content)"><van-icon name="records" /></button><time v-if="msg.created_at">{{ formatTime(msg.created_at) }}</time>
               </div>
               <div v-if="agentUsageItems(msg).length" class="agent-usage">
@@ -223,7 +224,7 @@
       <div class="ask-card">
         <button type="button" class="context-chip" :aria-label="text.selectSymbol" @click="showSymbolPicker = true">
           <van-icon name="chart-trending-o" />
-          <strong>{{ context.symbol }}</strong>
+          <strong>{{ context.symbol || $t('assetHome.reviewScope') }}</strong>
           <span>{{ context.timeframe }}</span>
           <van-icon name="arrow-down" />
         </button>
@@ -340,7 +341,7 @@
             >
               <button type="button" class="session-main" @click="loadSession(session)">
                 <strong>{{ session.title || text.newChat }}</strong>
-                <em>{{ session.context_market || context.market }}:{{ session.context_symbol || '--' }}</em>
+                <em v-if="session.context_symbol">{{ [session.context_market, session.context_symbol].filter(Boolean).join(':') }}</em>
               </button>
               <div class="session-meta">
                 <small>{{ formatTime(session.updated_at || session.created_at) }}</small>
@@ -467,6 +468,7 @@ export default {
   components: { WorkspaceHeader, SymbolPicker, QuantCat, ResearchChart, ReportSummary, AiModelPicker, AiUsageReceipt, ResearchDocuments, ResearchTaskCard },
   data() {
     return {
+      chatController: new AbortController(),
       context: {
         market: 'Crypto',
         symbol: 'BTC/USDT',
@@ -552,6 +554,7 @@ export default {
     this.stopQuoteRefresh()
   },
   beforeUnmount() {
+    this.chatController.abort()
     this.stopQuoteRefresh()
   },
   methods: {
@@ -572,22 +575,54 @@ export default {
     },
     applyRouteContext() {
       const query = this.$route?.query || {}
+      const key = String(query.copilotPromptKey || '')
+      if (query.fromPortfolio === '1' && key.startsWith('qd_copilot_review_')) {
+        const prompt = sessionStorage.getItem(key)
+        if (!prompt) return
+        sessionStorage.removeItem(key)
+        const next = { ...query }
+        delete next.copilotPromptKey
+        delete next.fromPortfolio
+        delete next.holdingScope
+        this.$router.replace({ path: this.$route.path, query: next })
+        if (this.sending) return showToast(this.$t('assetHome.reviewBusy'))
+        const unsent = this.composer || this.attachments.length || this.documents.length || this.draftReferencedReportId
+        if (unsent && !window.confirm(this.$t('assetHome.reviewConflict'))) return
+        this.newChat()
+        this.context = { market: '', symbol: '', timeframe: '' }
+        this.contextQuote = { price: null, changePercent: null }
+        if (['paper', 'live'].includes(query.holdingScope)) {
+          this.composerTask = { portfolioReviewScope: query.holdingScope, prompt: prompt.trim() }
+        }
+        this.composer = prompt
+        this.$nextTick(() => this.$refs.composerInput?.focus())
+        return
+      }
       if (query.market) this.context.market = String(query.market)
       if (query.symbol) this.context.symbol = String(query.symbol)
+      if (query.fromPortfolio === '1' && query.market && query.symbol && ['live', 'paper'].includes(query.holdingScope)) {
+        this.context.holding = {
+          market: this.context.market, symbol: this.context.symbol,
+          holding_scope: query.holdingScope, market_type: query.market_type === 'swap' ? 'swap' : 'spot'
+        }
+      } else if (query.market || query.symbol) delete this.context.holding
       if (query.timeframe) this.context.timeframe = String(query.timeframe)
     },
     async refreshContextQuote() {
-      if (!this.context.market || !this.context.symbol) return
+      const { market, symbol } = this.context
+      if (!market || !symbol) return
+      const current = () => market === this.context.market && symbol === this.context.symbol
       try {
-        const response = await klineApi.getPrice({ market: this.context.market, symbol: this.context.symbol })
+        const response = await klineApi.getPrice({ market, symbol })
+        if (!current()) return
         const row = response?.data || {}
         const change = row.changePercent ?? row.change_percent ?? row.change_rate
         this.contextQuote = {
-          price: Number.isFinite(Number(row.price)) ? Number(row.price) : null,
-          changePercent: Number.isFinite(Number(change)) ? Number(change) : null
+          price: Number.isFinite(Number(row.price)) && Number(row.price) > 0 ? Number(row.price) : null,
+          changePercent: change != null && change !== '' && Number.isFinite(Number(change)) ? Number(change) : null
         }
       } catch {
-        this.contextQuote = { price: null, changePercent: null }
+        if (current()) this.contextQuote = { price: null, changePercent: null }
       }
     },
     startQuoteRefresh() {
@@ -711,10 +746,13 @@ export default {
             referenced_report_id: referencedReportId || null,
             context: {
               ...this.buildChatContext(),
+              ...(task?.portfolioReviewScope && content.trim() === task.prompt && !outboundAttachments.length
+                ? { portfolio_review_scope: task.portfolioReviewScope } : {}),
               selected_task: task?.key || null
             }
           }
           await this.sendMessageReliable(payload, pendingMsg)
+          if (this.chatController.signal.aborted) return
           if (this.draftReferencedReportId === referencedReportId) this.draftReferencedReportId = null
           await this.loadSessionMemory()
         }
@@ -764,17 +802,17 @@ export default {
         !msg.loading && !msg.isThinking && !msg.report && !msg.reportError && !msg.streamWarning &&
         !msg.failureCode && !msg.routingFailed && !['interrupted', 'platform_agent', 'setup_guide'].includes(msg.intent)
     },
-    async rateReply(msg, select) {
-      const rating = select.value
-      if (msg.savingFeedback || !this.canRateReply(msg) || rating === msg.feedback) return
+    replyRating(msg) {
+      return ['inaccurate', 'off_topic', 'incomplete', 'slow'].includes(msg.feedback) ? 'unhelpful' : msg.feedback
+    },
+    async rateReply(msg, rating) {
+      if (msg.savingFeedback || !this.canRateReply(msg) || rating === this.replyRating(msg)) return
       msg.savingFeedback = true
       try {
         const result = await aiChatApi.feedback(msg.id, rating)
         if (result?.code !== 1) throw new Error('feedback')
         msg.feedback = rating
-        showToast(this.$t('ai_parity.rated'))
       } catch (_) {
-        select.value = msg.feedback || ''
         showToast(this.$t('ai_parity.ratingFailed'))
       } finally {
         msg.savingFeedback = false
@@ -883,7 +921,7 @@ export default {
               : data?.error_type || '')
             throw streamError
           }
-        })
+        }, this.chatController?.signal)
         if (!streamResult?.completed) {
           throw new Error(this.text.streamIncomplete)
         }
@@ -903,6 +941,7 @@ export default {
         await this.sendMessageStream(payload, pendingMsg)
         return
       } catch (error) {
+        if (this.chatController?.signal.aborted) throw error
         if (error?.streamAccepted || error?.streamHasContent) {
           const hasContent = Boolean(String(pendingMsg.content || '').trim()) && pendingMsg.content !== this.text.sending
           const routingUnavailable = error.streamErrorType === 'routing_unavailable'
@@ -1084,7 +1123,9 @@ export default {
     },
     buildChatContext(target = null) {
       const ctx = target || this.context || {}
+      const holding = this.context.holding
       return {
+        ...(!target && holding && holding.market === ctx.market && holding.symbol === ctx.symbol ? holding : {}),
         market: ctx.market || this.context.market,
         symbol: ctx.symbol || this.context.symbol,
         timeframe: ctx.timeframe || this.context.timeframe,
@@ -1406,12 +1447,26 @@ export default {
       const token = ++this.sessionLoadToken
       try {
         const res = await aiChatApi.getHistory({ session_id: session.id })
-        if (token !== this.sessionLoadToken) return
+        if (token !== this.sessionLoadToken || this.sending) return
+        if (Number(session.id) !== Number(this.sessionId)) {
+          const preset = this.composerTask?.portfolioReviewScope && this.composer === this.composerTask.prompt
+          const unsent = (!preset && this.composer) || this.attachments.length || this.documents.length || this.draftReferencedReportId
+          if (unsent && !window.confirm(this.$t('ai_parity.switchDraft'))) return
+          this.$refs.documents?.clear()
+          this.attachments = []
+          this.composer = ''
+          this.composerTask = null
+          this.draftReferencedReportId = null
+        }
         const context = res.data?.session || session
-        const market = String(context.context_market || session.context_market || this.context.market)
-        this.context.market = ({CRYPTO:'Crypto',USSTOCK:'USStock',ASTOCK:'AStock',HKSTOCK:'HKStock',FOREX:'Forex',FUTURES:'Futures'})[market.toUpperCase()] || market
-        this.context.symbol = context.context_symbol || session.context_symbol || this.context.symbol
-        this.context.timeframe = context.context_timeframe || session.context_timeframe || this.context.timeframe
+        const market = String(context.context_market || session.context_market || '')
+        this.context = {
+          market: ({CRYPTO:'Crypto',USSTOCK:'USStock',ASTOCK:'AStock',HKSTOCK:'HKStock',FOREX:'Forex',FUTURES:'Futures'})[market.toUpperCase()] || market,
+          symbol: context.context_symbol || session.context_symbol || '',
+          timeframe: context.context_timeframe || session.context_timeframe || ''
+        }
+        this.contextQuote = { price: null, changePercent: null }
+        this.refreshContextQuote()
         this.sessionId = session.id
         this.messages = (res.data?.messages || []).map((msg) => ({
           id: msg.id,
@@ -1435,11 +1490,12 @@ export default {
           ? { summary: res.data.session.summary, recent_requests: [], version: res.data.session.summary_version || 0 }
           : { summary: {}, recent_requests: [], version: 0 }
         this.contextUsage = null
-        this.draftReferencedReportId = null
         await this.loadSessionMemory()
+        if (token !== this.sessionLoadToken) return
         this.showHistoryDrawer = false
         this.scrollToBottom()
       } catch (err) {
+        if (token !== this.sessionLoadToken) return
         showToast({ message: err?.message || this.text.generateFailed, type: 'fail' })
       }
     },
@@ -1474,6 +1530,8 @@ export default {
       }
     },
     onSymbolPicked(item) {
+      if (this.composerTask?.portfolioReviewScope) this.composerTask = null
+      delete this.context.holding
       this.context.market = item.market || 'Crypto'
       this.context.symbol = item.symbol || this.context.symbol
       this.showSymbolPicker = false
@@ -1484,11 +1542,14 @@ export default {
         this.sessionMemory = { summary: {}, recent_requests: [], version: 0 }
         return
       }
+      const token = this.sessionLoadToken
       try {
         const res = await aiChatApi.getSessionMemory(this.sessionId)
+        if (token !== this.sessionLoadToken) return
         this.sessionMemory = res?.data || { summary: {}, recent_requests: [], version: 0 }
         this.contextUsage = this.sessionMemory?.recent_requests?.[0] || this.contextUsage
       } catch (_) {
+        if (token !== this.sessionLoadToken) return
         this.sessionMemory = { summary: {}, recent_requests: [], version: 0 }
       }
     },
@@ -1930,8 +1991,7 @@ export default {
   margin-top: 6px;
 }
 
-.reply-issue button,
-.answer-rating {
+.reply-issue button {
   background: transparent;
   color: inherit;
   font: inherit;
@@ -1946,15 +2006,28 @@ export default {
 }
 
 .answer-rating {
-  font-size: 12px;
-  width: auto;
-  max-width: 11em;
+  display: inline-flex;
+  align-items: center;
 }
 
-.answer-rating option {
-  background: Canvas;
-  color: CanvasText;
+.answer-rating button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text-2);
+  font-size: 18px;
+  cursor: pointer;
 }
+
+.answer-rating .thumb-down { transform: rotate(180deg); }
+.answer-rating button[aria-pressed="true"] { color: var(--accent-ink); }
+.answer-rating button:active { background: var(--accent-soft); }
+.answer-rating button:disabled { opacity: .6; }
 
 .stream-warning {
   display: flex;

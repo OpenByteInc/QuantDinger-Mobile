@@ -39,7 +39,7 @@ test('AI quote header, report price and history use the contract identity', () =
 })
 
 test('watchlist and chart header retain futures precision and legacy fallbacks', () => {
-  const watchlist = read('src/views/v2/StrategyHub.vue')
+  const watchlist = read('src/views/asset-overview/AssetWatchlist.vue')
   const code = watchlist.match(/function formatPrice\(value, market, symbol\) \{[\s\S]*?\n\}/)[0]
   const scope = { formatFuturesPrice, locale: { value: 'en-US' } }
   runInNewContext(`${code}\nformatter = formatPrice`, scope)

@@ -270,5 +270,5 @@ export default {
 </style>
 
 <style scoped>
-.log-list{gap:0}.log-card{padding:12px 14px;border-radius:0;border-bottom:0}.log-card:first-child{border-radius:12px 12px 0 0}.log-card:last-child{border-bottom:1px solid var(--border);border-radius:0 0 12px 12px}.log-card:only-child{border-radius:12px}.meta-grid{margin-top:8px;gap:5px 12px}.meta-item{flex-direction:row;align-items:baseline;gap:6px}.lab{white-space:nowrap;letter-spacing:0}.method{font-weight:600;font-size:13px}.method-icon{width:24px;height:24px;border-radius:6px;background:var(--surface-raised);color:var(--text-2)}.flags{margin-top:7px}.flags span{padding:2px 6px;font-size:10px}.hint-card{background:var(--surface-raised);color:var(--text-2);padding:10px 12px;font-size:11px}.time{font-size:10px}
+.meta-grid{margin-top:8px;gap:5px 12px}.meta-item{flex-direction:row;align-items:baseline;gap:6px}.lab{white-space:nowrap;letter-spacing:0}.method{font-weight:600;font-size:13px}.method-icon{width:24px;height:24px;border-radius:6px;background:var(--surface-raised);color:var(--text-2)}.flags{margin-top:7px}.flags span{padding:2px 6px;font-size:10px}.hint-card{background:var(--surface-raised);color:var(--text-2);padding:10px 12px;font-size:11px}.time{font-size:10px}
 </style>

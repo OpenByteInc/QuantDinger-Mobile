@@ -11,7 +11,8 @@ const component = ast.find(node => node.type === 'ExportDefaultDeclaration').dec
 const methods = component.properties.find(node => node.key.name === 'methods').value.properties
 const needed = ['marketObservationRows', 'agentUsageAction', 'replyIssue', 'editableQuestion',
   'updatePendingMessage', 'revealStreamText', 'extractStreamText',
-  'sendMessageStream', 'sendMessageReliable', 'rateReply', 'canRateReply']
+  'sendMessageStream', 'sendMessageReliable', 'replyRating', 'rateReply', 'canRateReply',
+  'loadSession', 'loadSessionMemory', 'buildChatContext']
 const code = methods.filter(node => needed.includes(node.key?.name))
   .map(node => descriptor.script.content.slice(node.start, node.end)).join(',')
 
@@ -23,6 +24,38 @@ function workspace(api) {
     attachments: [], documents: [], composer: ''
   }
 }
+
+test('opening history drops an unedited portfolio preset and stale position scope', async () => {
+  const vm = workspace({
+    getHistory: async () => ({ data: { session: {}, messages: [] } }),
+    getSessionMemory: async () => ({ data: { summary: {} } })
+  })
+  Object.assign(vm, {
+    sessionLoadToken: 0, sessionId: null, $refs: {}, refreshContextQuote() {},
+    composer: 'review', composerTask: { portfolioReviewScope: 'paper', prompt: 'review' },
+    context: { market: 'Crypto', symbol: 'ABC', holding: { market: 'Crypto', symbol: 'ABC', holding_scope: 'live' } }
+  })
+  await vm.loadSession({ id: 7 })
+  assert.equal(vm.sessionId, 7)
+  assert.equal(vm.composer, '')
+  assert.equal(vm.composerTask, null)
+  assert.equal(vm.buildChatContext().holding_scope, undefined)
+  assert.equal(vm.buildChatContext().symbol, '')
+  assert.equal(vm.buildChatContext().market, '')
+})
+
+test('late session memory does not replace the newly selected conversation', async () => {
+  let finish
+  const vm = workspace({ getSessionMemory: () => new Promise(resolve => { finish = resolve }) })
+  Object.assign(vm, { sessionLoadToken: 1, sessionId: 7 })
+  const ready = vm.loadSessionMemory()
+  vm.sessionId = 8
+  vm.sessionLoadToken++
+  vm.sessionMemory = { summary: { current: true } }
+  finish({ data: { summary: { previous: true } } })
+  await ready
+  assert.deepEqual(vm.sessionMemory.summary, { current: true })
+})
 
 test('market evidence retains the dates on both sides of midnight and flags old quotes', () => {
   const vm = workspace({})
@@ -72,15 +105,19 @@ test('only completed replies can be rated, and a rejection restores the last cho
   const calls = []
   const vm = workspace({ feedback: async (...args) => {
     calls.push(args)
-    return { code: calls.length === 1 ? 1 : 0 }
+    return { code: calls.length === 2 ? 0 : 1 }
   } })
   const msg = { role: 'assistant', id: 4, content: 'answer' }
   assert.equal(vm.canRateReply({ ...msg, intent: 'interrupted' }), false)
-  const select = { value: 'helpful' }
-  await vm.rateReply(msg, select)
+  assert.equal(vm.replyRating({ feedback: 'slow' }), 'unhelpful')
+  const saving = vm.rateReply(msg, 'helpful')
+  await vm.rateReply(msg, 'unhelpful')
+  await saving
+  await vm.rateReply(msg, 'helpful')
   assert.deepEqual(calls, [[4, 'helpful']])
-  select.value = 'off_topic'
-  await vm.rateReply(msg, select)
+  await vm.rateReply(msg, 'unhelpful')
   assert.equal(msg.feedback, 'helpful')
-  assert.equal(select.value, 'helpful')
+  await vm.rateReply(msg, 'unhelpful')
+  assert.deepEqual(calls[2], [4, 'unhelpful'])
+  assert.equal(msg.feedback, 'unhelpful')
 })

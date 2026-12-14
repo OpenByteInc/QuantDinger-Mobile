@@ -105,7 +105,7 @@ test('profile menu pages share the research surface and typography', async () =>
 })
 
 test('market home follows the shared QuantDinger accent palette', async () => {
-  const source = await read('src/views/v2/home-dashboard.css')
+  const source = await read('src/views/v2/home-dashboard.css') + await read('src/views/v2/StrategyHub.vue')
 
   assert.match(source, /background: var\(--v2-surface\)/)
   assert.match(source, /background: var\(--action-color, var\(--v2-brand\)\)/)
@@ -130,7 +130,7 @@ test('primary mobile screens use the shared QuantDinger sans type system', async
   assert.match(baseStyles, /--font-sans:/)
   assert.match(baseStyles, /--font-display: var\(--font-sans\)/)
   assert.doesNotMatch(entry, /@fontsource-variable\/source-serif-4/)
-  assert.match(await read('src/views/v2/home-dashboard.css'), /font-family: var\(--font-display\)/)
+  assert.match(market, /font-family: var\(--font-display\)/)
   assert.match(research, /\.research-shell \{[^}]*font-family: var\(--font-sans\)/)
   assert.match(chart, /font-family: var\(--font-display\)/)
   assert.match(marketChart, /upColor:up/)

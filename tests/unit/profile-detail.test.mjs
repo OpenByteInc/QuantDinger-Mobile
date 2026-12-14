@@ -1,7 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {notificationPayload,notificationFields,notificationCategory,notificationTime} from '../../src/utils/notificationDetail.js'
-import {accountNumber,accountPrice,canCancelAccountOrder,snapshotIssue} from '../../src/utils/accountDetail.js'
+import {accountMoney,accountNumber,accountPrice,canCancelAccountOrder,snapshotIssue} from '../../src/utils/accountDetail.js'
+
+test('account money preserves losses and zero while price and missing data stay distinct',()=>{
+  assert.equal(accountMoney(-21.62,'USD'),'-21.62 USD')
+  assert.equal(accountMoney(0,'HKD'),'0 HKD')
+  assert.equal(accountMoney(null,'USD'),'—')
+  assert.equal(accountMoney('  ','USD'),'—')
+  assert.equal(accountPrice(-1),'—')
+  assert.equal(accountNumber(0.00000013),'0.00000013')
+  assert.equal(accountPrice(0.00000023),'0.00000023')
+})
 
 test('notification payload retains structured trade data including zero values',()=>{
   const row={payload_json:JSON.stringify({event:'qd.signal',display:{params:{action:'OPEN'}},instrument:{symbol:'BTC/USDT'},signal:{type:'open_long'},order:{ref_price:0,stake_amount:100},trace:{pending_order_id:71},confidence:0})}

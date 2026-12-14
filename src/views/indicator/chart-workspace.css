@@ -16,7 +16,7 @@
 .source-copy b { font-size:11px; font-weight:500; }
 .source-copy small { font-size:10px; }
 .source > .van-icon { font-size:12px; }
-.quote-overview { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; }
+.quote-overview { font-variant-numeric:tabular-nums; display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; }
 .quote { display:flex; min-width:0; flex-wrap:wrap; align-items:baseline; gap:2px 8px; }
 .quote strong { font-size:25px; line-height:1.2; font-weight:600; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .quote > span { font-size:12px; font-weight:500; white-space:nowrap; font-variant-numeric:tabular-nums; }
@@ -28,34 +28,43 @@
 .candle-facts dd { margin:0; font-variant-numeric:tabular-nums; }
 .timeframes,.indicators { display:flex; overflow-x:auto; scrollbar-width:none; }
 .timeframes::-webkit-scrollbar,.indicators::-webkit-scrollbar { display:none; }
-.timeframes { flex-shrink:0; padding:0 8px; border-block:1px solid var(--v2-line); }
-.timeframes button { flex:1 0 44px; position:relative; min-height:44px; border:0; background:transparent; color:var(--v2-muted); font-size:12px; }
-.timeframes button.active { color:var(--v2-text); font-weight:600; }
-.timeframes button.active::after { content:''; position:absolute; right:12px; bottom:0; left:12px; height:2px; background:var(--v2-brand); }
+.timeframes { flex-shrink:0; padding:0; scroll-snap-type:x mandatory; border-block:1px solid var(--panel-line); background:var(--v2-surface-2); }
+.timeframes button { flex:0 0 calc(100% / 7); scroll-snap-align:start; padding:0; position:relative; min-height:44px; border:0; background:transparent; color:var(--v2-muted); font-size:12px; }
+.timeframes button.active { color:var(--v2-brand-strong); font-weight:650; background:var(--panel-tint); }
+.timeframes button.active::after { content:''; position:absolute; right:24%; bottom:0; left:24%; height:3px; border-radius:2px; background:var(--v2-brand); }
 .indicator-select { display:flex; flex-shrink:0; gap:8px; padding:4px var(--page-gutter); }
 .indicator-select button { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; min-height:44px; padding:0 10px; border:1px solid var(--v2-line); border-radius:6px; color:var(--v2-text); background:var(--v2-surface-2); font-size:12px; }
 .indicator-button { flex:1; }
 .indicator-button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .indicator-select .chart-type-button { flex:0 0 44px; justify-content:center; padding:0; font-size:20px; }
 .indicator-select .parameter-button { position:relative; flex:0 0 44px; justify-content:center; padding:0; font-size:20px; }
-.parameter-button b { position:absolute; top:-4px; right:-3px; min-width:16px; height:16px; padding:0 3px; border-radius:8px; background:var(--v2-surface); color:var(--v2-muted); font-size:10px; line-height:16px; font-weight:500; }
+.parameter-button b { position:absolute; top:0; right:0; min-width:16px; height:16px; padding:0 3px; border-radius:8px; background:var(--v2-surface); color:var(--v2-muted); font-size:10px; line-height:16px; font-weight:500; }
 .chart-area { position:relative; min-height:340px; border-block:1px solid var(--v2-line); }
 .chart-state,.chart-placeholder { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:12px; padding:20px; background:var(--v2-surface); font-size:13px; text-align:center; }
 .chart-placeholder { display:block; }
 .chart-area.futures-empty { min-height:200px; height:200px; }
 .chart-area.futures-empty :deep(.market-chart-shell) { height:200px!important; }
 .indicator-tools { display:flex; flex-shrink:0; align-items:center; border-bottom:1px solid var(--v2-line); }
-.indicators { flex:1; min-width:0; align-items:center; padding:0 4px; }
-.indicators button { flex-shrink:0; min-height:40px; padding:0 10px; border:0; background:transparent; color:var(--v2-muted); font-size:11px; }
+.indicators { flex:1; min-width:0; align-items:center; scroll-snap-type:x mandatory; }
+.indicators button { flex:0 0 20%; scroll-snap-align:start; min-height:44px; padding:0; border:0; background:transparent; color:var(--v2-muted); font-size:12px; }
 .indicators button.active { color:var(--accent-ink); font-weight:600; }
-.indicators i { height:16px; border-left:1px solid var(--v2-line); }
-.more-indicators { align-self:stretch; padding:0 12px; border:0; border-left:1px solid var(--v2-line); background:var(--v2-surface); color:var(--v2-muted); font-size:11px; }
+.indicators i { display:none; }
+.indicators i+button { box-shadow:inset 1px 0 var(--v2-line); }
+@media(min-width:400px) {
+  .timeframes button { flex-basis:calc(100% / 9); }
+  .indicators button { flex-basis:calc(100% / 6); }
+}
+@media(min-width:500px) {
+  .timeframes button { flex-basis:10%; }
+  .indicators button { flex-basis:12.5%; }
+}
+.more-indicators { flex:none; align-self:stretch; box-shadow:-8px 0 10px -4px var(--v2-surface); position:relative; padding:0 12px; border:0; border-left:1px solid var(--v2-line); background:var(--v2-surface); color:var(--v2-muted); font-size:12px; }
 .signal-summary { display:flex; align-items:center; gap:8px; min-height:44px; margin:0 var(--page-gutter); padding:0; border-bottom:1px solid var(--v2-line); font-size:11px; }
 .signal-summary > span { display:flex; align-items:center; gap:5px; min-width:0; }
-.signal-summary i { flex-shrink:0; width:5px; height:5px; border-radius:50%; background:var(--v2-muted); }
-.signal-summary i.up { background:var(--v2-green); }
-.signal-summary i.down { background:var(--v2-red); }
-.signal-summary button { flex-shrink:0; min-height:44px; margin-left:auto; padding:0; border:0; background:transparent; color:var(--v2-muted); font-size:11px; }
+.signal-summary > span > i { flex-shrink:0; width:5px; height:5px; border-radius:50%; background:var(--v2-muted); }
+.signal-summary > span > i.up { background:var(--v2-green); }
+.signal-summary > span > i.down { background:var(--v2-red); }
+.signal-summary button { display:inline-flex; align-items:center; gap:4px; flex-shrink:0; min-height:44px; margin-left:auto; padding:0; border:0; background:transparent; color:var(--v2-muted); font-size:11px; }
 .updated { color:var(--v2-muted); font-size:10px; }
 .trade-section { scroll-margin-top:0; }
 .terminal-page.expanded { position:fixed; z-index:200; inset:0; display:flex; flex-direction:column; width:100%; max-width:none; height:100dvh; min-height:0; padding:var(--safe-area-top,0px) 0 0; overflow:hidden; }

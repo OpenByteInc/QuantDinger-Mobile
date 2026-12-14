@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import test from 'node:test'
 import messages from '../../src/locales/mobile-parity.js'
+import { strategyStopPending } from '../../src/utils/strategyCommandPolling.js'
 
 const source = readFileSync(new URL('../../src/views/trading/StrategyDetail.vue', import.meta.url), 'utf8')
 const script = source.match(/<script>([\s\S]*?)<\/script>/)[1]
@@ -18,7 +19,7 @@ function page(getGridRestingOrders) {
     addEventListener: (name, fn) => listeners.set(name, fn),
     removeEventListener: name => listeners.delete(name)
   }
-  const scope = { AppPagination: {}, StrategyReviewAssistant: {}, strategyApi: { getGridRestingOrders }, showToast: value => notices.push(value), document,
+  const scope = { AppPagination: {}, StrategyReviewAssistant: {}, strategyStopPending, strategyApi: { getGridRestingOrders }, showToast: value => notices.push(value), document,
     setTimeout: (fn, delay) => { timers.set(++nextTimer, { fn, delay }); return nextTimer },
     clearTimeout: id => timers.delete(id) }
   vm.runInNewContext(script, scope)
@@ -26,9 +27,60 @@ function page(getGridRestingOrders) {
   const instance = { ...options.data(), strategyId: 7, isLiveStrategy: true, isGridStrategy: true,
     activeTab: 'grid-orders', $t: key => messages['en-US'][key] || key }
   for (const [key, fn] of Object.entries(options.methods)) instance[key] = fn.bind(instance)
-  return { instance, options, timers, notices, document, listeners }
+  return { instance, options, timers, notices, document, listeners, api: scope.strategyApi }
 }
 const response = (summary = {}, orders = []) => ({ code: 1, data: { summary, orders } })
+
+test('a remote lifecycle change refreshes the full detail once and ordinary heartbeats stay lightweight', async () => {
+  const { instance, timers, api, options } = page()
+  instance.strategy = { id: 7, status: 'running', desired_runtime_epoch: 1 }
+  let loads = 0
+  instance.load = async () => { loads++ }
+  api.getDetail = async (id, config) => {
+    assert.equal(config.suppressErrorToast, true)
+    return { data: { ...instance.strategy, id, runtime_health: { latency_ms: 31 } } }
+  }
+  await instance.checkRuntime()
+  assert.equal(instance.strategy.runtime_health.latency_ms, 31)
+  assert.equal(loads, 0)
+  for (const change of [{ status: 'stopped' }, { desired_runtime_epoch: 2 }, { runtime_health: { stop_pending: true } }]) {
+    api.getDetail = async () => ({ data: { ...instance.strategy, ...change } })
+    await instance.checkRuntime()
+  }
+  assert.equal(loads, 3)
+  assert.equal(timers.size, 1)
+  options.beforeUnmount.call(instance)
+  assert.equal(timers.size, 0)
+})
+
+test('runtime refresh discards late reads and pauses when hidden or processing a command', async () => {
+  const { instance, timers, api, document } = page()
+  instance.strategy = { id: 7, status: 'running' }
+  let finish
+  let calls = 0
+  api.getDetail = () => { calls++; return new Promise(resolve => { finish = resolve }) }
+  const pending = instance.checkRuntime()
+  await instance.checkRuntime()
+  instance.strategy = { id: 7, status: 'stopped' }
+  finish({ data: { id: 7, status: 'running' } })
+  await pending
+  assert.equal(instance.strategy.status, 'stopped')
+  instance.actionLoading = true
+  await instance.checkRuntime()
+  document.hidden = true
+  instance.syncVisibility()
+  assert.equal(timers.size, 0)
+  assert.equal(calls, 1)
+  document.hidden = false
+  instance.actionLoading = false
+  api.getDetail = async () => { throw new Error('offline') }
+  await instance.checkRuntime()
+  assert.equal(instance.runtimeCheckFailed, true)
+  assert.equal(instance.strategy.status, 'stopped')
+  api.getDetail = async () => ({ data: instance.strategy })
+  await instance.checkRuntime()
+  assert.equal(instance.runtimeCheckFailed, false)
+})
 
 test('grid polling synchronization and watchers return the refresh promise', async () => {
   const { instance, options } = page(async () => response())

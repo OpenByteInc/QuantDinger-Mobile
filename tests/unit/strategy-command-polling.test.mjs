@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { waitForStrategyCommand } from '../../src/utils/strategyCommandPolling.js'
+import { strategyStopPending, waitForStrategyCommand } from '../../src/utils/strategyCommandPolling.js'
+
+test('a stopped detail with an active lease still needs a final refresh', async () => {
+  const snapshots = [{ runtime_command_active: true }, { runtime_lease_active: true }, {}]
+  let calls = 0
+  const response = await waitForStrategyCommand(
+    async () => ({ data: { status: 'stopped', runtime_health: snapshots[calls++] } }),
+    { sleep: async () => {}, isPending: strategyStopPending }
+  )
+  assert.equal(calls, 3)
+  assert.deepEqual(response.data.runtime_health, {})
+})
 
 test('stop command polling resolves only after worker confirmation', async () => {
   const responses = [

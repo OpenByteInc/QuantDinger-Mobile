@@ -11,25 +11,25 @@
 :deep(.van-nav-bar::after) { display: none; }
 :deep(.van-nav-bar__title) { font-size: 16px; font-weight: 600; }
 .loading { margin-top: 80px; color: var(--text-2); }
-.detail-page .hero { margin: 0 var(--page-gutter); padding: 24px 0 20px; border: 0; border-bottom: 1px solid var(--hairline); background: transparent; }
-.hero-main { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.detail-page .hero { margin: 12px var(--page-gutter) 0; padding: 16px; }
+.hero-main { display: flex; align-items: flex-start; gap: 12px; }
 .hero-copy { min-width: 0; flex: 1; }
-.detail-page .hero-title { margin: 0 0 12px; color: var(--text); font: 600 22px/1.4 var(--font-sans); letter-spacing: normal; overflow-wrap: anywhere; }
-.hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--text-2); font-size: 12px; }
+.detail-page .hero-title { margin: 0 0 10px; color: var(--text); font: 650 20px/1.35 var(--font-sans); letter-spacing: -.015em; overflow-wrap: anywhere; }
+.hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--text-2); font-size: 12px; }
 .hero-meta :deep(.van-tag), .asset-meta { padding: 3px 6px; border: 0; border-radius: 4px; background: var(--surface-raised); color: var(--text-2); font-size: 11px; }
 .hero-meta :deep(.van-tag::after) { display: none; }
 .meta { display: inline-flex; align-items: center; gap: 4px; }
 .meta.rated { color: var(--market-rating); font-weight: 600; }
 .vip-free-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 4px; background: var(--accent-softer); color: var(--accent-ink); font-size: 11px; }
 .publisher-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; color: var(--text-2); font-size: 11px; line-height: 1.6; }
-.publisher-meta span { display: inline-flex; align-items: center; gap: 4px; overflow-wrap: anywhere; }
-.hero-score { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px; min-width: 60px; border: 1px solid color-mix(in srgb, var(--market-rating) 20%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--market-rating) 8%, transparent); }
+.publisher-meta span { display: inline-flex; min-width: 0; align-items: center; gap: 4px; overflow-wrap: anywhere; }
+.hero-score { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 6px; min-width: 54px; max-width: 30%; text-align: center; overflow-wrap: anywhere; border: 1px solid color-mix(in srgb, var(--market-rating) 20%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--market-rating) 8%, transparent); }
 .hero-score span { color: var(--text-2); font-size: 11px; }
-.hero-score strong { color: var(--market-rating); font-size: 28px; font-weight: 600; line-height: 1.1; }
-.hero-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 20px; padding: 16px; border-radius: 10px; background: var(--bg-elevated-2); }
-.hero-kpi { min-width: 0; }
+.hero-score strong { color: var(--market-rating); font-size: 24px; font-weight: 600; line-height: 1.1; }
+.hero-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; padding: 12px; border-radius: 8px; background: var(--bg-elevated-2); }
+.hero-kpi { min-width: 0; overflow-wrap: anywhere; }
 .hero-kpi span { display: block; color: var(--text-2); font-size: 12px; line-height: 1.5; }
-.hero-kpi strong { display: block; margin-top: 4px; color: var(--text); font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.hero-kpi strong { display: block; margin-top: 4px; color: var(--text); font-size: clamp(15px, 4.4vw, 18px); font-weight: 600; overflow-wrap: anywhere; }
 .hero-kpi .up, .perf-item .value.up, .curve-head .up { color: var(--up); }
 .hero-kpi .down, .perf-item .value.down, .curve-head .down { color: var(--down); }
 .hero-kpi .risk, .perf-item .value.risk { color: var(--text); }
@@ -115,7 +115,7 @@
   :deep(.van-nav-bar--fixed), .footer-bar { left: 0; right: 0; width: min(100%, 520px); margin-inline: auto; }
 }
 @media (max-width: 359px) {
-  .detail-page .hero-title { font-size: 20px; }
-  .hero-kpis { gap: 8px; padding: 12px; }
-  .hero-kpi strong { font-size: 16px; }
+  .detail-page .hero { padding: 12px; }
+  .detail-page .hero-title { font-size: 18px; }
+  .hero-kpis { gap: 6px; padding: 10px; }
 }

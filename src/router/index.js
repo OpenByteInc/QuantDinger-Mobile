@@ -1,10 +1,16 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { assetStart } from '@/utils/assetStart'
 import { useUserStore } from '@/stores'
 import { t } from '@/locales'
 
 const routes = [
   {
     path: '/',
+    redirect: assetStart
+  },
+  {
+    path: '/portfolio',
+    name: 'Portfolio',
     redirect: '/market'
   },
   {
@@ -68,8 +74,8 @@ const routes = [
   {
     path: '/market',
     name: 'Market',
-    component: () => import('@/views/v2/StrategyHub.vue'),
-    meta: { titleKey: 'market.title' }
+    component: () => import('@/views/asset-overview/index.vue'),
+    meta: { titleKey: 'v2.nav.strategy' }
   },
   {
     path: '/market/all',
@@ -193,7 +199,7 @@ const routes = [
   },
   {
     path: '/assets',
-    redirect: '/ai'
+    redirect: '/market'
   },
   {
     path: '/:pathMatch(.*)*',
@@ -214,7 +220,7 @@ router.beforeEach((to, from, next) => {
   const userStore = useUserStore()
   if (to.name === 'Login' && userStore.isLoggedIn) {
     const redirect = String(to.query.redirect || '')
-    next(redirect.startsWith('/') && !redirect.startsWith('//') && redirect !== '/login' ? redirect : '/market')
+    next(redirect.startsWith('/') && !redirect.startsWith('//') && redirect !== '/login' ? redirect : assetStart())
     return
   }
   if (!to.meta.public && !userStore.isLoggedIn) {

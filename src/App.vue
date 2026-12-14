@@ -2,8 +2,9 @@
   <div class="app-container" :class="{ 'ivory-shell': isIvoryShell, 'home-workspace': route.path === '/market' }" :style="!showBottomNav ? {'--shell-tabbar-height':'var(--safe-area-bottom)'} : undefined">
     <main ref="main" class="app-main" :class="{ 'with-bottom-nav': showBottomNav }">
       <router-view v-slot="{ Component }">
-        <keep-alive :include="['StrategyHubV2', 'LiveOverviewV2', 'AiResearchV2', 'ProfileV2', 'IndicatorChart']">
-          <component :is="Component" />
+        <component v-if="route.meta.public" :is="Component" />
+        <keep-alive v-else-if="userStore.isLoggedIn" :key="userStore.sessionRevision" :include="['LiveOverviewV2', 'AiResearchV2', 'ProfileV2', 'IndicatorChart']">
+          <component :is="Component" :key="route.name === 'StrategyDetail' ? route.path : undefined" />
         </keep-alive>
       </router-view>
     </main>
@@ -31,17 +32,22 @@
 import { computed, ref, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useNotificationStore, useSettingsStore } from '@/stores'
+import { useNotificationStore, useSettingsStore, useUserStore } from '@/stores'
 import ShellNavIcon from '@/components/ShellNavIcon.vue'
 
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 const notificationStore = useNotificationStore()
+const userStore = useUserStore()
 const settingsStore = useSettingsStore()
 
-const main=ref(null)
-watch(()=>route.fullPath,async()=>{await nextTick();main.value?.scrollTo({top:0})})
+const main = ref(null)
+watch(() => route.fullPath, async (_, previous) => {
+  if (route.path === '/market' && previous.split('?')[0] === route.path) return
+  await nextTick()
+  main.value?.scrollTo({ top: 0 })
+})
 const unreadCount = computed(() => notificationStore.unreadCount)
 const showBottomNav = computed(() => !route.meta.public && ['/market','/trading','/ai','/indicators/chart','/profile'].includes(route.path))
 const isIvoryShell = computed(() => !route.meta.public)
@@ -65,14 +71,17 @@ const tabs = computed(() => [
 const isActive = (item) => {
   const current = route.path
   if (item.key === 'indicator') return current === '/indicators/chart'
-  if (item.key === 'live') return current === '/trading' || current.startsWith('/trading/strategy/')
+  if (item.key === 'live') return current === '/trading' || current.startsWith('/trading/') || current === '/market/all' || current.startsWith('/market/indicator/')
   if (item.key === 'profile') return current === '/profile' || current.startsWith('/profile/')
-  if (item.key === 'strategy') return current === '/market' || current.startsWith('/market/') || current.startsWith('/trading/create')
+  if (item.key === 'strategy') return current === '/market'
   return current === item.path
 }
 
 const goTab = (item) => {
-  if (route.path === item.path) return
+  if (route.path === item.path) {
+    if (item.path === '/market' || item.path === '/trading') main.value?.scrollTo({ top: 0 })
+    return
+  }
   router.push(item.path)
 }
 </script>
@@ -100,6 +109,7 @@ const goTab = (item) => {
 
 .app-main.with-bottom-nav {
   padding-bottom: var(--shell-tabbar-height);
+  scroll-padding-bottom: calc(var(--shell-tabbar-height) + 12px);
 }
 
 .app-container:has(.terminal-page.expanded) .shell-tabbar { display: none; }
@@ -144,6 +154,8 @@ const goTab = (item) => {
   border-radius: 0;
 }
 
+.shell-tab > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 370px) { .shell-tab > span:last-child { font-size: 10px; } }
 .shell-tab.active { color: var(--v2-brand-strong); }
 .shell-tab.active .tab-icon { color: var(--v2-brand-strong); }
 .tab-icon small {
@@ -212,7 +224,9 @@ const goTab = (item) => {
   background: var(--bg);
 }
 
-.app-container.ivory-shell .app-main { scrollbar-gutter: stable both-edges; }
+@media (min-width: 560px) {
+  .app-container.ivory-shell .app-main { scrollbar-gutter: stable both-edges; }
+}
 
 .app-container.ivory-shell {
   --v2-bg: var(--bg);

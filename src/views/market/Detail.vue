@@ -26,16 +26,16 @@
               </span>
               <span class="meta asset-meta">{{ assetLabel }}</span>
             </div>
-            <div class="publisher-meta">
-              <span><van-icon name="manager-o" /> {{ authorName }}</span>
-              <span><van-icon name="clock-o" /> {{ $t('market.published_at') }} {{ formatDate(indicator.created_at) || '-' }}</span>
-              <span><van-icon name="eye-o" /> {{ $t('market.views') }} {{ indicator.view_count || 0 }}</span>
-            </div>
           </div>
           <div v-if="isStrategyAsset" class="hero-score">
             <strong>{{ formatScore(performance?.score || indicator.score) }}</strong>
             <span>{{ $t('market.score_short') }}</span>
           </div>
+        </div>
+        <div class="publisher-meta">
+          <span><van-icon name="manager-o" /> {{ authorName }}</span>
+          <span><van-icon name="clock-o" /> {{ $t('market.published_at') }} {{ formatDate(indicator.created_at) || '-' }}</span>
+          <span><van-icon name="eye-o" /> {{ $t('market.views') }} {{ indicator.view_count || 0 }}</span>
         </div>
         <div v-if="isStrategyAsset" class="hero-kpis">
           <div v-for="metric in headlineMetrics" :key="metric.key" class="hero-kpi">

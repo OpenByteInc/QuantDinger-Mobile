@@ -214,3 +214,41 @@
 .account-page.login-logs-page .log-card { padding: 16px; }
 .account-page.login-logs-page :is(.lab,.time) { font-size: 12px; }
 .account-page.login-logs-page .val { font-size: 13px; }
+
+.ivory-shell .account-page.account-page {
+  background: var(--v2-bg);
+  --van-cell-group-inset-radius: var(--panel-radius);
+  --van-cell-group-inset-padding: 0 var(--page-gutter);
+}
+.ivory-shell .account-page.account-page :is(.van-cell-group--inset, .balance-card, .list-card, .form-card,
+  .status-card, .feature-card, .log-card, .invite-card, .reward-summary, .signup-card, .card, .notification-list,
+  .account-heading, .metric-grid) {
+  background: var(--v2-surface);
+  border: 1px solid var(--panel-line);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+}
+.ivory-shell .account-page.account-page :is(.list-card, .notification-list) { padding-inline: 14px; }
+.ivory-shell .account-page .notification-item:last-child { border-bottom: 0; }
+.ivory-shell .account-page.security-page .form-card { padding: 4px 14px; }
+.ivory-shell .account-page.page .list .card { padding: 14px; margin-block: 10px; }
+.ivory-shell .account-page.account-detail :is(.account-heading, .metric-grid) { padding: 12px; }
+.ivory-shell .account-page.credits-page .balance-card { margin-block: 12px 16px; }
+.ivory-shell .account-page.credits-page .balance-value { color: var(--accent-ink); letter-spacing: -.025em; font-size: 30px; line-height: 1.25; }
+.ivory-shell .account-page :is(.section-title, .status-title, .card-title, .row-title, .section-heading) { font-weight: 620; }
+.ivory-shell .account-page :is(.card-icon, .status-icon, .feature-icon, .section-icon) {
+  background: var(--panel-tint);
+  color: var(--v2-brand-strong);
+  border-radius: 8px;
+}
+.ivory-shell .account-page .plain-tabs button.active { color: var(--v2-brand-strong); }
+.ivory-shell .account-page :is(.language-section, .mode-section, .theme-section) { margin-top: 16px; }
+.ivory-shell .account-page .settings-section h2 { font-size: 14px; color: var(--v2-text); margin-bottom: 10px; }
+.ivory-shell .account-page .theme-option:not(.active) { background: var(--v2-surface); }
+.ivory-shell .account-page .van-cell__left-icon { color: var(--v2-brand-strong); }
+.ivory-shell .account-page .van-cell__right-icon { color: var(--v2-soft); }
+
+.ivory-shell .credential-form-page .section-heading .section-icon { color: white; background: var(--glyph-blue); }
+.ivory-shell .credential-form-page .section-heading .section-icon.violet { background: var(--glyph-violet); }
+.ivory-shell .credential-form-page .section-heading .section-icon.amber { background: var(--glyph-amber); }
+.ivory-shell .about-page .cell-icon { color: var(--v2-brand-strong); }

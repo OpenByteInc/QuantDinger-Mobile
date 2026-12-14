@@ -18,7 +18,10 @@
         <div class="review-prompts"><button v-for="key in prompts" :key="key" type="button" @click="usePrompt(key)">{{ $t('reviewChat.prompt.' + key) }}<van-icon name="arrow" /></button></div>
       </div>
       <article v-for="(message, index) in messages" :key="index" :class="['review-message', message.role]">
-        <div class="review-role">{{ $t(message.role === 'user' ? 'reviewChat.you' : 'reviewChat.title') }}</div>
+        <div class="review-role">
+          {{ $t(message.role === 'user' ? 'reviewChat.you' : 'reviewChat.title') }}
+          <span v-if="message.role === 'assistant'">{{ reviewPeriodLabel(message) }}</span>
+        </div>
         <p v-if="message.role === 'user'" class="review-question">{{ message.content }}</p>
         <template v-else>
           <div v-if="message.content" class="review-answer">
@@ -91,6 +94,16 @@ export default {
     markdown(text) { return renderMobileMarkdown(reviewAnswer(text).text).map(block => block.type === 'html' ? { ...block, html: highlightReviewValues(block.html) } : block) },
     highlightText(text) { return highlightReviewValues(escapeMarkdownHtml(reviewAnswer(text).text)) },
     references: reviewReferences,
+    reviewPeriodLabel(message) {
+      if (message.role !== 'assistant') return ''
+      const window = message.context?.window
+      const elapsed = window?.start != null && window?.end != null ? window.end - window.start : 0
+      const days = elapsed > 0 ? elapsed / 86400 : Number(message.lookback_days)
+      const period = Number.isInteger(days) && days > 0 && days <= 365 ? this.$t('reviewChat.days', { days }) : ''
+      const timestamp = message.created_at ?? window?.end
+      const time = timestamp != null ? this.formatTime(timestamp) : ''
+      return [period, time].filter(Boolean).join(' · ')
+    },
     gapLabel(gap) { const key = 'strategyReviewV2.gap.' + gap; return this.$te(key) ? this.$t(key) : gap },
     formatTime(value) { if (value == null) return '—'; const date = new Date(typeof value === 'number' ? value * 1000 : value); return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString(this.$i18n.locale) },
     usePrompt(key) { this.draft = this.$t('reviewChat.prompt.' + key); this.$nextTick(() => this.$refs.input?.focus()) },
@@ -125,7 +138,7 @@ export default {
         this.historyId = report.history_id || id
         this.unsaved = false
         this.lookbackDays = String(report.lookback_days || 30)
-        this.messages = Array.isArray(report.conversation) ? report.conversation : [{ role: 'assistant', content: [report.ai?.summary, ...(report.ai?.issues || []).map(item => [item.interpretation, item.proposed_change, item.tradeoff].filter(Boolean).join('\n\n'))].filter(Boolean).join('\n\n'), ai_usage: report.ai_usage }]
+        this.messages = Array.isArray(report.conversation) && report.conversation.length ? report.conversation : [{ role: 'assistant', lookback_days: report.lookback_days, created_at: report.generated_at, content: [report.ai?.summary, ...(report.ai?.issues || []).map(item => [item.interpretation, item.proposed_change, item.tradeoff].filter(Boolean).join('\n\n'))].filter(Boolean).join('\n\n'), ai_usage: report.ai_usage }]
         this.draft = ''
       } catch { if (seq === this.sequence) this.error = 'reviewChat.historyFailed' }
       finally { if (seq === this.sequence) this.historyLoading = false }

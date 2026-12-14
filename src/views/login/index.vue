@@ -465,6 +465,7 @@
 </template>
 
 <script>
+import { assetStart } from '@/utils/assetStart'
 import { showToast } from 'vant'
 import { Capacitor } from '@capacitor/core'
 import { Browser } from '@capacitor/browser'
@@ -1116,7 +1117,7 @@ export default {
           console.warn('Failed to get user info:', e)
         }
       }
-      const redirect = this.$route.query.redirect || '/ai'
+      const redirect = this.$route.query.redirect || assetStart()
       this.$router.replace(redirect)
     },
 

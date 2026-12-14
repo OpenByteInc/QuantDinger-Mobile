@@ -125,3 +125,63 @@ button { font-family: inherit; }
 .ivory-shell .van-popup--bottom {
   border-radius: 16px 16px 0 0;
 }
+
+/* Shared surfaces for full pages and read-only summaries. */
+.ivory-shell {
+  --glyph-blue: linear-gradient(145deg, #58bcff, #316ef1);
+  --glyph-aqua: linear-gradient(145deg, #28d7b0, #0096aa);
+  --glyph-amber: linear-gradient(145deg, #ffbf49, #f57927);
+  --glyph-violet: linear-gradient(145deg, #b793ff, #7449ea);
+  --glyph-slate: linear-gradient(145deg, #96a7bd, #516581);
+  --panel-radius: 12px;
+  --control-radius: 7px;
+  --panel-line: color-mix(in srgb, var(--v2-line) 72%, transparent);
+  --panel-shadow: 0 2px 6px rgb(20 47 81 / 2%);
+  --panel-tint: color-mix(in srgb, var(--v2-brand) 9%, var(--v2-surface));
+}
+.ivory-shell .app-main :is(.live-page, .research-shell, .running-create-page, .running-detail-page,
+  .market-page, .detail-page, .professional-report-page, .history-page, .login-page) {
+  background: var(--v2-bg);
+}
+.ivory-shell .app-main :is(.strategy-row, .indicator-row, .spotlight-card, .portfolio-section,
+  .live-page .positions, .history-page .history-item, .detail-page .hero, .detail-page .content-card,
+  .running-create-page .source-card, .runtime-source-card, .risk-summary-card, .trigger-card,
+  .auth-panel) {
+  background: var(--v2-surface);
+  border: 1px solid var(--panel-line);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+}
+.ivory-shell .app-main :is(.live-page, .market-page, .history-page, .running-detail-page, .account-page) {
+  font-variant-numeric: tabular-nums;
+}
+.ivory-shell .app-main .van-nav-bar__title { font-weight: 650; letter-spacing: -.01em; }
+.ivory-shell .app-main .van-nav-bar .van-nav-bar__arrow { color: var(--v2-brand-strong); }
+.ivory-shell .van-tabs__line { border-radius: 2px; }
+.ivory-shell .app-main .van-empty__description { line-height: 1.55; color: var(--v2-muted); text-align: center; }
+.ivory-shell .app-main :is(.history-page .history-item, .detail-page .content-card) { padding: 14px; }
+.ivory-shell .professional-report-page .report-wrap {
+  padding: 14px;
+  margin: 12px var(--page-gutter);
+  border-radius: var(--panel-radius);
+  background: var(--v2-surface);
+  overflow-wrap: anywhere;
+}
+.ivory-shell .app-main .market-page .asset-tab.active { color: var(--v2-brand-strong) !important; }
+.ivory-shell .market-page .asset-tab.active::after { background: var(--v2-brand); }
+.ivory-shell .market-page :is(.strategy-title-line, .indicator-row-title) { font-weight: 650; }
+.ivory-shell .app-main .running-create-page .section {
+  padding: 14px;
+  border: 1px solid var(--panel-line);
+  border-radius: var(--panel-radius);
+  background: var(--v2-surface);
+}
+.ivory-shell .running-create-page .section-index {
+  color: var(--v2-brand-strong);
+  background: var(--panel-tint);
+  border-radius: 6px;
+}
+.ivory-shell .app-main .login-shell .input-wrapper { background: var(--v2-surface-2); border-radius: var(--control-radius); }
+.ivory-shell .login-page .login-shell .submit-btn { border-radius: 9px; }
+.ivory-shell .login-page .login-shell .submit-btn:enabled { box-shadow: 0 3px 10px color-mix(in srgb, var(--action-color) 16%, transparent); }
+.ivory-shell .app-main :focus-visible { outline: 2px solid var(--v2-brand-strong); outline-offset: 2px; }

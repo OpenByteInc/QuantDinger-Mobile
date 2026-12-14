@@ -1,4 +1,17 @@
 const zhCN = {
+  runtimeChanged: '策略状态已变化，操作未执行。请核对最新状态后重试。',
+  confirmVirtualSettlement: '是否结算该策略的全部虚拟持仓？只会更新系统内的虚拟账户，不会向交易所或券商发送订单。',
+  staleQuote: '行情未及时更新，请检查行情连接。',
+  marketData: {
+    region_restricted: '行情服务在当前地区不可用。',
+    proxy_failure: '行情代理连接失败。',
+    symbol_not_found: '当前市场找不到该交易对。',
+    rate_limited: '行情请求过于频繁，请稍后重试。',
+    incomplete_market_data: 'K 线数据暂时不完整。',
+    exchange_unavailable: '暂时无法连接交易所行情服务。',
+    unsupported_timeframe: '交易所不支持该 K 线周期。',
+    no_market_data: '暂时没有可用行情。'
+  },
   accountAdjustment: '模拟账户调整',
   badDebt: '模拟穿仓余额调整',
   accountAdjustmentHint: '强平后将模拟账户负余额归零，不属于交易盈利。',
@@ -39,7 +52,7 @@ const zhCN = {
   virtualBasis: '按信号模拟成交与盈亏',
   spot: '现货',
   perpetual: '永续',
-  tabOverview: '实盘概览',
+  tabOverview: '运行概览',
   tabVirtualOrders: '虚拟挂单',
   tabGridOrders: '交易所挂单',
   tabTrades: '交易记录',
@@ -129,6 +142,19 @@ const zhCN = {
 }
 
 const enUS = {
+  runtimeChanged: 'The strategy changed. No action was taken. Review its current status and try again.',
+  confirmVirtualSettlement: 'Settle all virtual positions for this strategy? Only the built-in virtual account will change. No orders will be sent to an exchange or broker.',
+  staleQuote: 'Price data was out of date. Check the market data connection.',
+  marketData: {
+    region_restricted: 'Market data is unavailable in your region.',
+    proxy_failure: 'The market data proxy could not connect.',
+    symbol_not_found: 'Trading pair not found in this market.',
+    rate_limited: 'Too many market data requests. Try again later.',
+    incomplete_market_data: 'Candle data is incomplete.',
+    exchange_unavailable: 'The exchange market data service is temporarily unavailable.',
+    unsupported_timeframe: 'The exchange does not support this candle interval.',
+    no_market_data: 'No market data is currently available.'
+  },
   accountAdjustment: 'Simulated account adjustment',
   badDebt: 'Simulated deficit adjustment',
   accountAdjustmentHint: 'Resets a negative simulated balance to zero after liquidation. This is not trading profit.',
@@ -140,14 +166,40 @@ const enUS = {
 }
 
 const zhTW = { ...zhCN,
+  runtimeChanged: '策略狀態已變更，操作未執行。請核對最新狀態後重試。',
+  confirmVirtualSettlement: '要結算此策略的全部虛擬持倉嗎？只會更新系統內的虛擬帳戶，不會向交易所或券商傳送訂單。',
+  staleQuote: '行情未及時更新，請檢查行情連線。',
+  marketData: {
+    region_restricted: '行情服務在目前地區無法使用。',
+    proxy_failure: '行情代理連線失敗。',
+    symbol_not_found: '目前市場找不到此交易對。',
+    rate_limited: '行情請求過於頻繁，請稍後再試。',
+    incomplete_market_data: 'K 線資料暫時不完整。',
+    exchange_unavailable: '暫時無法連線至交易所行情服務。',
+    unsupported_timeframe: '交易所不支援此 K 線週期。',
+    no_market_data: '暫時沒有可用行情。'
+  },
   accountAdjustment: '模擬帳戶調整',
   badDebt: '模擬穿倉餘額調整',
   accountAdjustmentHint: '強平後將模擬帳戶負餘額歸零，不屬於交易獲利。',
   reasonLiquidation: '強制平倉',
   recordCount: '{count} 條記錄',
   fillCount: '分 {count} 筆成交 · 查看明細',
-  partialFill: '分批成交', title: '策略運行詳情', financialOverview: '資金與風險', performanceOverview: '運行表現', tabOverview: '實盤概覽', tabTrades: '交易記錄', tabReview: 'AI 復盤', stopAndClose: '暫停並平倉', currentEquity: '目前淨值', cumulativeNetPnl: '累計淨收益', exitReason: '退出原因', reasonStopLoss: '停損', reasonTakeProfit: '停利', reasonTrailingStop: '移動停損', reasonTimeLimit: '持倉到期', reasonSignal: '策略訊號' }
+  partialFill: '分批成交', title: '策略運行詳情', financialOverview: '資金與風險', performanceOverview: '運行表現', tabOverview: '運行概覽', tabTrades: '交易記錄', tabReview: 'AI 復盤', stopAndClose: '暫停並平倉', currentEquity: '目前淨值', cumulativeNetPnl: '累計淨收益', exitReason: '退出原因', reasonStopLoss: '停損', reasonTakeProfit: '停利', reasonTrailingStop: '移動停損', reasonTimeLimit: '持倉到期', reasonSignal: '策略訊號' }
 const jaJP = { ...enUS,
+  runtimeChanged: 'ストラテジーの状態が変わったため、操作を実行しませんでした。最新の状態を確認して再試行してください。',
+  confirmVirtualSettlement: 'この戦略のすべての仮想ポジションを決済しますか？システム内の仮想口座のみが更新され、取引所や証券会社に注文は送信されません。',
+  staleQuote: '価格が更新されませんでした。相場データの接続を確認してください。',
+  marketData: {
+    region_restricted: 'この地域では相場データを利用できません。',
+    proxy_failure: '相場データのプロキシ接続に失敗しました。',
+    symbol_not_found: 'この市場で取引ペアが見つかりません。',
+    rate_limited: '相場データのリクエストが多すぎます。しばらくしてから再試行してください。',
+    incomplete_market_data: 'ローソク足データが不足しています。',
+    exchange_unavailable: '現在、取引所の相場データに接続できません。',
+    unsupported_timeframe: '取引所はこのローソク足の時間軸に対応していません。',
+    no_market_data: '現在、利用できる相場データはありません。'
+  },
   accountAdjustment: 'シミュレーション口座調整',
   badDebt: 'シミュレーション不足残高調整',
   accountAdjustmentHint: '強制決済後のシミュレーション口座のマイナス残高をゼロに戻します。取引利益ではありません。',
@@ -156,6 +208,19 @@ const jaJP = { ...enUS,
   fillCount: '{count} 回の約定 · 詳細を表示',
   partialFill: '分割約定', title: 'ストラテジー運用詳細', financialOverview: '資金とリスク', performanceOverview: '運用実績', tabOverview: '運用概要', tabTrades: '取引履歴', tabReview: 'AIレビュー', currentPositions: '現在のポジション', equityCurve: '資産曲線', pauseOnly: '一時停止', stopAndClose: '停止して決済', exitReason: '決済理由', reasonStopLoss: '損切り', reasonTakeProfit: '利確', reasonTrailingStop: 'トレーリングストップ', reasonTimeLimit: '保有期限', reasonSignal: '戦略シグナル' }
 const koKR = { ...enUS,
+  runtimeChanged: '전략 상태가 변경되어 작업을 실행하지 않았습니다. 최신 상태를 확인하고 다시 시도하세요.',
+  confirmVirtualSettlement: '이 전략의 가상 포지션을 모두 청산할까요? 시스템 내 가상 계좌만 업데이트되며 거래소나 증권사로 주문이 전송되지 않습니다.',
+  staleQuote: '가격이 제때 갱신되지 않았습니다. 시세 데이터 연결을 확인하세요.',
+  marketData: {
+    region_restricted: '현재 지역에서는 시세 서비스를 이용할 수 없습니다.',
+    proxy_failure: '시세 프록시 연결에 실패했습니다.',
+    symbol_not_found: '이 시장에서 거래 쌍을 찾을 수 없습니다.',
+    rate_limited: '시세 요청이 너무 많습니다. 잠시 후 다시 시도하세요.',
+    incomplete_market_data: '캔들 데이터가 불완전합니다.',
+    exchange_unavailable: '현재 거래소 시세 서비스에 연결할 수 없습니다.',
+    unsupported_timeframe: '거래소에서 이 캔들 주기를 지원하지 않습니다.',
+    no_market_data: '현재 사용 가능한 시세가 없습니다.'
+  },
   accountAdjustment: '모의 계좌 조정',
   badDebt: '모의 마이너스 잔액 조정',
   accountAdjustmentHint: '강제 청산 후 모의 계좌의 마이너스 잔액을 0으로 조정합니다. 거래 수익이 아닙니다.',

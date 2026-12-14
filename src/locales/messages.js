@@ -1,3 +1,4 @@
+import { assetLabels } from './asset-overview.js'
 import dingerMessages from './dinger-chart.js'
 import manualOrderMessages from './manual-order.js'
 import creditTopup from './credit-topup.js'
@@ -92,6 +93,7 @@ const buildLocale = (base, locale) => {
   result = mergeLocale(result, expandKeys(mobileParity[locale]))
   result = mergeLocale(result, expandKeys(strategyLaunch[locale]))
   return mergeLocale(result, {
+    assetHome: assetLabels(locale),
     v2: { profile: { pointsMember: creditTopup[locale].pageTitle } },
     profile: {
       credits_recharge: creditTopup[locale].pageTitle,

@@ -124,6 +124,11 @@ async function startApp () {
     clearTimeout(timer)
   }
   app.use(router)
+  window.addEventListener('storage', event => {
+    if (event.storageArea === localStorage && (event.key === 'token' || event.key === null)) {
+      window.location.reload()
+    }
+  })
   app.mount('#app')
   await router.isReady()
   await initCapacitor()
