@@ -1,14 +1,18 @@
 import { createPinia, defineStore } from 'pinia'
+import { DEFAULT_THEME } from '@/config'
 import { initialLocale, setLocale as applyLocale } from '@/locales'
 import { accentForeground, normalizeThemeColor, themeContrastColors, THEME_COLOR_STORAGE_KEY } from '@/utils/themeColors'
 
 export const pinia = createPinia()
 
-const normalizeTheme = (theme) => (theme === 'dark' ? 'dark' : 'light')
+const normalizeTheme = (theme) => (theme === 'light' || theme === 'dark' ? theme : DEFAULT_THEME)
 
 const readInitialTheme = () => {
-  if (typeof window === 'undefined') return 'light'
-  return normalizeTheme(window.localStorage.getItem('theme'))
+  try {
+    return normalizeTheme(window.localStorage.getItem('theme'))
+  } catch {
+    return DEFAULT_THEME
+  }
 }
 
 const applyTheme = (theme) => {
@@ -17,7 +21,13 @@ const applyTheme = (theme) => {
     document.documentElement.dataset.theme = nextTheme
     document.documentElement.style.colorScheme = nextTheme
   }
-  if (typeof window !== 'undefined') window.localStorage.setItem('theme', nextTheme)
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem('theme', nextTheme)
+    } catch {
+      // Keep the in-memory theme when storage is unavailable.
+    }
+  }
   return nextTheme
 }
 

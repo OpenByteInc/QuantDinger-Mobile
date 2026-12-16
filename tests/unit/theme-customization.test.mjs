@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { accentForeground, contrastRatio, normalizeThemeColor, themeContrastColors, THEME_COLORS } from '../../src/utils/themeColors.js'
 import homeDesign from '../../src/locales/home-design.js'
+import { DEFAULT_THEME } from '../../src/config/index.js'
 
 const read = (path) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8')
 
@@ -20,10 +21,15 @@ test('all theme presets keep filled controls and accent labels readable', () => 
   }
 })
 
+test('first visits use dark mode and daybreak blue without replacing saved accents', () => {
+  assert.equal(DEFAULT_THEME, 'dark')
+  assert.equal(normalizeThemeColor(), '#1890FF')
+  assert.equal(normalizeThemeColor('invalid'), '#1890FF')
+  assert.equal(normalizeThemeColor(' #2f54eb '), '#2F54EB')
+})
+
 test('desktop color presets have localized names and readable controls', () => {
   assert.deepEqual(THEME_COLORS.map(({ color }) => color), ['#F5222D', '#FA541C', '#FAAD14', '#13C2C2', '#52C41A', '#1890FF', '#2F54EB', '#722ED1'])
-  assert.equal(normalizeThemeColor(' #2f54eb '), '#2F54EB')
-  assert.equal(normalizeThemeColor('invalid'), '#2F54EB')
   assert.equal(accentForeground('#13C2C2'), '#000000')
   assert.equal(accentForeground('#2F54EB'), '#FFFFFF')
   for (const locale of Object.values(homeDesign)) {

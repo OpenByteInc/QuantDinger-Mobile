@@ -10,8 +10,7 @@ export const THEME_COLORS = [
 ]
 
 export const THEME_COLOR_STORAGE_KEY = 'qd-ui-primary-color'
-// Keep the mobile default aligned with the desktop QuantDinger VI.
-const DEFAULT_COLOR = THEME_COLORS.find(option => option.key === 'geekblue').color
+const DEFAULT_COLOR = THEME_COLORS.find(option => option.key === 'daybreak').color
 
 export function normalizeThemeColor(value) {
   const color = String(value || '').trim().toUpperCase()
