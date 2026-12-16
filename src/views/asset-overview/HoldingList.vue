@@ -37,6 +37,7 @@
           <div v-if="!aggregate && r.market !== 'Cash'"><dt>{{ tr(r.contract ? 'markPrice' : 'mark') }}</dt><dd>{{ fmt(r.mark,8) }} {{ r.mark != null ? r.currency : '' }}</dd></div>
           <div><dt>{{ tr(r.contract ? 'notional' : 'value') }}</dt><dd>{{ money(r.contract ? r.notional : r.value) }} {{ ccy }}</dd></div>
         </dl>
+        <small v-if="!aggregate && !hidden && r.market !== 'Cash'">{{ quoteInfo(r) }}</small>
         <div v-if="r.contract && r.notional == null">{{ tr(r.mark == null ? 'noMark' : 'noMultiplier') }}</div>
         <footer v-if="!aggregate">
           <template v-if="markets.slice(0,6).includes(r.market)">
@@ -60,7 +61,7 @@ import { markets } from './analytics.mjs'
 const props = defineProps({
   sections: Array, aggregate: Boolean, hidden: Boolean, ccy: String,
   tr: Function, label: Function, typeLabel: Function, typeColor: Function,
-  money: Function, fmt: Function, tint: Function
+  money: Function, fmt: Function, tint: Function, quoteInfo: Function
 })
 defineEmits(['action'])
 

@@ -208,7 +208,10 @@ function renderHoldings (rows, aggregate = false, hidden = false) {
   const vm = { hidden, ccy: 'USD', locale: 'en-US' }
   const labels = assetLabels(vm.locale)
   vm.fmt = methods.fmt.bind(vm)
+  vm.tr = key => labels[key]
+  vm.time = methods.time.bind(vm)
   const props = {
+    quoteInfo: methods.quoteInfo.bind(vm),
     ...vm, aggregate, sections: holdingSections(rows, aggregate),
     tr: key => labels[key], typeLabel: key => labels[key], typeColor: () => '', label: key => labels[key],
     money: methods.money.bind(vm), tint: methods.tint.bind(vm)
@@ -238,6 +241,14 @@ test('holding summaries show value, source and signed P&L, with actions in the d
   const privateHtml = await renderHoldings([row], false, true)
   assert.doesNotMatch(privateHtml, /100\.00|20\.00|25 USD|>Edit<|>Remove</)
   assert.match(privateHtml, /••••/)
+})
+
+test('quote provenance is visible only in unmasked holding details', async () => {
+  const priced = { ...row, markAt: 1766000000, markSource: 'example-feed', cached: true }
+  const html = await renderHoldings([priced])
+  assert.ok(html.includes(assetLabels('en-US').cached))
+  assert.match(html, /example-feed · [^<]+/)
+  assert.doesNotMatch(await renderHoldings([priced], false, true), /example-feed/)
 })
 
 test('a long holding source keeps its account suffix separate in the summary', async () => {
