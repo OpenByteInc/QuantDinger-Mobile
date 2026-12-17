@@ -363,8 +363,22 @@ test('tiny changes remain distinct from zero while masking and missing data are 
 test('collapsed balances count each affected account once, including partial and stale data', () => {
   const { methods, computed } = dashboardOptions()
   const accounts = [{ observed: 100 }, { stale: true, reason: 'syncFailed' }, { partial: true }, { marginMissing: true }]
-  assert.equal(computed.balanceIssues.call({ analysisAccounts: accounts, hasBalanceIssue: methods.hasBalanceIssue }), 3)
-  assert.equal(computed.balanceIssues.call({ analysisAccounts: [{ observed: 100, total: 0 }], hasBalanceIssue: methods.hasBalanceIssue }), 0)
+  const affected = analysisAccounts => computed.accountsWithIssues.call({ analysisAccounts, hasBalanceIssue: methods.hasBalanceIssue })
+  assert.deepEqual(affected(accounts), accounts.slice(1))
+  assert.deepEqual(affected([{ observed: 100, total: 0 }]), [])
+})
+
+test('balance warnings name one affected account, summarize several and respect masking', () => {
+  const { computed } = dashboardOptions()
+  const account = { name: 'Exchange', reason: 'syncFailed' }
+  const warning = (accountsWithIssues, hidden = false) => computed.balanceWarning.call({
+    accountsWithIssues, hidden, accountLabel: a => a.name, accountStatus: a => a.reason,
+    tr: (key, params) => params ? key + ' ' + params.count : key
+  })
+  assert.equal(warning([]), 'partialValue')
+  assert.equal(warning([account]), 'partialValue · Exchange · syncFailed')
+  assert.equal(warning([account, { partial: true }]), 'partialValue · balanceIssues 2')
+  assert.equal(warning([account], true), 'partialValue')
 })
 
 test('asset tab clicks switch in place while account shortcuts still scroll to the workspace', () => {

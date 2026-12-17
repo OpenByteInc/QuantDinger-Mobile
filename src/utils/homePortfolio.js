@@ -36,7 +36,7 @@ export function recordRunTrends(previous, groups, at) {
   const next = new Map()
   for (const group of groups) {
     if (!group.currency || !Number.isFinite(group.pnl)) continue
-    const signature = JSON.stringify([...group.members].sort())
+    const signature = JSON.stringify([...group.members].sort((a, b) => a.localeCompare(b)))
     const prior = previous.get(group.key)
     const last = prior?.points.at(-1)?.[0]
     const sameWindow = prior?.signature === signature && at >= last && at - last < 120

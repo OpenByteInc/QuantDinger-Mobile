@@ -195,7 +195,7 @@ const chartTypeActions=computed(()=>PRICE_CHART_TYPES.map(value=>({name:t(`indic
 const selectedChartTypeLabel=computed(()=>t(`indicator_chart.chart_type_${chartType.value}`))
 function selectChartType(item){chartTypeSheetOpen.value=false;chartType.value=normalizePriceChartType(item.value);localStorage.setItem('quantdinger.mobile.chartType',chartType.value)}
 const sourceOpen=ref(false);const sourceActions=computed(()=>['binance','gate','okx','bybit','bitget','htx'].flatMap(id=>['spot','swap'].map(type=>({name:EXCHANGE_BRANDS[id]?.name+' · '+t(type==='swap'?'chart_trade.swap':'chart_trade.spot'),exchangeId:id,marketType:type}))))
-function selectSource(item) {
+async function selectSource(item) {
   sourceOpen.value = false
   if (form.exchangeId === item.exchangeId && form.marketType === item.marketType) return
   form.exchangeId = item.exchangeId
@@ -203,9 +203,10 @@ function selectSource(item) {
   if (route.query.credential_id || route.query.exchange_id || route.query.market_type) {
     const query = { ...route.query, exchange_id: item.exchangeId, market_type: item.marketType }
     delete query.credential_id
-    router.replace({ query })
+    await Promise.all([router.replace({ query }), loadChart()])
+  } else {
+    await loadChart()
   }
-  loadChart()
 }
 const timeframes=['1m','3m','5m','15m','30m','1H','2H','4H','6H','8H','12H','1D','1W'];let request=0,paramsRequest=0,timer,layoutTimer,queuedChartLoad=false,queuedChartLoadSilent=true,activeChartRequestContext=''
 const mainPeriods = ['5m', '15m', '1H', '4H', '1D', '1W']
@@ -215,7 +216,7 @@ const otherPeriods = computed(() => timeframes.filter(time => !mainPeriods.inclu
 function selectPeriod ({ name }) {
   periodSheet.value = false
   form.timeframe = name
-  loadChart()
+  return loadChart()
 }
 const selectedIndicator=computed(()=>indicators.value.find(x=>Number(x.id)===form.indicatorId))
 const filteredIndicators=computed(()=>{const keyword=indicatorQuery.value.trim().toLowerCase();if(!keyword)return indicators.value;return indicators.value.filter(item=>`${item.name||''} ${item.description||''}`.toLowerCase().includes(keyword))})
@@ -347,7 +348,7 @@ onMounted(()=>{void bootstrap();document.addEventListener('visibilitychange',vis
 watch([expanded,chartCollapsed],resizeChartAfterActivation)
 watch(streamContext,startStream,{flush:'sync'})
 watch(selectedInstrumentId,(value,previous)=>{if(pageActive&&value&&value!==previous)loadChart(true)})
-watch(() => route.query, (query, previous) => {
+watch(() => route.query, async (query, previous) => {
   if (route.path !== '/indicators/chart') return
   let changed = false
   const fields = { symbol: 'symbol', market: 'market', timeframe: 'timeframe', exchange_id: 'exchangeId', market_type: 'marketType' }
@@ -359,8 +360,8 @@ watch(() => route.query, (query, previous) => {
     changed = true
   }
   const id = Number(query.indicator_id || query.local_copy_id || 0)
-  if (id && id !== form.indicatorId) selectIndicator({ indicatorId: id })
-  else if (changed) loadChart()
+  if (id && id !== form.indicatorId) await selectIndicator({ indicatorId: id })
+  else if (changed) await loadChart()
 })
 watch(indicatorSheetOpen,value=>{if(!value)indicatorQuery.value=''})
 </script>

@@ -37,7 +37,7 @@
           <button type="button" class="total-amount" :aria-label="tr('performance') + ' · ' + money(totals.total)" @click="jump('performance')">
             {{ !hidden && ccy === 'USD' && Number.isFinite(totals.total) ? '$' : '' }}{{ money(totals.total) }}
           </button>
-          <div v-if="totals.missing?.length || balanceIssues || summary.marginMissing" class="worth-warning">{{ balanceWarning }}</div>
+          <div v-if="totals.missing?.length || accountsWithIssues.length || summary.marginMissing" class="worth-warning">{{ balanceWarning }}</div>
           <div class="today-result">
             <span class="today-values">
               <span>{{ tr(todayChange ? 'today' : 'profit') }}</span>
@@ -172,7 +172,7 @@
                         <van-icon :name="balancesCollapsed ? 'arrow-down' : 'arrow-up'" aria-hidden="true" />
                       </span>
                     </span>
-                    <span v-if="balancesCollapsed && balanceIssues" class="balance-issues">{{ tr('balanceIssues', { count: balanceIssues }) }}</span>
+                    <span v-if="balancesCollapsed && accountsWithIssues.length" class="balance-issues">{{ tr('balanceIssues', { count: accountsWithIssues.length }) }}</span>
                   </button>
                 </h2>
                 <button type="button" class="link scope-link" @click="open('scope')">{{ tr('manageAccounts') }}</button>

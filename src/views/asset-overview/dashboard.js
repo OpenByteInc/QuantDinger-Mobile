@@ -80,7 +80,7 @@ export default {
     mixed () { return this.summaries.length > 1 },
     analysisAccounts () { return this.accounts.filter(a => !!a.paper === this.paper) },
     analysisHistory () { return this.paper ? paperSeries(this.state.paperHistory || [], this.snap.paperDays || []) : (this.state.history || []) },
-    balanceIssues () { return this.analysisAccounts.filter(this.hasBalanceIssue).length },
+    accountsWithIssues () { return this.analysisAccounts.filter(this.hasBalanceIssue) },
     journal () {
       return (this.state.events || []).filter(event => {
         if (!event.action && !['save', 'delete', 'import'].includes(event.op)) return false
@@ -107,11 +107,12 @@ export default {
       return [this.state.version, this.snap.at, Math.floor(this.now / 60)].join(':')
     },
     balanceWarning () {
-      if (this.hidden || !this.balanceIssues) return this.tr('partialValue')
-      const account = this.analysisAccounts.find(this.hasBalanceIssue)
-      const detail = this.balanceIssues === 1
+      const count = this.accountsWithIssues.length
+      if (this.hidden || !count) return this.tr('partialValue')
+      const [account] = this.accountsWithIssues
+      const detail = count === 1
         ? this.accountLabel(account) + ' · ' + this.tr(this.accountStatus(account))
-        : this.tr('balanceIssues', { count: this.balanceIssues })
+        : this.tr('balanceIssues', { count })
       return this.tr('partialValue') + ' · ' + detail
     },
     portfolios () { return [...new Set(this.positions.map(r => r.group).filter(Boolean))] },
