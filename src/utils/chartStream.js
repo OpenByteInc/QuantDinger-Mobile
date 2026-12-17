@@ -1,5 +1,14 @@
 const DURATIONS = { '1m':60000, '3m':180000, '5m':300000, '15m':900000, '30m':1800000, '1H':3600000, '2H':7200000, '4H':14400000, '6H':21600000, '8H':28800000, '12H':43200000, '1D':86400000, '1W':604800000 }
 
+export const CHART_EXCHANGES = ['binance', 'gate', 'okx', 'bybit', 'bitget', 'htx']
+
+export function cryptoSource(item, previous) {
+  const venues = [item.exchange_id, previous.exchangeId].map(value => String(value || '').toLowerCase())
+  const exchangeId = venues.find(value => CHART_EXCHANGES.includes(value)) || 'binance'
+  const marketType = [item.market_type, previous.marketType].find(value => ['swap', 'spot'].includes(value)) || 'swap'
+  return { exchangeId, marketType }
+}
+
 export function chartTimeframe(value) {
   const period = String(value ?? '').trim()
   return period.replace(/^(\d+)[hdw]$/, match => match.toUpperCase()) || '1H'

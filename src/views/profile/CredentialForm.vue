@@ -182,7 +182,8 @@
 
 <script>
 import ExchangeLogo from '@/components/ExchangeLogo.vue'
-import { showToast } from 'vant'
+import { showToast, showDialog } from 'vant'
+import { bindingText } from '@/utils/forthrightDesk'
 import { brokerApi, credentialsApi } from '@/api'
 import { useCredentialsStore } from '@/stores'
 import { EXCHANGE_BRANDS, EXCHANGE_OPTIONS, isDirectOpenApiBroker, isStockBroker as stockBroker } from '@/constants/exchanges'
@@ -450,11 +451,19 @@ export default {
       }
     },
 
+    async connectBroker() {
+      const result = await brokerApi.connect(this.form.exchange_id, this.credentialPayload())
+      if (this.isForthright) {
+        const message = bindingText(result.data, this.$t.bind(this))
+        if (message) await showDialog({ title: this.$t('brokerAccounts.forthright.restrictions'), message })
+      }
+    },
+
     async testConnection() {
       if (!this.validate()) return
       this.testing = true
       try {
-        if (this.isDirectBroker) await brokerApi.connect(this.form.exchange_id, this.credentialPayload())
+        if (this.isDirectBroker) await this.connectBroker()
         else await credentialsApi.test(this.credentialPayload())
         showToast({ message: this.$t(this.isDirectBroker ? 'broker_mobile.connectSuccess' : 'credentials.test_success'), type: 'success' })
       } catch (error) {
@@ -469,7 +478,7 @@ export default {
       if (!this.validate()) return
       this.saving = true
       try {
-        if (this.isDirectBroker) await brokerApi.connect(this.form.exchange_id, this.credentialPayload())
+        if (this.isDirectBroker) await this.connectBroker()
         else await credentialsApi.create(this.credentialPayload())
         showToast({ message: this.$t(this.isDirectBroker ? 'broker_mobile.connectSuccess' : 'credentials.saved'), type: 'success' })
         this.clearCredentialSecrets()

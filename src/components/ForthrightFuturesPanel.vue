@@ -7,6 +7,7 @@
       <van-button v-if="!accounts.length" size="small" @click="$router.push('/profile/credentials/new')">{{ $t('account_ui.connectAction') }}</van-button>
       <div class="field-label">{{ $t('brokerAccounts.forthright.contract') }}<button class="contract-picker" type="button" :disabled="busy || !credentialId" @click="pickerOpen=true"><span><strong>{{ contract || $t('brokerAccounts.forthright.contract') }}</strong><small>{{ selectedContract?.prodName || $t('brokerAccounts.forthright.contractHint') }}</small></span><van-loading v-if="busy" size="16"/><van-icon v-else name="arrow-down"/></button></div>
       <div v-if="selectedContract" class="contract-facts"><span>{{ selectedContract.marketCode }}</span><span>{{ $t('brokerAccounts.forthright.expiry') }} {{ selectedContract.lastTradeDate || selectedContract.expiryYmd }}</span><span v-if="selectedContract.price_tick">{{ $t('brokerAccounts.forthright.tickSize') }} {{ selectedContract.price_tick }} {{ priceUnit }}</span></div>
+      <ForthrightDepth v-if="credentialId && selectedContract" :credential-id="credentialId" market="Futures" :symbol="contract" />
       <AccountSyncStatus v-if="credentialId" scope="balance" :updated-at="balanceSyncedAt" :loading="balanceLoading" :failed="Boolean(balanceError)" />
       <div class="balance-strip" :aria-busy="balanceLoading"><div v-for="balance in accountSummary?.balances || []" :key="balance.currency || balance.ccy"><span>{{ $t('profile_detail.cash') }}</span><strong>{{ money(balance.cash) }} <small>{{ balance.currency || String(balance.ccy || '').replace(/^HK-/, '') }}</small></strong></div><div v-for="metric in ['available_funds','initial_margin','maintenance_margin']" :key="metric"><span>{{ $t('brokerAccounts.forthright.' + metric) }}</span><strong>{{ money(accountSummary?.[metric]) }} <small>{{ accountSummary?.currency }}</small></strong></div><button type="button" :disabled="balanceLoading || !credentialId" :aria-label="$t('common.refresh')" @click="loadBalance"><van-icon name="replay" /></button></div>
     </div>
@@ -23,6 +24,7 @@
 </template>
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import ForthrightDepth from '@/components/ForthrightDepth.vue'
 import AccountSyncStatus from './AccountSyncStatus.vue'
 import { startVisiblePolling } from '@/utils/visiblePolling'
 import { useRoute } from 'vue-router'

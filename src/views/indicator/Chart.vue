@@ -20,6 +20,7 @@
       </div>
       <div class="quote-overview">
         <div class="quote" :class="change > 0 ? 'up' : change < 0 ? 'down' : ''"><strong><RollingNumber :text="price(latestPrice)" :value="latestPrice" :context-key="streamContext"/></strong><span><RollingNumber :text="change===null?'—':`${change>0?'+':''}${change.toFixed(2)}%`" :value="change" :context-key="streamContext"/></span></div>
+        <small v-if="chartData?.chart_stream" class="chart-source" :class="{'is-streaming':brokerLive}">{{ t('brokerAccounts.forthright.depth.'+(brokerLive?'stream':'snapshot')) }}</small>
       </div>
       <div class="quote-details">
         <dl class="candle-facts"><div><dt :aria-label="t('chart_workspace.high')" :title="t('chart_workspace.high')"><van-icon name="arrow-up" aria-hidden="true"/></dt><dd>{{ price(latestCandle?.high) }}</dd></div><div><dt :aria-label="t('chart_workspace.low')" :title="t('chart_workspace.low')"><van-icon name="arrow-down" aria-hidden="true"/></dt><dd>{{ price(latestCandle?.low) }}</dd></div></dl>
@@ -92,7 +93,8 @@ import { computed, onMounted, onActivated, onDeactivated, onBeforeUnmount, react
 import { useI18n } from 'vue-i18n'
 import { useRoute,useRouter } from 'vue-router'
 import { EXCHANGE_BRANDS } from '@/constants/exchanges'
-import { indicatorApi,klineApi,watchlistApi } from '@/api'
+import { indicatorApi,klineApi,watchlistApi,getBaseUrl } from '@/api'
+import { subscribeChart } from '@/utils/brokerChartStream'
 import MarketChart from '@/components/MarketChart.vue'
 import RollingNumber from '@/components/RollingNumber.vue'
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
@@ -103,7 +105,7 @@ import ChartTradePanel from '@/components/ChartTradePanel.vue'
 import SymbolPicker from '@/components/SymbolPicker.vue'
 import ExchangeKlineWs from '@/utils/exchangeWs'
 import { toCandles } from '@/utils/chartData'
-import { chartTimeframe, mergeStreamBar, streamIsFresh, reconcileChartSnapshot } from '@/utils/chartStream'
+import { CHART_EXCHANGES, cryptoSource, chartTimeframe, mergeStreamBar, streamIsFresh, reconcileChartSnapshot } from '@/utils/chartStream'
 import { PRICE_CHART_TYPES, normalizePriceChartType } from '@/utils/priceChartTypes'
 import { formatFuturesPrice } from '@/utils/futuresPricePrecision'
 import { useQuickTradeStore, useWatchlistStore } from '@/stores'
@@ -113,11 +115,34 @@ const {t,te,locale}=useI18n();const route=useRoute();const router=useRouter()
 const quickTradeStore=useQuickTradeStore()
 const CHART_SNAPSHOT_KEY='quantdinger.mobile.chartSnapshots.v1'
 const CHART_SNAPSHOT_TTL=30*60*1000
-function readChartSnapshot(context){try{const entries=JSON.parse(localStorage.getItem(CHART_SNAPSHOT_KEY)||'[]');const item=Array.isArray(entries)?entries.find(entry=>entry?.context===context):null;return item&&Date.now()-Number(item.savedAt||0)<CHART_SNAPSHOT_TTL?item:null}catch{return null}}
-function writeChartSnapshot(context,data,updated){try{const previous=JSON.parse(localStorage.getItem(CHART_SNAPSHOT_KEY)||'[]');const entries=(Array.isArray(previous)?previous:[]).filter(entry=>entry?.context!==context&&Date.now()-Number(entry?.savedAt||0)<CHART_SNAPSHOT_TTL);entries.unshift({context,data,updated,savedAt:Date.now()});localStorage.setItem(CHART_SNAPSHOT_KEY,JSON.stringify(entries.slice(0,3)))}catch{}}
+function readChartSnapshot(context){
+ try{
+  const entries=JSON.parse(localStorage.getItem(CHART_SNAPSHOT_KEY)||'[]')
+  const item=Array.isArray(entries)?entries.find(entry=>entry?.context===context):null
+  if(!item||item.data?.server_feed||item.data?.chart_stream)return null
+  return Date.now()-Number(item.savedAt||0)<CHART_SNAPSHOT_TTL?item:null
+ }catch{return null}
+}
+function writeChartSnapshot(context,data,updated){
+ try{
+  const previous=JSON.parse(localStorage.getItem(CHART_SNAPSHOT_KEY)||'[]')
+  const entries=(Array.isArray(previous)?previous:[]).filter(entry=>entry?.context!==context&&!entry?.data?.server_feed&&!entry?.data?.chart_stream&&Date.now()-Number(entry?.savedAt||0)<CHART_SNAPSHOT_TTL)
+  if(!data.server_feed&&!data.chart_stream)entries.unshift({context,data,updated,savedAt:Date.now()})
+  localStorage.setItem(CHART_SNAPSHOT_KEY,JSON.stringify(entries.slice(0,3)))
+ }catch{}
+}
 const signalLabel=computed(()=>{const signal=chartData.value?.latest_signal;const raw=signal?.name||signal?.type;if(!raw)return t('indicator_chart.no_signal');const key=String(raw).toLowerCase();if(['buy','long','up','sell','short','down'].includes(key))return t(['buy','long','up'].includes(key)?'indicator_chart.signal_buy':'indicator_chart.signal_sell');return raw})
 const signalTone=computed(()=>{const signal=chartData.value?.latest_signal;const key=String(signal?.name||signal?.type||'').toLowerCase();return ['buy','long','up'].includes(key)?'up':['sell','short','down'].includes(key)?'down':''})
-const form=reactive({market:String(route.query.market||'Crypto'),symbol:String(route.query.symbol||'BTC/USDT'),timeframe:chartTimeframe(route.query.timeframe),exchangeId:String(route.query.exchange_id||quickTradeStore.exchangeId||'binance'),marketType:String(route.query.market_type||quickTradeStore.marketType||'swap'),indicatorId:0,params:{}})
+const initialMarket = String(route.query.market || 'Crypto')
+const form = reactive({
+  market: initialMarket, symbol: String(route.query.symbol || 'BTC/USDT'),
+  timeframe: chartTimeframe(route.query.timeframe),
+  ...cryptoSource(initialMarket.toLowerCase() === 'crypto' ? route.query : {}, {
+    exchangeId: quickTradeStore.exchangeId,
+    marketType: quickTradeStore.marketType
+  }),
+  indicatorId: 0, params: {}
+})
 const sourceLabel=computed(()=>`${t('audit.source')}: ${EXCHANGE_BRANDS[form.exchangeId]?.name || form.exchangeId} · ${t(form.marketType==='swap'?'chart_trade.swap':'chart_trade.spot')}`)
 const watchlistStore=useWatchlistStore(),pickedStock=ref(null),stockSearchResults=ref([])
 const isStockMarket=computed(()=>['usstock','hkstock','cnstock'].includes(form.market.toLowerCase()))
@@ -194,7 +219,7 @@ const chartVisible=computed(()=>expanded.value||!chartCollapsed.value)
 const chartTypeActions=computed(()=>PRICE_CHART_TYPES.map(value=>({name:t(`indicator_chart.chart_type_${value}`),value,color:value===chartType.value?'var(--v2-brand)':undefined})))
 const selectedChartTypeLabel=computed(()=>t(`indicator_chart.chart_type_${chartType.value}`))
 function selectChartType(item){chartTypeSheetOpen.value=false;chartType.value=normalizePriceChartType(item.value);localStorage.setItem('quantdinger.mobile.chartType',chartType.value)}
-const sourceOpen=ref(false);const sourceActions=computed(()=>['binance','gate','okx','bybit','bitget','htx'].flatMap(id=>['spot','swap'].map(type=>({name:EXCHANGE_BRANDS[id]?.name+' · '+t(type==='swap'?'chart_trade.swap':'chart_trade.spot'),exchangeId:id,marketType:type}))))
+const sourceOpen=ref(false);const sourceActions=computed(()=>CHART_EXCHANGES.flatMap(id=>['spot','swap'].map(type=>({name:EXCHANGE_BRANDS[id]?.name+' · '+t(type==='swap'?'chart_trade.swap':'chart_trade.spot'),exchangeId:id,marketType:type}))))
 async function selectSource(item) {
   sourceOpen.value = false
   if (form.exchangeId === item.exchangeId && form.marketType === item.marketType) return
@@ -220,10 +245,20 @@ function selectPeriod ({ name }) {
 }
 const selectedIndicator=computed(()=>indicators.value.find(x=>Number(x.id)===form.indicatorId))
 const filteredIndicators=computed(()=>{const keyword=indicatorQuery.value.trim().toLowerCase();if(!keyword)return indicators.value;return indicators.value.filter(item=>`${item.name||''} ${item.description||''}`.toLowerCase().includes(keyword))})
-const latestPrice=computed(()=>{const value=chartData.value?.candles?.at(-1)?.close;return value==null?null:Number(value)})
+const latestPrice=computed(()=>{
+ const candle=chartData.value?.candles?.at(-1)
+ if(brokerLive.value&&Number.isFinite(candle?.display_price)&&candle.display_price>0)return candle.display_price
+ return candle?.close==null?null:Number(candle.close)
+})
 const latestCandle=computed(()=>chartData.value?.candles?.at(-1)||null)
+const brokerLive=ref(false)
+let brokerCloseTimer=null
 const change=computed(()=>{const open=Number(chartData.value?.candles?.at(-1)?.open);return open&&latestPrice.value!==null?(latestPrice.value-open)/open*100:null})
-const price=value=>value==null?'—':formatFuturesPrice(value,form.market,form.symbol,locale.value)??Number(value).toLocaleString(undefined,{maximumFractionDigits:Number(value)>=100?2:6})
+const price=value=>{
+ if(value==null)return '—'
+ if(chartData.value?.chart_stream&&chartData.value.pricePrecision!=null)return Number(value).toFixed(chartData.value.pricePrecision)
+ return formatFuturesPrice(value,form.market,form.symbol,locale.value)??Number(value).toLocaleString(undefined,{maximumFractionDigits:Number(value)>=100?2:6})
+}
 const isNumeric=p=>['int','integer','float','number'].includes(p.type)
 const parameterLabel=p=>p.label_key&&te(p.label_key)?t(p.label_key):p.label||p.name
 const parameterOptions=p=>{
@@ -234,9 +269,11 @@ const parameterOptions=p=>{
 }
 const chartContextSignature=()=>JSON.stringify([streamContext.value,form.indicatorId,form.params])
 function applyChartData(data,context=snapshotContext()){
- if(data.server_feed)stopStream()
+ if((data.server_feed||chartData.value?.chart_stream)&&!data.chart_stream)stopStream()
+ if(data.chart_stream)data.pricePrecision=pendingBar?.precision??({USStock:4,HKStock:3,CNStock:2})[form.market]
  clearScheduledChartBar()
  chartData.value=data;displayedChartContext.value=context;updated.value=Date.now();writeChartSnapshot(context,data,updated.value)
+ if(data.chart_stream&&!stream&&pageActive)startStream()
 }
 function restoreChartSnapshot(context=snapshotContext()){
  const cached=readChartSnapshot(context)
@@ -251,7 +288,7 @@ async function warmBaseChart(){
   const result=await klineApi.getKline({market:form.market,symbol:form.symbol,timeframe:form.timeframe,exchangeId:form.market.toLowerCase()==='crypto'?form.exchangeId:undefined,marketType:form.market.toLowerCase()==='crypto'?form.marketType:'spot',instrumentId:selectedInstrumentId.value||undefined,limit:360,suppressErrorToast:true})
   if(current!==warmRequest||context!==snapshotContext()||(displayedChartContext.value===context&&chartData.value?.candles?.length))return
   const candles=toCandles(result.data||[])
-  if(candles.length)applyChartData({candles,server_feed:result.meta?.server_feed===true},context)
+  if(candles.length)applyChartData({candles,server_feed:result.meta?.server_feed===true,chart_stream:result.meta?.chart_stream===true},context)
  }catch{}
 }
 async function loadChart(silent=false,queueIfBusy=false){
@@ -274,12 +311,13 @@ async function loadChart(silent=false,queueIfBusy=false){
   if(form.indicatorId){const params=Object.fromEntries(parameters.value.map(p=>[p.name,p.type==='bool'?Boolean(form.params[p.name]):isNumeric(p)?Number(form.params[p.name]):form.params[p.name]]));data=(await indicatorApi.previewChart({indicator_id:form.indicatorId,market:form.market,symbol:form.symbol,timeframe:form.timeframe,exchange_id:form.market.toLowerCase()==='crypto'?form.exchangeId:undefined,market_type:form.market.toLowerCase()==='crypto'?form.marketType:'spot',instrument_id:selectedInstrumentId.value||undefined,params,limit:360},{suppressErrorToast:true})).data}
   else {
    const result=await klineApi.getKline({market:form.market,symbol:form.symbol,timeframe:form.timeframe,exchangeId:form.market.toLowerCase()==='crypto'?form.exchangeId:undefined,marketType:form.market.toLowerCase()==='crypto'?form.marketType:'spot',instrumentId:selectedInstrumentId.value||undefined,limit:360,suppressErrorToast:true})
-   data={candles:result.data,server_feed:result.meta?.server_feed===true}
+   data={candles:result.data,server_feed:result.meta?.server_feed===true,chart_stream:result.meta?.chart_stream===true}
   }
   if(current!==request||context!==chartContextSignature())return
   data.candles=toCandles(data.candles||[])
   if(form.market==='Futures'&&!data.candles.length)throw new Error(t('brokerAccounts.forthright.feedUnavailable'))
-  if(!data.server_feed&&pendingBar&&lastTick>=started)data.candles=reconcileChartSnapshot(data.candles,chartData.value?.candles,pendingBar)
+  if(!data.server_feed&&!chartData.value?.chart_stream&&pendingBar&&lastTick>=started)data.candles=reconcileChartSnapshot(data.candles,chartData.value?.candles,pendingBar)
+  if(data.chart_stream&&pendingBar&&streamIsFresh(lastTick))data.candles=reconcileChartSnapshot(data.candles,chartData.value?.candles,pendingBar)
   applyChartData(data)
  }catch(e){if(current===request&&context===chartContextSignature()&&!chartData.value?.candles?.length){error.value=e?.localizedMessage||t(e?.message||'audit.loadFailed');chartData.value=null}}
  finally{if(current===request){loading.value=false;chartRefreshing.value=false;activeChartRequestContext='';if(queuedChartLoad){const nextSilent=queuedChartLoadSilent;queuedChartLoad=false;queuedChartLoadSilent=true;queueMicrotask(()=>loadChart(nextSilent))}}}
@@ -288,7 +326,29 @@ async function selectIndicator(item){
  indicatorSheetOpen.value=false;form.indicatorId=item.indicatorId;parameters.value=[];form.params={};const current=++paramsRequest;loading.value=true
  try{const data=(await indicatorApi.getParams(form.indicatorId)).data||[];if(current!==paramsRequest)return;parameters.value=data;for(const p of data)form.params[p.name]=p.default??'';await loadChart()}catch(e){if(current===paramsRequest){error.value=e?.localizedMessage||e?.message||t('audit.loadFailed');loading.value=false}}
 }
-async function selectSymbol(item){pickedStock.value=item;form.market=item.market||'Crypto';form.symbol=item.symbol;if(form.market.toLowerCase()==='crypto'){form.exchangeId=item.exchange_id||form.exchangeId;form.marketType=item.market_type||form.marketType;selectedProduct.value={symbol:form.symbol,exchange_id:form.exchangeId,market_type:form.marketType,instrument_id:item.instrument_id||'',settle_currency:item.settle_currency||'',product_type:item.product_type||'',api_family:item.api_family||'',underlying_market:item.underlying_market||'',underlying_symbol:item.underlying_symbol||'',product_meta:item.product_meta||null}}else selectedProduct.value=null;try{await router.replace({query:{...route.query,market:form.market,symbol:form.symbol,timeframe:form.timeframe}})}finally{await loadChart()}}
+async function selectSymbol(item) {
+  const market = item.market || 'Crypto'
+  const query = { ...route.query, market, symbol: item.symbol, timeframe: form.timeframe }
+  const changedMarket = market !== form.market
+  if (changedMarket) {
+    delete query.credential_id
+    delete query.exchange_id
+    delete query.market_type
+  }
+  pickedStock.value = item
+  form.market = market
+  form.symbol = item.symbol
+  if (market.toLowerCase() === 'crypto') {
+    const source = cryptoSource(item, form)
+    if (source.exchangeId !== form.exchangeId || source.marketType !== form.marketType) delete query.credential_id
+    Object.assign(form, source)
+    query.exchange_id = source.exchangeId
+    query.market_type = source.marketType
+    selectedProduct.value = { ...item, exchange_id: source.exchangeId, market_type: source.marketType }
+  } else selectedProduct.value = null
+  await router.replace({ query })
+  if (form.market === market && form.symbol === item.symbol) await loadChart()
+}
 async function onTradeContextChange(context) {
   if (!tradeSheet.value || !context.exchangeId || form.market.toLowerCase() !== 'crypto') return
   await selectSource(context)
@@ -303,9 +363,34 @@ function scheduleChartBar(bar){
  if(pendingChartBar&&bar.timestamp>pendingChartBar.timestamp){cancelAnimationFrame(chartFrame);flushChartBar()}
  pendingChartBar=bar;if(chartFrame===null)chartFrame=requestAnimationFrame(flushChartBar)
 }
-function stopStream(){streamGeneration++;stream?.disconnect();stream=null;clearStreamFallback();clearScheduledChartBar();lastTick=0;pendingBar=null;lastScheduledClosedBar=0}
+function stopStream(){streamGeneration++;stream?.disconnect();stream=null;clearStreamFallback();clearScheduledChartBar();clearTimeout(brokerCloseTimer);brokerLive.value=false;lastTick=0;pendingBar=null;lastScheduledClosedBar=0}
+function startBrokerChart(){
+ const generation=streamGeneration
+ const payload={market:form.market,symbol:form.symbol,timeframe:form.timeframe}
+ stream=subscribeChart({
+  base:getBaseUrl(),
+  ticket:()=>indicatorApi.chartStreamTicket(payload),
+  onQuiet(){if(generation===streamGeneration){brokerLive.value=false;lastTick=0}},
+  onBar(bar){
+   if(generation!==streamGeneration||!pageActive||document.hidden)return
+   const data=chartData.value,rows=data?.candles,tail=rows?.at(-1)
+   if(!data?.chart_stream||!tail||bar.timestamp<tail.timestamp)return
+   const next=bar.timestamp>tail.timestamp
+   if(next){
+    rows.push(bar)
+    if(rows.length>500)rows.shift()
+    clearTimeout(brokerCloseTimer)
+    brokerCloseTimer=setTimeout(()=>{if(pageActive&&!document.hidden)void loadChart(true,true)},3500)
+   }else rows[rows.length-1]=bar
+   data.pricePrecision=bar.precision
+   lastTick=Date.now();pendingBar=bar;brokerLive.value=true
+   scheduleChartBar(bar)
+  }
+ })
+}
 function startStream(){
  stopStream()
+ if(chartData.value?.chart_stream&&displayedChartContext.value===snapshotContext()&&pageActive&&!document.hidden)return startBrokerChart()
  if(chartData.value?.server_feed&&displayedChartContext.value===snapshotContext())return
  if(!pageActive||document.hidden||form.market.toLowerCase()!=='crypto')return
  const generation=streamGeneration
@@ -351,7 +436,14 @@ watch(selectedInstrumentId,(value,previous)=>{if(pageActive&&value&&value!==prev
 watch(() => route.query, async (query, previous) => {
   if (route.path !== '/indicators/chart') return
   let changed = false
-  const fields = { symbol: 'symbol', market: 'market', timeframe: 'timeframe', exchange_id: 'exchangeId', market_type: 'marketType' }
+  const fields = { symbol: 'symbol', market: 'market', timeframe: 'timeframe' }
+  if (String(query.market || form.market).toLowerCase() === 'crypto') {
+    const source = cryptoSource(query, form)
+    if (source.exchangeId !== form.exchangeId || source.marketType !== form.marketType) {
+      Object.assign(form, source)
+      changed = true
+    }
+  }
   for (const [param, key] of Object.entries(fields)) {
     if (!query[param] || query[param] === previous?.[param]) continue
     const value = key === 'timeframe' ? chartTimeframe(query[param]) : String(query[param])
@@ -368,4 +460,6 @@ watch(indicatorSheetOpen,value=>{if(!value)indicatorQuery.value=''})
 <style scoped src="./chart-workspace.css"></style>
 <style scoped>
 .market-head .symbol strong { font-family: var(--font-display); }
+.chart-source { display:inline-flex; align-items:center; gap:5px; font-size:11px; color:var(--v2-muted); }
+.chart-source.is-streaming::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--up); }
 </style>

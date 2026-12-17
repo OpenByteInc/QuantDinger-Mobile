@@ -49,6 +49,11 @@ export default defineConfig(({ mode }) => {
       host: '0.0.0.0',
       port: 5173,
       proxy: {
+        '^/api/indicator/chart-stream$': {
+          target: env.VITE_CHART_STREAM_PROXY || 'http://127.0.0.1:8889',
+          ws: true,
+          changeOrigin: true
+        },
         '/api': {
           target: apiTarget,
           agent: apiTarget.startsWith('https:') ? httpsAgent : undefined,

@@ -2,6 +2,27 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
+import { cryptoSource } from '../../src/utils/chartStream.js'
+
+test('a late crypto lookup cannot replace the next stock selection', async () => {
+  const request = deferred()
+  const { state } = setupPicker({ search: () => request.promise })
+  const picks = []
+  state.$emit = (event, data) => { if (event === 'pick') picks.push(data.symbol) }
+  const lookup = state.pick({ market: 'Crypto', symbol: 'BTC/USDT', exchange_id: 'okx' })
+  await state.pick({ market: 'HKStock', symbol: '03690' })
+  request.resolve({ data: [] })
+  await lookup
+  assert.deepEqual(picks, ['03690'])
+})
+
+test('stock brokers never replace a crypto venue during instrument changes', () => {
+  const previous = { exchangeId: 'okx', marketType: 'swap' }
+  assert.deepEqual(cryptoSource({ exchange_id: 'forthright' }, previous), previous)
+  assert.deepEqual(cryptoSource({ exchange_id: 'bitget', market_type: 'spot' }, previous),
+    { exchangeId: 'bitget', marketType: 'spot' })
+  assert.equal(cryptoSource({}, { exchangeId: 'forthright' }).exchangeId, 'binance')
+})
 
 function setupPicker(watchlistApi = {}) {
   const source = readFileSync(new URL('../../src/components/SymbolPicker.vue', import.meta.url), 'utf8')

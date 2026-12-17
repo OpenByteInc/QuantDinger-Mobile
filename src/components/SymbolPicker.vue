@@ -157,6 +157,7 @@ export default {
       futuresCatalog: null,
       futuresProducts: [],
       searchSequence: 0,
+      pickSequence: 0,
       searchMarketInner: this.defaultMarket || 'Crypto'
     }
   },
@@ -185,6 +186,7 @@ export default {
   },
   watch: {
     show(val) {
+      this.pickSequence++
       if (val) {
         this.mode = this.initialMode
         this.keyword = ''
@@ -302,6 +304,7 @@ export default {
     },
     async chooseResult(item) {
       if (!isSupportedMarketSymbol(item)) return
+      const selection = ++this.pickSequence
       const market = item.market || this.searchMarketInner || 'Crypto'
       const symbol = item.symbol
       const name = item.name || item.base || symbol
@@ -329,11 +332,13 @@ export default {
           return
         }
       }
+      if (selection !== this.pickSequence) return
       this.$emit('pick', { market, symbol, name, ...context })
       this.$emit('update:show', false)
     },
     async pick(item) {
       if (!isSupportedMarketSymbol(item)) return
+      const selection = ++this.pickSequence
       let selected = item
       if (String(item?.market || '').toLowerCase() === 'crypto' && item?.exchange_id) {
         try {
@@ -348,6 +353,7 @@ export default {
           if (exact) selected = { ...item, ...exact }
         } catch {}
       }
+      if (selection !== this.pickSequence) return
       if (!isSupportedMarketSymbol(selected)) { showToast(this.$t('account_ui.unsupported')); return }
       this.$emit('pick', selected)
       this.$emit('update:show', false)

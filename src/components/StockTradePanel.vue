@@ -17,6 +17,7 @@
     </div>
     <AlpacaTradePanel ref="alpacaPanel" v-else-if="selectedCredential?.exchange_id === 'alpaca'" :key="selectedCredential.id" :credential-id="selectedCredential.id" :symbol="displaySymbol" :chart-price="chartPrice" embedded @busy-change="brokerBusy=$event" />
     <template v-else>
+      <ForthrightDepth v-if="selectedCredential?.exchange_id === 'forthright' && symbol" :credential-id="selectedCredential.id" :market="market" :symbol="displaySymbol" />
       <div class="account-strip">
         <div><span>{{ $t('profile_detail.equity') }}</span><strong>{{ amount(account?.equity) }} {{ accountCurrency }}</strong></div>
         <div><span>{{ $t('profile_detail.buyingPower') }}</span><strong>{{ amount(account?.buying_power) }} {{ accountCurrency }}</strong></div>
@@ -38,7 +39,8 @@
           <span v-if="lotSize && Number(form.quantity) > 0"> · {{ $t('tradingUnits.totalShares', {lots: Number(form.quantity), shares: draftOrder.quantity}) }}</span>
         </p>
         <label v-if="form.orderType==='limit'"><span>{{ $t('chart_trade.price') }} ({{ currency }})</span><input v-model="form.price" type="number" min="0" step="any" inputmode="decimal" :disabled="busy" /></label>
-        <div class="ticket-estimate"><span>{{ $t('account_ui.estimated') }}</span><strong>{{ amount(estimated) }} {{ currency }}</strong></div>
+        <div class="ticket-estimate"><span>{{ $t('account_ui.estimated') }}</span>
+          <button v-if="selectedCredential?.exchange_id === 'forthright'" type="button" class="fee-check" :disabled="!draftValid" @click="submit(activeOrderSide, true)">{{ $t('brokerAccounts.forthright.preview') }}</button><strong>{{ amount(estimated) }} {{ currency }}</strong></div>
         <p v-if="!isHKStock && form.inputMode==='amount'">{{ $t('account_ui.amountConversion', {quantity: quantity(draftOrder.quantity)}) }}</p>
         <template v-if="protectionCapabilities.fixed">
           <van-checkbox v-model="form.riskEnabled" :disabled="busy">{{ $t('chart_trade.risk_orders') }} · {{ $t('chart_trade.buy') }}</van-checkbox>
@@ -49,9 +51,10 @@
             <p v-if="protectionCapabilities.trailing">{{ $t('quickTrade.protection.stockTrailingHint') }}</p>
           </template>
         </template>
+        <ForthrightTicket v-if="selectedCredential?.exchange_id === 'forthright'" :key="tradeContext" ref="forthrightTicket" @blocked="updateAuthorization" @strategy="strategyOrder=$event" :order-type="form.orderType" :credential-id="selectedCredential.id" :market="market" :disabled="busy" />
         <div class="order-actions">
-          <button v-show="activeOrderSide==='buy'" class="buy" :disabled="!canSubmit" @click="submit('buy')">{{ $t('account_ui.preview') }} · {{ $t('chart_trade.buy') }}</button>
-          <button v-show="activeOrderSide==='sell'" class="sell" :disabled="!canSubmit" @click="submit('sell')">{{ $t('account_ui.preview') }} · {{ $t('chart_trade.sell') }}</button>
+          <button v-show="activeOrderSide==='buy'" class="buy" :disabled="!canSubmit" @click="submit('buy')"><template v-if="selectedCredential?.exchange_id !== 'forthright' || strategyOrder">{{ $t('account_ui.preview') }} · </template>{{ $t('chart_trade.buy') }}</button>
+          <button v-show="activeOrderSide==='sell'" class="sell" :disabled="!canSubmit" @click="submit('sell')"><template v-if="selectedCredential?.exchange_id !== 'forthright' || strategyOrder">{{ $t('account_ui.preview') }} · </template>{{ $t('chart_trade.sell') }}</button>
         </div>
       </div>
 
@@ -79,6 +82,7 @@
             <div v-if="selectedCredential?.exchange_id === 'forthright'"><dt>{{ $t('chart_trade.fee') }}</dt><dd>{{ amount(row.fee_amount) }} {{ row.fee_currency || row.currency || currency }}</dd></div>
           </dl>
           <button v-if="tab==='positions' && Number(row.quantity)>0" class="cancel" :disabled="busy" @click="prepareSell(row)">{{ $t('chart_trade.sell') }}</button>
+          <ForthrightAmend v-if="tab==='orders' && selectedCredential?.exchange_id==='forthright' && canCancel(row) && row.order_type==='limit'" :credential-id="selectedCredential.id" :row="row" @changed="refresh" />
           <button v-if="tab==='orders' && canCancel(row)" class="cancel" :disabled="busy" @click="cancel(row)">{{ $t('audit.cancelOrder') }}</button>
         </article>
         <van-empty v-if="!visibleRows.length && !(tab==='history' && historyLoading)" :description="$t('profile_detail.empty')" />
@@ -98,6 +102,7 @@
           <div v-if="review.stop_loss_price"><dt>{{ $t('chart_trade.stop_loss') }}</dt><dd>{{ review.stop_loss_price }} {{ review.currency }}</dd></div>
           <div v-if="review.trailing_stop_pct"><dt>{{ $t('quickTrade.protection.trailingPercent') }}</dt><dd>{{ review.trailing_stop_pct * 100 }}%</dd></div>
         </dl>
+        <p v-if="review.brokerSummary" style="white-space:pre-line;line-height:1.7">{{ review.brokerSummary }}</p>
         <p v-if="review.inputMode==='amount'">{{ $t('account_ui.amountConversion', {quantity: quantity(review.quantity)}) }}</p>
         <footer><button type="button" class="review-cancel" @click="resolveReview(false)">{{ $t('common.cancel') }}</button><button type="button" :class="['review-submit',review.side]" @click="resolveReview(true)">{{ $t('chart_trade.confirm_submit') }}</button></footer>
       </section>
@@ -117,13 +122,16 @@ import { stockSymbolsMatch, stockFillRows } from '@/utils/stockRecords'
 import { forthrightErrorMessage, forthrightStockOrderIssue } from '@/utils/forthright'
 import { buildStockOrder, validateStockOrder, stockQuantityPrecision, STOCK_OPEN_STATUSES } from '@/utils/stockOrder'
 import '@/styles/order-review.css'
+import ForthrightAmend from '@/components/ForthrightAmend.vue'
+import ForthrightDepth from '@/components/ForthrightDepth.vue'
+import ForthrightTicket from '@/components/ForthrightTicket.vue'
 import ExchangeLogo from '@/components/ExchangeLogo.vue'
 import AlpacaTradePanel from '@/components/AlpacaTradePanel.vue'
 import TradeOptionPicker from '@/components/TradeOptionPicker.vue'
 import { alpacaApi, brokerApi, credentialsApi } from '@/api'
 import { useCredentialsStore } from '@/stores'
 import { brokerCurrency, isDirectOpenApiBroker, US_STOCK_BROKER_IDS, HK_STOCK_BROKER_IDS } from '@/constants/exchanges'
-import { showConfirmDialog, showToast } from 'vant'
+import { showConfirmDialog, showDialog, showToast } from 'vant'
 import { startVisiblePolling } from '@/utils/visiblePolling'
 import AccountSyncStatus from '@/components/AccountSyncStatus.vue'
 import { startAccountUpdates } from '@/utils/accountUpdates'
@@ -132,14 +140,14 @@ const OPEN_STATUSES = STOCK_OPEN_STATUSES
 
 export default {
   name: 'StockTradePanel',
-  components: { AccountSyncStatus, ExchangeLogo, AlpacaTradePanel, TradeOptionPicker },
+  components: { ForthrightDepth, ForthrightAmend, ForthrightTicket, AccountSyncStatus, ExchangeLogo, AlpacaTradePanel, TradeOptionPicker },
   props: {
     market: { type: String, default: 'USStock' },
     symbol: { type: String, default: '' },
     chartPrice: { type: Number, default: null }
   },
   data() {
-    return { refreshing: false, positionSyncedAt: 0, activeOrderSide: 'buy', lotRule: null, account: null, positions: [], orders: [], history: [], historyLoading: false, ready: false, review: null, reviewOpen: false, reviewResolver: null, disposed: false, error: '', busy: false, brokerBusy: false, pickerOpen: false, tab: 'positions', selectedCredentialId: null, form: { quantity: '', notional: '', inputMode: 'quantity', price: '', orderType: 'market', riskEnabled: false, tpPrice: '', slPrice: '', trailingPercent: '' } }
+    return { forthrightBlocked: false, strategyOrder: false, refreshing: false, positionSyncedAt: 0, activeOrderSide: 'buy', lotRule: null, account: null, positions: [], orders: [], history: [], historyLoading: false, ready: false, review: null, reviewOpen: false, reviewResolver: null, disposed: false, error: '', busy: false, brokerBusy: false, pickerOpen: false, tab: 'positions', selectedCredentialId: null, form: { quantity: '', notional: '', inputMode: 'quantity', price: '', orderType: 'market', riskEnabled: false, tpPrice: '', slPrice: '', trailingPercent: '' } }
   },
   computed: {
     protectionCapabilities() { return protectionCapabilities(this.selectedCredential?.exchange_id,this.market,this.form.orderType) },
@@ -160,14 +168,15 @@ export default {
     symbolPositions() { return this.positions.filter(this.matchesSymbol) },
     symbolOrders() { return this.orders.filter(this.matchesSymbol) },
     visibleRows() { return this.tab === 'positions' ? this.symbolPositions : this.tab === 'history' ? this.history.filter(this.matchesSymbol) : this.symbolOrders },
-    canSubmit() { return Boolean(this.ready && (!this.isHKStock || this.lotSize > 0) && this.selectedCredential && String(this.symbol || '').trim() && Number(this.form.inputMode === 'amount' ? this.form.notional : this.form.quantity) > 0 && (this.form.orderType !== 'limit' || Number(this.form.price) > 0) && !this.busy) },
+    canSubmit() { return this.draftValid && !this.forthrightBlocked },
+    draftValid() { return Boolean(this.ready && (!this.isHKStock || this.lotSize > 0) && this.selectedCredential && String(this.symbol || '').trim() && Number(this.form.inputMode === 'amount' ? this.form.notional : this.form.quantity) > 0 && (this.form.orderType !== 'limit' || Number(this.form.price) > 0) && !this.busy) },
     buyIssue() { return this.orderIssue('buy') }
   },
   watch: {
     protectionCapabilities(value) { if(!value.fixed)this.form.riskEnabled=false;if(!value.trailing)this.form.trailingPercent='' },
     credentials: { immediate: true, handler(items) { if (!items.some(item => String(item.id) === String(this.selectedCredentialId))) this.applyRequestedAccount(items) } },
     '$route.query.credential_id'() { this.applyRequestedAccount(this.credentials) },
-    tradeContext() { if (this.isHKStock) this.form.inputMode = 'quantity'; this.resolveReview(false); this.form.quantity = ''; this.form.notional = ''; this.form.price = ''; this.form.riskEnabled = false; this.form.tpPrice = ''; this.form.slPrice = ''; this.form.trailingPercent = ''; this.history = []; this.historyLoading = false; this._historyVersion = (this._historyVersion || 0) + 1; this.error = ''; this.brokerBusy = false; this.refresh() }
+    tradeContext() { this.forthrightBlocked = false; this.strategyOrder = false; if (this.isHKStock) this.form.inputMode = 'quantity'; this.resolveReview(false); this.form.quantity = ''; this.form.notional = ''; this.form.price = ''; this.form.riskEnabled = false; this.form.tpPrice = ''; this.form.slPrice = ''; this.form.trailingPercent = ''; this.history = []; this.historyLoading = false; this._historyVersion = (this._historyVersion || 0) + 1; this.error = ''; this.brokerBusy = false; this.refresh() }
   },
   async mounted() {
     this.startUpdates()
@@ -202,7 +211,7 @@ export default {
     buildOrder(side) { return buildStockOrder({symbol: this.displaySymbol, market: this.market, broker: this.selectedCredential?.exchange_id, side, form: this.form, referencePrice: this.chartPrice, lotSize: this.lotSize}) },
     validateOrder(payload) { return validateStockOrder(payload, {broker: this.selectedCredential?.exchange_id, account: this.account, positions: this.symbolPositions, orders: this.symbolOrders, ready: this.ready, lotSize: this.lotSize}) },
     resolveReview(confirmed) { this.reviewOpen = false; const resolve = this.reviewResolver; this.reviewResolver = null; resolve?.(confirmed) },
-    openReview(payload) { this.review = {...payload, account: this.accountLabel(this.selectedCredential), currency: this.currency, lotSize: this.lotSize, inputMode: this.form.inputMode}; this.reviewOpen = true; return new Promise(resolve => { this.reviewResolver = resolve }) },
+    openReview(payload, brokerSummary) { this.review = {...payload, brokerSummary, account: this.accountLabel(this.selectedCredential), currency: this.currency, lotSize: this.lotSize, inputMode: this.form.inputMode}; this.reviewOpen = true; return new Promise(resolve => { this.reviewResolver = resolve }) },
     prepareSell(row) { this.activeOrderSide = 'sell'; this.form.inputMode = 'quantity'; const available = Number(row.salable_qty ?? row.available_qty ?? row.quantity) || 0; this.form.quantity = String(this.isHKStock ? (this.lotSize ? Math.floor(available / this.lotSize) : 0) : available); this.form.notional = ''; this.error = ''; this.$nextTick(() => this.$el.querySelector('.stock-ticket')?.scrollIntoView({block:'center', behavior:'smooth'})) },
     async loadHistory() {
       if (this.busy) return
@@ -271,15 +280,41 @@ export default {
       }
       this.pickerOpen = false
     },
-    async submit(side) {
-      if (!this.canSubmit) return
+    updateAuthorization(blocked) {
+      if (!blocked && this.forthrightBlocked) this.error = ''
+      this.forthrightBlocked = blocked
+    },
+    async submit(side, estimateOnly = false) {
+      if (this.busy || (estimateOnly ? !this.draftValid : !this.canSubmit || this.forthrightBlocked)) return
       const payload = this.buildOrder(side)
       const issue = this.validateOrder(payload)
       if (issue) { this.error = this.$t(issue); return }
       const credential = this.selectedCredential, context = this.tradeContext
       this.busy = true
-      if (!await this.openReview(payload)) { this.busy = false; if (!this.disposed) await this.refresh(); return }
-      if (this.disposed || credential.id !== this.selectedCredential?.id || payload.symbol !== this.displaySymbol || payload.marketType !== this.market) { this.busy = false; if (!this.disposed) await this.refresh(); return }
+      this.error = ''
+      const draft = JSON.stringify(this.form)
+      let brokerSummary = ''
+      if (credential.exchange_id === 'forthright') {
+        const ticket = this.$refs.forthrightTicket
+        try {
+          brokerSummary = await ticket.preview(payload)
+        } catch (error) {
+          this.busy = false
+          const key = error?.response?.data?.error || error?.message
+          if (context === this.tradeContext) this.error = key && this.$te(key) ? this.$t(key) : key || this.$t('brokerAccounts.forthright.unavailable')
+          return
+        }
+        if (this.disposed || (!estimateOnly && this.forthrightBlocked) || context !== this.tradeContext || ticket !== this.$refs.forthrightTicket ||
+          ticket.$el?.isConnected === false || JSON.stringify(this.form) !== draft) { this.busy = false; return }
+      }
+      if (estimateOnly) {
+        this.busy = false
+        if (brokerSummary) await showDialog({ title: payload.symbol + ' · ' + this.$t('chart_trade.' + side), message: brokerSummary })
+        return
+      }
+      const requiresReview = credential.exchange_id !== 'forthright' || payload.stockOptions?.strategy_type
+      if (requiresReview && !await this.openReview(payload, brokerSummary)) { this.busy = false; if (!this.disposed) await this.refresh(); return }
+      if (this.disposed || this.forthrightBlocked || context !== this.tradeContext || credential.id !== this.selectedCredential?.id || payload.symbol !== this.displaySymbol || payload.marketType !== this.market) { this.busy = false; if (!this.disposed) await this.refresh(); return }
       this.busy = true; this.error = ''
       try {
         const response = this.directBroker() ? await brokerApi.placeOrder(this.selectedCredential.exchange_id, this.selectedCredential.id, payload) : await alpacaApi.placeOrder({ credential_id: this.selectedCredential.id, ...payload })
@@ -290,7 +325,7 @@ export default {
         this.form.notional = ''; this.tab = 'orders'
         this.refreshAfterBusy()
         if (unconfirmed) this.error = this.$t('quickTrade.protection.reviewRequired')
-      } catch (error) { if (!this.disposed && context === this.tradeContext) { const message = forthrightErrorMessage(error, this.$t.bind(this)); this.refreshAfterBusy(); this.error = message } } finally { this.busy = false; if (!this.disposed && context !== this.tradeContext) void this.refresh() }
+      } catch (error) { if (!this.disposed && context === this.tradeContext) { const message = forthrightErrorMessage(error, this.$t.bind(this)); this.$refs.forthrightTicket?.refreshAuthorization?.(); this.refreshAfterBusy(); this.error = message } } finally { this.busy = false; if (!this.disposed && context !== this.tradeContext) void this.refresh() }
     },
     canCancel(row) { return OPEN_STATUSES.has(String(row.status || '').toLowerCase()) && !['pending_cancel', 'pending_replace'].includes(String(row.status || '').toLowerCase()) },
     async cancel(row) {
@@ -352,8 +387,10 @@ export default {
 .order-kinds button.active { color: var(--accent-ink); background: var(--accent-soft); }
 .stock-ticket label { font-size: 12px; }
 .stock-ticket input { min-height: 42px; padding: 8px 10px; border-radius: 7px; background: var(--v2-surface-2); font-size: 16px; }
-.ticket-estimate { padding: 2px 0; font-size: 11px; }
+.ticket-estimate { padding: 2px 0; font-size: 11px; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .ticket-estimate strong { font-weight: 500; }
+.ticket-estimate .fee-check { color: var(--accent); background: transparent; border: 0; padding: 6px; font-size: 12px; }
+.ticket-estimate .fee-check:disabled { color: var(--text-2); }
 .stock-ticket .order-actions { grid-template-columns: 1fr; }
 .stock-ticket .order-actions button { font-size: 13px; font-weight: 600; }
 .stock-ticket .direction-tabs button { min-height: 36px; font-size: 13px; }

@@ -840,6 +840,10 @@ export const aiChatApi = {
 }
 
 export const indicatorApi = {
+  chartStreamTicket: async payload => {
+    const res = await http.post('/api/indicator/chart-stream-ticket', payload, { timeout: 8000, suppressErrorToast: true })
+    return res.data?.ticket
+  },
   getList: async () => {
     const res = await http.get('/api/indicator/getIndicators')
     return {
@@ -1022,10 +1026,17 @@ async function brokerRequest(id, method, path, payload = {}, options = {}) {
 }
 
 export const brokerApi = {
+  forthrightRequest(method, data) {
+    if (method === 'order-book') return brokerRequest('forthright', 'get', method, data, { suppressErrorToast: true })
+    if (['strategy-orders','restrictions'].includes(method)) return brokerRequest('forthright','get',method,data)
+    if (method === 'preview') return brokerRequest('forthright','post',method,data)
+    if (!['amend','strategy-orders/cancel'].includes(method)) throw new Error('brokerAccounts.invalidOrder')
+    return submitOrderOnce('/api/forthright/' + method, data, (payload, headers) => brokerRequest('forthright','post',method,payload,{headers}))
+  },
   instrumentRules: (credentialId, symbol, broker = 'forthright') => brokerRequest(broker, 'get', 'instrument-rules', { credential_id: credentialId, symbol }),
   closePosition: (credentialId, payload) => brokerRequest('forthright', 'post', 'close-position', { credential_id: credentialId, ...payload }),
   authorization: credentialId => brokerRequest('forthright', 'get', 'authorization', { credential_id: credentialId }),
-  unlock: (credentialId, smsCode = '') => brokerRequest('forthright', 'post', 'unlock', { credential_id: credentialId, smsCode }),
+  unlock: (credentialId, smsCode = '', tradePassword = '') => brokerRequest('forthright', 'post', 'unlock', { credential_id: credentialId, smsCode, ...(tradePassword && !smsCode ? { tradePassword } : {}) }, { suppressErrorToast: true }),
   contracts: (credentialId, instrumentCode = '') => brokerRequest('forthright', 'get', 'contracts', { credential_id: credentialId, instrument_code: instrumentCode }),
   accounts: (id) => brokerRequest(id, 'get', 'accounts'),
   status: (id, credentialId) => brokerRequest(id, 'get', 'status', { credential_id: credentialId }),

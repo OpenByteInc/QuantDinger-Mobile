@@ -25,7 +25,7 @@
           <header><strong>{{ row.symbol || row.inst_id || '—' }}</strong><span :class="['side', /sell|short/i.test(row.side)?'negative':'positive']">{{ side(row.side) }}</span><small>{{ activeTab==='positions' ? (isStockBroker?t('brokerAccounts.market.'+(row.market||'USStock')):t('profile_detail.'+row._market)) : status(row.status)+(isStockBroker?'':' · '+t('profile_detail.'+row._market)) }}</small></header>
           <p v-if="activeTab==='positions' && row.symbol_name" class="section-note position-company">{{ row.symbol_name }}</p>
           <dl><div v-for="field in recordFields(row)" :key="field.key"><dt>{{ t(field.label || 'profile_detail.'+field.key) }}</dt><dd>{{ field.value }}</dd></div></dl>
-          <footer><button v-if="credential?.exchange_id==='forthright' && activeTab==='positions' && row.market==='Futures' && row.quantity" class="text-button danger" :disabled="busy || loading" @click="closePosition(row)">{{ t('brokerAccounts.forthright.closePosition') }}</button><button v-if="isStockBroker && activeTab!=='positions' && canCancelAccountOrder(row)" class="text-button danger" :disabled="busy || loading" @click="cancel(row)">{{ t('audit.cancelOrder') }}</button><button v-if="isStockBroker || row.symbol?.includes('/')" class="text-button" @click="openChart(row.symbol,row.market_category||row.market||row.market_type||row._market)">{{ t('indicator_chart.view_chart') }} <van-icon name="arrow"/></button></footer>
+          <footer><ForthrightAmend v-if="credential?.exchange_id==='forthright' && activeTab==='orders' && canCancelAccountOrder(row) && row.order_type==='limit'" :credential-id="id" :row="row" @changed="refresh" /><button v-if="credential?.exchange_id==='forthright' && activeTab==='positions' && row.market==='Futures' && row.quantity" class="text-button danger" :disabled="busy || loading" @click="closePosition(row)">{{ t('brokerAccounts.forthright.closePosition') }}</button><button v-if="isStockBroker && activeTab!=='positions' && canCancelAccountOrder(row)" class="text-button danger" :disabled="busy || loading" @click="cancel(row)">{{ t('audit.cancelOrder') }}</button><button v-if="isStockBroker || row.symbol?.includes('/')" class="text-button" @click="openChart(row.symbol,row.market_category||row.market||row.market_type||row._market)">{{ t('indicator_chart.view_chart') }} <van-icon name="arrow"/></button></footer>
         </article>
         <p v-if="!loading && !visibleRows.length" class="plain-empty">{{ errors.length?t('audit.loadFailed'):t('profile_detail.empty') }}</p>
         <van-button v-if="visibleRows.length>visibleCount" block plain @click="visibleCount+=20">{{ t('profile_detail.moreReferrals') }}</van-button>
@@ -35,6 +35,7 @@
 </template>
 
 <script setup>
+import ForthrightAmend from '@/components/ForthrightAmend.vue'
 import { exchangeEnvironmentKey } from '@/utils/accountEnvironment'
 import {computed,onBeforeUnmount,ref,watch} from 'vue'
 import {startVisiblePolling} from '@/utils/visiblePolling'

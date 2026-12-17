@@ -80,7 +80,7 @@ function applyTheme(){
 }
 function render(){
  if(!chart)return
- chart.setPriceVolumePrecision(futuresPriceDecimals(props.market,props.symbol)??2,chart.getPriceVolumePrecision().volume)
+ chart.setPriceVolumePrecision(props.data?.pricePrecision??futuresPriceDecimals(props.market,props.symbol)??2,chart.getPriceVolumePrecision().volume)
  renderVersion++
  for(const {pane,name} of customPanes)chart.removeIndicator(pane,name)
  customPanes=[];for(const id of overlays)if(id)chart.removeOverlay(id);overlays=[]
@@ -135,7 +135,12 @@ onActivated(resize)
 watch(()=>props.expanded,()=>{updateLinkedLayout();resize()})
 watch(()=>[props.data,props.market,props.symbol,props.main,props.lower],render,{flush:'post'});watch(()=>props.chartType,()=>{applyTheme();render()});watch(()=>[theme.value,locale.value],()=>{applyTheme();render()});watch(height,()=>nextTick(()=>chart?.resize()))
 onBeforeUnmount(()=>{landscapeQuery.removeEventListener('change',updateLinkedLayout);chartInstance.value=null;observer?.disconnect();if(priceFrame)cancelAnimationFrame(priceFrame);priceFrame=0;if(chart)dispose(chart);chart=null})
-function updateBar(bar){if(!chart)return;if(usesDerivedPriceBars(props.chartType))refreshPriceData();else chart.updateData(bar)}
+function updateBar(bar){
+ if(!chart)return
+ const precision=chart.getPriceVolumePrecision()
+ if(props.data?.chart_stream&&bar.precision!==precision.price)chart.setPriceVolumePrecision(bar.precision,precision.volume)
+ if(usesDerivedPriceBars(props.chartType))refreshPriceData();else chart.updateData(bar)
+}
 defineExpose({updateBar,resize})
 </script>
 <style scoped>

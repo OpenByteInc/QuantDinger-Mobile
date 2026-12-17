@@ -10,10 +10,11 @@ import { stockSymbolsMatch, stockFillRows } from '../../src/utils/stockRecords.j
 const script = readFileSync(new URL('../../src/components/StockTradePanel.vue', import.meta.url), 'utf8').split('<script>')[1].split('</script>')[0].replace(/^import .*$/gm, '').replace('export default', 'return')
 const brokerReads=[]
 const brokerApi=Object.fromEntries(['account','positions','orders','fills'].map(kind=>[kind,async(...args)=>{brokerReads.push({kind,args});return {data:{}}}]))
-const options = new Function('showToast', 'forthrightErrorMessage', 'buildStockOrder', 'validateStockOrder', 'stockQuantityPrecision', 'STOCK_OPEN_STATUSES', 'ExchangeLogo', 'AlpacaTradePanel', 'TradeOptionPicker', 'forthrightStockOrderIssue', 'US_STOCK_BROKER_IDS', 'HK_STOCK_BROKER_IDS', 'brokerApi', 'isDirectOpenApiBroker', 'brokerCurrency', 'stockSymbolsMatch', 'stockFillRows', 'AccountSyncStatus', 'startVisiblePolling', 'startAccountUpdates', script)(()=>{}, error=>error.message, buildStockOrder, validateStockOrder, stockQuantityPrecision, STOCK_OPEN_STATUSES, null, null, null, forthrightStockOrderIssue, US_STOCK_BROKER_IDS, HK_STOCK_BROKER_IDS, brokerApi, isDirectOpenApiBroker, brokerCurrency, stockSymbolsMatch, stockFillRows, null, () => () => {}, () => () => {})
+const options = new Function('showToast', 'forthrightErrorMessage', 'buildStockOrder', 'validateStockOrder', 'stockQuantityPrecision', 'STOCK_OPEN_STATUSES', 'ExchangeLogo', 'AlpacaTradePanel', 'TradeOptionPicker', 'forthrightStockOrderIssue', 'US_STOCK_BROKER_IDS', 'HK_STOCK_BROKER_IDS', 'brokerApi', 'isDirectOpenApiBroker', 'brokerCurrency', 'stockSymbolsMatch', 'stockFillRows', 'AccountSyncStatus', 'startVisiblePolling', 'startAccountUpdates', 'ForthrightTicket', 'ForthrightAmend', 'ForthrightDepth', 'showDialog', script)(()=>{}, error=>error.message, buildStockOrder, validateStockOrder, stockQuantityPrecision, STOCK_OPEN_STATUSES, null, null, null, forthrightStockOrderIssue, US_STOCK_BROKER_IDS, HK_STOCK_BROKER_IDS, brokerApi, isDirectOpenApiBroker, brokerCurrency, stockSymbolsMatch, stockFillRows, null, () => () => {}, () => () => {}, null, null, null, async dialog => assert.equal(dialog.message, 'Broker estimate'))
 function panel() {
   const vm = { ...options.data(), market: 'HKStock', symbol: '03690', $route: { query: { credential_id: '18', exchange_id: 'forthright' } }, $t: key => key }
   for (const [name, method] of Object.entries(options.methods)) vm[name] = method.bind(vm)
+  vm.$refs = { forthrightTicket: { preview: async () => 'Broker estimate' } }
   return vm
 }
 
@@ -267,12 +268,64 @@ test('every mobile language supplies submitted and open status labels', () => {
   }
 })
 
-test('preview freezes payload, cancel sends nothing and context change invalidates it', async () => {
+test('a locked account can estimate a fee but cannot submit an order', async () => {
+  const vm = panel()
+  Object.assign(vm, {market:'USStock',symbol:'NVDA',displaySymbol:'NVDA',currency:'USD',chartPrice:135,
+    forthrightBlocked:true, selectedCredential:{id:18,exchange_id:'forthright'},ready:true})
+  vm.form = {inputMode:'amount', notional:100, orderType:'market'}
+  vm.draftValid = options.computed.draftValid.call(vm)
+  vm.canSubmit = options.computed.canSubmit.call(vm)
+  vm.validateOrder = () => ''
+  let previews = 0
+  vm.$refs.forthrightTicket.preview = async () => { previews++; return 'Broker estimate' }
+  assert.equal(vm.canSubmit,false)
+  await vm.submit('buy')
+  assert.equal(previews,0)
+  await vm.submit('buy',true)
+  assert.equal(previews,1)
+  assert.equal(vm.reviewOpen,false)
+  assert.equal(vm.error,'')
+  assert.equal(vm.form.notional,100)
+})
+
+test('ordinary Forthright buys and sells submit once, ignore double taps and abort stale previews', async () => {
+  const calls = []
+  brokerApi.placeOrder = async (...args) => { calls.push(args); return { data: {} } }
+  try {
+    for (const side of ['buy','sell']) {
+      for (const mode of ['direct','switch','unmount','blocked']) {
+        const vm=panel()
+        Object.assign(vm,{market:'USStock',symbol:'NVDA',displaySymbol:'NVDA',tradeContext:'18:USStock:NVDA',
+          canSubmit:true,selectedCredential:{id:18,exchange_id:'forthright'},currency:'USD',chartPrice:135})
+        vm.form={inputMode:'quantity',quantity:1,orderType:'market'}
+        vm.validateOrder=()=>'';vm.refresh=async()=>{}
+        vm.openReview=()=>assert.fail('unexpected review')
+        let finish
+        vm.$refs.forthrightTicket.preview = () => new Promise(resolve => { finish = resolve })
+        const count=calls.length
+        const first=vm.submit(side)
+        await vm.submit(side)
+        if(mode==='switch')vm.tradeContext='19:USStock:NVDA'
+        if(mode==='unmount')vm.disposed=true
+        if(mode==='blocked')vm.forthrightBlocked=true
+        finish('Fee')
+        await first
+        assert.equal(calls.length,count+Number(mode==='direct'))
+        if(mode==='direct')assert.equal(calls.at(-1)[2].side,side)
+      }
+    }
+  } finally { delete brokerApi.placeOrder }
+})
+
+test('strategy preview freezes payload, cancel sends nothing and context change invalidates it', async () => {
   const vm=panel()
+  vm.$refs.forthrightTicket.preview=async payload=>{payload.stockOptions={strategy_type:'1'};return 'Broker estimate'}
   vm.ready=true;vm.canSubmit=true;vm.displaySymbol='03690';vm.selectedCredential={id:18,exchange_id:'forthright'}
   vm.currency='HKD';vm.validateOrder=()=>'';vm.refresh=async()=>{}
   vm.lotSize=100;vm.form={quantity:1,orderType:'limit',price:60}
   const first=vm.submit('buy')
+  await Promise.resolve()
+  assert.equal(vm.review.brokerSummary, 'Broker estimate')
   assert.equal(vm.review.quantity,100)
   assert.equal(vm.review.price,60)
   assert.equal(vm.reviewOpen,true)
@@ -282,6 +335,7 @@ test('preview freezes payload, cancel sends nothing and context change invalidat
   await first
   assert.equal(vm.busy,false)
   const second=vm.submit('buy')
+  await Promise.resolve()
   vm.selectedCredential={id:20,exchange_id:'tiger'}
   vm.resolveReview(true)
   await second
@@ -297,10 +351,13 @@ test('confirmed amount preview routes exact shares to each direct broker account
     vm.form={inputMode:'amount',notional:1000,orderType:'limit',price:300}
     vm.refresh=async()=>{}
     const request=vm.submit('buy')
-    assert.equal(calls.length,['tiger','webull','forthright'].indexOf(exchange_id))
-    const previewQty=vm.review.quantity
-    vm.form.notional=2000
-    vm.resolveReview(true)
+    await Promise.resolve()
+    const previewQty=exchange_id==='forthright'?3.3333:vm.review.quantity
+    if(exchange_id!=='forthright'){
+      assert.equal(calls.length,['tiger','webull'].indexOf(exchange_id))
+      vm.form.notional=2000
+      vm.resolveReview(true)
+    } else assert.equal(vm.reviewOpen,false)
     await request
     const [broker,id,payload]=calls.at(-1)
     assert.equal(broker,exchange_id)

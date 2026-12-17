@@ -21,6 +21,9 @@ RUN APP_VERSION="$APP_VERSION" GIT_TAG="$GIT_TAG" pnpm run build
 
 FROM ${NGINX_IMAGE}
 
+RUN sed -i -E 's/worker_connections[[:space:]]+[0-9]+;/worker_connections  32768;/' /etc/nginx/nginx.conf \
+    && grep -q 'worker_connections  32768;' /etc/nginx/nginx.conf
+
 RUN apk upgrade --no-cache \
     && apk add --no-cache curl
 

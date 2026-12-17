@@ -45,10 +45,11 @@ test('watchlist and chart header retain futures precision and legacy fallbacks',
   runInNewContext(`${code}\nformatter = formatPrice`, scope)
   assert.match(watchlist, /formatPrice\(item.price, item.market, item.symbol\)/)
   const chart = read('src/views/indicator/Chart.vue')
-  const priceFunction = chart.match(/^const price=(.+)$/m)[1]
+  const priceFunction = chart.match(/^const price=(value=>\{[\s\S]*?\n\})/m)[1]
+  const chartData = { value: null }
   for (const [symbol, price, expected] of instruments) {
     assert.equal(scope.formatter(price, 'Futures', symbol), expected)
-    const chartScope = { ...scope, form: { market: 'Futures', symbol } }
+    const chartScope = { ...scope, form: { market: 'Futures', symbol }, chartData }
     runInNewContext(`formatter = ${priceFunction}`, chartScope)
     assert.equal(chartScope.formatter(price), expected)
     assert.equal(chartScope.formatter(null), '—')
@@ -57,12 +58,18 @@ test('watchlist and chart header retain futures precision and legacy fallbacks',
   assert.equal(scope.formatter(65.75, 'HKStock', '03690'), '65.75')
   assert.equal(scope.formatter(null, 'Futures', '6AZ26'), '—')
   assert.equal(scope.formatter(0.12345678, 'Futures', 'UNKNOWNZ26'), '0.123457')
+  chartData.value = { chart_stream: true, pricePrecision: 4 }
+  const broker = { ...scope, chartData, form: { market: 'USStock', symbol: 'SPCX' } }
+  runInNewContext(`formatter = ${priceFunction}`, broker)
+  assert.equal(broker.formatter(149.855), '149.8550')
+  chartData.value.pricePrecision = 2
+  assert.equal(broker.formatter(149.855), (149.855).toFixed(2))
 })
 
 test('chart axes reset contract precision on symbol changes and account quotes carry symbol', () => {
   const chart = read('src/components/MarketChart.vue')
   assert.match(read('src/views/indicator/Chart.vue'), /:market="form.market" :symbol="form.symbol"/)
-  assert.match(chart, /setPriceVolumePrecision\(futuresPriceDecimals\(props.market,props.symbol\)\?\?2,chart.getPriceVolumePrecision\(\).volume\)/)
+  assert.match(chart, /setPriceVolumePrecision\(props.data\?\.pricePrecision\?\?futuresPriceDecimals\(props.market,props.symbol\)\?\?2,chart.getPriceVolumePrecision\(\).volume\)/)
   assert.match(chart, /watch\(\(\)=>\[props.data,props.market,props.symbol,props.main,props.lower\],render/)
   assert.match(read('src/views/profile/CredentialDetail.vue'), /accountPrice\(value,locale.value,row.market,row.symbol\)/)
 })

@@ -23,6 +23,7 @@ test('successful credential save clears sensitive fields before leaving',async()
   const state={form:{private_key:'private-marker',trade_password:'password-marker',exchange_id:'forthright'},isDirectBroker:true,validate:()=>true,$t:key=>key,$router:{replace:()=>{assert.equal(state.form.private_key,'')}}}
   state.credentialPayload=()=>({...state.form})
   state.clearCredentialSecrets=component.methods.clearCredentialSecrets.bind(state)
+  state.connectBroker=component.methods.connectBroker.bind(state)
   await component.methods.submit.call(state)
   assert.equal(sent.private_key,'private-marker')
   assert.equal(state.form.trade_password,'')
@@ -35,6 +36,7 @@ test('failed save never logs an Axios error containing the submitted key',async(
   const logs=[]
   const component=options({console:{error:(...args)=>logs.push(args)},brokerApi:{connect:async()=>{throw {config:{data:{privateKey:'private-marker'}},message:'failed'}}}})
   const state={form:{exchange_id:'forthright'},isDirectBroker:true,validate:()=>true,credentialPayload:()=>({}),$t:key=>key}
+  state.connectBroker=component.methods.connectBroker.bind(state)
   await component.methods.submit.call(state)
   assert.equal(logs.length,0)
   assert.equal(state.saving,false)

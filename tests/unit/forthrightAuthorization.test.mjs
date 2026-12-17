@@ -11,13 +11,32 @@ function setup(api) {
   let teardown, poll, stopped = false
   const scope = {
     ref: value => ({ value }), watch: (read, callback) => watchers.push(callback),
-    defineProps: () => props, useI18n: () => ({ t: key => key }), brokerApi: api,
+    defineEmits: () => () => {}, defineProps: () => props, useI18n: () => ({ t: key => key }), brokerApi: api,
     startVisiblePolling: (refresh, options) => { poll = { refresh, ...options }; return () => { stopped = true } },
     onBeforeUnmount: callback => { teardown = callback }
   }
-  vm.runInNewContext(script + '\nresult = { restore, unlock, phase, code, message, busy, checking, root }', scope)
+  vm.runInNewContext(script + '\nresult = { restore, unlock, phase, code, message, busy, checking, root, password, blocked }', scope)
   return { ...scope.result, props, watchers, poll, teardown: () => teardown(), stopped: () => stopped }
 }
+
+test('a password challenge blocks trading until a separate SMS verification succeeds', async () => {
+  const calls = []
+  const state = setup({ unlock: async (...args) => {
+    calls.push(args)
+    if (!args[1]) throw new Error('brokerAccounts.forthright.secondAuthRequired')
+    return { data: { authorization: { state: 'verified' } } }
+  } })
+  state.password.value = 'temporary'
+  await state.unlock('')
+  assert.equal(state.phase.value, 'verify')
+  assert.equal(state.blocked.value, true)
+  assert.equal(state.password.value, '')
+  state.code.value = '1234'
+  await state.unlock(state.code.value)
+  assert.deepEqual(calls, [[18, '', 'temporary'], [18, '1234', '']])
+  assert.equal(state.blocked.value, false)
+  assert.equal(state.code.value, '')
+})
 
 test('mobile restores historical verification and polls the new SMS requirement without unlocking', async () => {
   let latest = 'verified'

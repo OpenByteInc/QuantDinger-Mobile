@@ -26,6 +26,7 @@
             <span class="watch-price" :class="quoteTone(item.changePercent)">
               <small v-if="Number(item.price) > 0 && watchlistQuoteUnit(item) && watchlistQuoteUnit(item) !== 'points'" class="watch-price-unit" :title="watchlistQuoteUnit(item)">{{ priceUnitLabel(item) }}</small>
               <strong>{{ formatPrice(item.price, item.market, item.symbol) }}</strong>
+              <small v-if="item.snapshot_only || item.source === 'yahoo:minute'" class="watch-snapshot">{{ t('brokerAccounts.forthright.depth.snapshot') }}</small>
               <small v-if="Number(item.price) > 0 && watchlistQuoteUnit(item) === 'points'" class="watch-price-unit">{{ priceUnitLabel(item) }}</small>
             </span>
             <strong :class="['watch-change', quoteTone(item.changePercent)]">{{ formatQuoteChange(item.changePercent) }}</strong>
@@ -50,7 +51,8 @@
 import AppPagination from '@/components/AppPagination.vue'
 import AssetLogo from '@/components/AssetLogo.vue'
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
-import { getBaseUrl, watchlistApi } from '@/api'
+import { getBaseUrl, indicatorApi, watchlistApi } from '@/api'
+import { subscribeChart } from '@/utils/brokerChartStream'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { startWatchlistQuoteStream } from '@/utils/watchlistQuoteStream'
@@ -106,6 +108,13 @@ async function loadWatchlist() {
     watchlist.value = list
     if (watchlist.value.length) {
       stopQuoteStream = startWatchlistQuoteStream({
+        expectedCount: list.length,
+        subscribe: (onQuotes, onQuiet) => subscribeChart({
+          base: getBaseUrl(),
+          ticket: () => indicatorApi.chartStreamTicket({ kind: 'watchlist' }),
+          onQuotes,
+          onQuiet
+        }),
         initialRows: quotes.value.filter(quote => list.some(item => String(item.asset_id) === String(quote.asset_id))),
         url: () => `${getBaseUrl().replace(/\/$/, '')}/api/market/watchlist/stream`,
         headers: () => { const token = localStorage.getItem('token'); return token ? { Authorization: `Bearer ${token}` } : {} },
@@ -187,6 +196,7 @@ defineExpose({ refresh: loadWatchlist })
 .watch-price { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 3px; min-width: 0; text-align: right; font-size: 14px; font-weight: 600; letter-spacing: -.02em; }
 .watch-price strong { max-width: 100%; white-space: normal; overflow-wrap: anywhere; font-size: inherit; font-weight: inherit; }
 .watch-price-unit { flex-shrink: 0; color: inherit; font-size: 11px; font-weight: 500; letter-spacing: 0; }
+.watch-snapshot { flex-basis: 100%; font-size: 10px; font-weight: 400; opacity: .8; }
 .watch-change { padding: 0; background: transparent; text-align: right; color: var(--muted); font-size: 14px; font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
 .strategy-page .watchlist-empty {
   display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; width: 100%;
