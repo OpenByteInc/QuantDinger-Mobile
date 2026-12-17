@@ -18,7 +18,7 @@ export default {
     diagnose: '看一下 {symbol} 的趋势',
     news: '最近有什么消息值得关注？',
     risk: '现在有哪些机会与风险？',
-    title: '今天想一起研究什么？',
+    title: '今天想研究什么？',
     subtitle: '聊行情、看策略，或从一个问题开始。',
     placeholder: '说说你的研究任务…',
     hint: '直接提问，或选择标的开始研究'
@@ -42,7 +42,7 @@ export default {
     diagnose: '看一下 {symbol} 的趨勢',
     news: '最近有什麼消息值得關注？',
     risk: '現在有哪些機會與風險？',
-    title: '今天想一起研究什麼？',
+    title: '今天想研究什麼？',
     subtitle: '聊行情、看策略，或從一個問題開始。',
     placeholder: '說說你的研究任務…',
     hint: '直接提問，或選擇標的開始研究'

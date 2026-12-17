@@ -40,6 +40,7 @@ export default {
     open_positions: '{count} 件', no_positions_short: '建玉なし', unavailable_market: 'クイック取引は暗号資産のみ対応', order: '注文', positions: '建玉', history: '注文履歴',
     order_market: '成行', order_limit: '指値', live_price: 'チャート最新価格', amount: '注文金額', buy_amount: '買付金額', sell_amount: '売却金額', buy_quantity: '買付数量', sell_quantity: '売却数量', by_amount: '金額指定', by_quantity: '数量指定', margin_amount: '証拠金', price: '指値価格', leverage: 'レバレッジ', cross: 'クロス', isolated: '分離',
     notional: '想定元本 {amount} USDT', risk_orders: '利確 / 損切', optional: '任意', take_profit: '利確トリガー', stop_loss: '損切トリガー',
+    practice_warning: '現在の口座環境は{environment}です。送信前に口座、売買方向、金額を確認してください。',
     live_warning: '実取引です。送信前に方向、金額、レバレッジ、利確・損切を確認してください。',
     complete_order: '口座を選択し、有効な注文内容を入力してください', confirm_title: '実注文を確認', confirm_quantity: '{account}\n{symbol} · {market}\n{side} · {type}\n数量：{quantity} {unit}\n価格：{price}\n実取引口座へ送信されます。', confirm_message: '{side} {symbol}\n{type} · {amount} USDT\n実取引口座へ送信されます。', confirm_submit: '注文する', order_success: '注文を送信しました',
     size: '数量', value: 'コスト / 現在', entry: '建値', mark: 'マーク', holding: '保有', unit_price: '単価', current_value: '現在価値', close_position: '決済', market_close: '成行決済', limit_close: '指値決済', close_full: '全決済', close_quantity: '決済数量', close_amount: '決済金額', close_available: '決済可能数量', estimated_close_quantity: '決済予定数量：{size} {unit}', close_size_invalid: '有効な決済数量または金額を入力してください', close_size_exceeds: '決済数量は現在の建玉を超えられません', close_price_invalid: '有効な指値を入力してください', close_price_unavailable: '金額を数量に換算するための参照価格がありません', close_success: '決済指示を送信しました',

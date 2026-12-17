@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { holdingQuoteKey, marketMovements } from '../../src/views/asset-overview/homeSeries.mjs'
+import { toTimestamp } from '../../src/utils/chartData.js'
 import { accountSummaries, strategyPositions } from '../../src/views/asset-overview/analytics.mjs'
 
 const source = file => readFileSync(new URL('../../src/views/asset-overview/' + file, import.meta.url), 'utf8')
-const options = new Function('clock', 'accountSummaries', 'strategyPositions', 'return {' + source('dashboard.js').split('  computed: {')[1]
-  .replace(/^/, 'computed: {'))(() => 200, accountSummaries, strategyPositions)
+const options = new Function('clock', 'accountSummaries', 'strategyPositions', 'holdingQuoteKey', 'marketMovements', 'return {' + source('dashboard.js').split('  computed: {')[1]
+  .replace(/^/, 'computed: {'))(() => 200, accountSummaries, strategyPositions, holdingQuoteKey, marketMovements)
 
 test('transfer history retains the recorded destination name after renames', () => {
   const vm = { ...options.methods, analysisAccounts: [{ id: 'a', name: 'Source' }, { id: 'b', name: 'New' }], providers: new Map() }
@@ -156,6 +158,7 @@ test('the portfolio scope switch keeps summaries, balances, holdings and activit
     rows: [{ symbol: 'ABC', account: String(i), value: 10, market: 'USStock' }]
   }))
   const vm = {
+    movements: marketMovements([{ market: 'USStock', symbol: 'ABC', price: 15, changePercent: 2 }]),
     ...options.methods, accountLabel: a => a.id, paper: false, filter: '0', category: 'USStock', portfolio: 'one', search: 'XYZ',
     state: { config: { accounts }, snapshot: { accounts, cash: 11, paper: { cash: 22 } },
       strategies: accounts.map(a => ({ credential: a.credential, symbol: 'ABC', quantity: 1 })),
@@ -171,6 +174,8 @@ test('the portfolio scope switch keeps summaries, balances, holdings and activit
     assert.equal(vm.category, '')
     assert.deepEqual(vm.analysisAccounts.map(a => a.id), ids)
     assert.deepEqual(vm.holdings.map(r => r.account), ids)
+    assert.equal(vm.holdings[0].marketQuote.price, 15)
+    assert.equal(vm.holdings[0].value, 10)
     assert.deepEqual(vm.priced.map(r => r.account), ids)
     assert.deepEqual(vm.fillAccounts.map(a => a.id), ids)
     assert.deepEqual(vm.journal.map(e => e.after.account), ids)
@@ -212,6 +217,15 @@ test('cash entry becomes visible before a slow refresh, late responses cannot re
   await Promise.resolve()
   assert.equal(vm.state.version, 9)
   assert.deepEqual(vm.snap, {})
+})
+
+test('fill timestamps support Unix seconds, milliseconds and broker wall times', () => {
+  const component = new Function('toTimestamp', 'PagedRows', 'MetricHint', 'return ' + source('RecentFills.vue').split('export default ')[1].split('</script>')[0])(toTimestamp, {}, {})
+  const stamp = component.methods.stamp.bind({ locale: 'en-US', tr: key => key })
+  const expected = new Date(1700000000000).toLocaleString('en-US')
+  for (const value of [1700000000, '1700000000', 1700000000000, '2023-11-14T22:13:20Z']) assert.equal(stamp(value), expected)
+  assert.equal(stamp('2023-11-14T22:13:20'), '2023-11-14 22:13:20 · fillTime')
+  for (const value of [undefined, null, {}, '', 'invalid', Infinity]) assert.equal(stamp(value), '—')
 })
 
 test('late results from the previous selected account are ignored', async () => {
@@ -290,7 +304,19 @@ test('the daily window uses UTC midnight converted to local time and is separate
   const view = source('index.vue')
   const daily = view.split('id="daily-title"')[1].split('id="channels-title"')[0]
   assert.match(daily, /prefs\.daily/)
-  assert.match(daily, /time: reportTime/)
+  assert.match(daily, /v-model="form.reportTime"/)
+  assert.match(daily, /v-model="form.reportTimeZone"/)
+  assert.match(daily, /time: nextReport/)
+  const book = { reportTime: '07:30', reportTimeZone: 'Asia/Shanghai' }
+  assert.equal(options.computed.reportTime.call({ book }), '07:30 · Asia/Shanghai')
+  const ctx = { now, form: { ...book, daily: true }, state: {} }
+  assert.equal(options.computed.nextReport.call(ctx), '2026-12-14 · 07:30')
+  ctx.now = Date.parse('2026-12-13T22:00:00Z') / 1000
+  assert.equal(options.computed.nextReport.call(ctx), '2026-12-14 · 07:30')
+  ctx.state.reportDays = ['2026-12-14']
+  assert.equal(options.computed.nextReport.call(ctx), '2026-12-15 · 07:30')
+  ctx.form.daily = false
+  assert.equal(options.computed.nextReport.call(ctx), '')
   assert.doesNotMatch(daily, /prefs\.(threshold|alerts|syncAlerts)/)
   const form = { daily: false, paperNotifications: { daily: false, alerts: true, threshold: 30 } }
   assert.equal(options.computed.needsConsent.call({ form, preferences: [{}, {}] }), false)
@@ -441,4 +467,31 @@ test('removing the last holding keeps the account unless removal was explicitly 
   vm.form.removeEmptyAccount = true
   await vm.submit()
   assert.deepEqual(calls[1], { op: 'removeAccount', data: { id: 'a', positionCount: 1, confirmPositions: true } })
+})
+
+test('holding quotes share one request across pages and ignore responses after leaving the screen', async () => {
+  const rows = Array.from({ length: 720 }, (_, i) => ({ market: 'USStock', symbol: 'A' + i }))
+  const vm = { state: { version: 5 }, accounts: [{ rows }], now: 187, snap: { at: 150 }, movements: new Map() }
+  const key = () => options.computed.quoteCycle.call(vm)
+  const first = key()
+  vm.holdingPage = 2
+  vm.now += 10
+  assert.equal(key(), first)
+  let cancel, finish
+  const calls = []
+  vm.request = body => new Promise(resolve => { calls.push(body); finish = resolve })
+  const pending = options.watch.quoteCycle.call(vm, first, null, stop => { cancel = stop })
+  assert.deepEqual(calls, [{ op: 'researchQuotes' }])
+  vm.paused = true
+  assert.equal(key(), null)
+  cancel()
+  finish([{ ...rows[0], price: 25, changePercent: 3 }])
+  await pending
+  assert.equal(vm.movements.size, 0)
+  vm.paused = false
+  vm.hidden = true
+  assert.equal(key(), null)
+  vm.hidden = false
+  vm.now += 60
+  assert.notEqual(key(), first)
 })

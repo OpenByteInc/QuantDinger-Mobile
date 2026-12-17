@@ -48,7 +48,7 @@ test('the mobile product supports persistent theme and accent preferences', asyn
     read('src/main.js')
   ])
 
-  assert.match(baseStyles, /--bg: #f4f6f8/)
+  assert.match(baseStyles, /--bg: #ffffff/)
   assert.match(baseStyles, /--bg-elevated: #ffffff/)
   assert.match(baseStyles, /--border: #e2e8f0/)
   assert.match(v2Styles, /--v2-bg: #f4f6f8/)
@@ -65,7 +65,7 @@ test('the mobile product supports persistent theme and accent preferences', asyn
   assert.doesNotMatch(accountStyles, /#b08a42|border-radius: 0 !important/)
   assert.match(accountStyles, /\.account-page \.van-cell-group--inset/)
   assert.match(baseStyles, /html\[data-theme='dark'\]/)
-  assert.match(baseStyles, /--bg: #0b0b0b/)
+  assert.match(baseStyles, /--bg: #090d14/)
   assert.match(v2Styles, /html\[data-theme='dark'\]/)
   assert.match(settings, /theme: readInitialTheme\(\)/)
   assert.match(settings, /setTheme\(theme\)/)
@@ -84,6 +84,9 @@ test('the mobile product supports persistent theme and accent preferences', asyn
 test('login initializes the settings store before rendering locale controls', async () => {
   const login = await read('src/views/login/index.vue')
 
+  const header = login.match(/<header class="login-header">([\s\S]*?)<\/header>/)?.[1] || ''
+  assert.equal(header.match(/<img\b/g)?.length, 1)
+  assert.match(header, /class="logo-image"/)
   assert.match(login, /import \{ useSettingsStore, useUserStore \} from '@\/stores'/)
   assert.match(login, /settingsStore: useSettingsStore\(\)/)
   assert.match(login, /\.brand-copy h1 \{[\s\S]*font-family: var\(--font-display\)/)

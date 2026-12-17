@@ -40,6 +40,7 @@ export default {
     open_positions: '{count} 個持倉', no_positions_short: '暫無持倉', unavailable_market: '快速下單目前僅支援加密貨幣', order: '下單', positions: '持倉', history: '訂單',
     order_market: '市價', order_limit: '限價', live_price: '圖表最新價', amount: '交易金額', buy_amount: '買入金額', sell_amount: '賣出金額', buy_quantity: '買入數量', sell_quantity: '賣出數量', by_amount: '按金額', by_quantity: '按數量', margin_amount: '保證金', price: '委託價格', leverage: '槓桿', cross: '全倉', isolated: '逐倉',
     notional: '預計名義價值 {amount} USDT', risk_orders: '止盈止損', optional: '可選', take_profit: '止盈觸發價', stop_loss: '止損觸發價',
+    practice_warning: '目前帳戶為{environment}。送出前請核對帳戶、交易方向和金額。',
     live_warning: '這是實盤交易。提交後會使用所選帳戶真實下單，請核對方向、金額、槓桿及止盈止損。',
     complete_order: '請選擇帳戶並填寫有效參數', confirm_title: '確認實盤下單', confirm_quantity: '{account}\n{symbol} · {market}\n{side} · {type}\n數量：{quantity} {unit}\n價格：{price}\n將傳送至真實交易帳戶。', confirm_message: '{side} {symbol}\n{type} · {amount} USDT\n將傳送至真實交易帳戶。', confirm_submit: '確認下單', order_success: '訂單已提交',
     size: '數量', value: '成本 / 目前', entry: '開倉價', mark: '標記價', holding: '持有', unit_price: '單價', current_value: '目前價值', close_position: '平倉', market_close: '市價平倉', limit_close: '限價平倉', close_full: '全部平倉', close_quantity: '平倉數量', close_amount: '平倉金額', close_available: '可平數量', estimated_close_quantity: '預計平倉數量：{size} {unit}', close_size_invalid: '請輸入有效的平倉數量或金額', close_size_exceeds: '平倉數量不能超過目前持倉', close_price_invalid: '請輸入有效的限價價格', close_price_unavailable: '缺少參考價格，暫時無法按金額換算', close_success: '平倉指令已提交',

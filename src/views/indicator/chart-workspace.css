@@ -1,6 +1,6 @@
-.terminal-page { width:100%; max-width:520px; min-height:100%; margin:0 auto; padding:var(--safe-area-top,0px) 0 24px; background:var(--v2-surface); color:var(--v2-text); font-family:var(--font-sans); }
+.terminal-page { width:100%; max-width:520px; min-height:100%; margin:0 auto; padding:var(--safe-area-top,0px) 0 24px; background:var(--v2-bg); color:var(--v2-text); font-family:var(--font-sans); }
 .market-head { padding:0 var(--page-gutter) 8px; }
-.market-head .chart-header { min-height:44px; margin:0; border-bottom:0; }
+.market-head .chart-header { min-height:52px; margin:0; border-bottom:0; }
 .chart-header :deep(.workspace-header-title) { padding:0; }
 .chart-header :deep(.workspace-header-actions) { gap:0; }
 .market-head button { border:0; background:transparent; color:inherit; }
@@ -18,7 +18,7 @@
 .source > .van-icon { font-size:12px; }
 .quote-overview { font-variant-numeric:tabular-nums; display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; }
 .quote { display:flex; min-width:0; flex-wrap:wrap; align-items:baseline; gap:2px 8px; }
-.quote strong { font-size:25px; line-height:1.2; font-weight:600; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.quote strong { font-size:29px; line-height:1.2; font-weight:700; color:inherit; letter-spacing:-.035em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .quote > span { font-size:12px; font-weight:500; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .quote-details { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 12px; color:var(--v2-muted); line-height:1.5; }
 .quote-details > small { font-size:10px; }
@@ -28,10 +28,10 @@
 .candle-facts dd { margin:0; font-variant-numeric:tabular-nums; }
 .timeframes,.indicators { display:flex; overflow-x:auto; scrollbar-width:none; }
 .timeframes::-webkit-scrollbar,.indicators::-webkit-scrollbar { display:none; }
-.timeframes { flex-shrink:0; padding:0; scroll-snap-type:x mandatory; border-block:1px solid var(--panel-line); background:var(--v2-surface-2); }
-.timeframes button { flex:0 0 calc(100% / 7); scroll-snap-align:start; padding:0; position:relative; min-height:44px; border:0; background:transparent; color:var(--v2-muted); font-size:12px; }
+.timeframes { flex-shrink:0; padding:0; scroll-snap-type:x mandatory; padding-inline:8px; background:transparent; }
+.timeframes button { flex:0 0 calc(100% / 7); scroll-snap-align:start; border-radius:10px; padding:0; position:relative; min-height:44px; border:0; background:transparent; color:var(--v2-muted); font-size:12px; }
+.timeframes button .van-icon-ellipsis { font-size:20px; }
 .timeframes button.active { color:var(--v2-brand-strong); font-weight:650; background:var(--panel-tint); }
-.timeframes button.active::after { content:''; position:absolute; right:24%; bottom:0; left:24%; height:3px; border-radius:2px; background:var(--v2-brand); }
 .indicator-select { display:flex; flex-shrink:0; gap:8px; padding:4px var(--page-gutter); }
 .indicator-select button { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; min-height:44px; padding:0 10px; border:1px solid var(--v2-line); border-radius:6px; color:var(--v2-text); background:var(--v2-surface-2); font-size:12px; }
 .indicator-button { flex:1; }
@@ -51,11 +51,9 @@
 .indicators i { display:none; }
 .indicators i+button { box-shadow:inset 1px 0 var(--v2-line); }
 @media(min-width:400px) {
-  .timeframes button { flex-basis:calc(100% / 9); }
   .indicators button { flex-basis:calc(100% / 6); }
 }
 @media(min-width:500px) {
-  .timeframes button { flex-basis:10%; }
   .indicators button { flex-basis:12.5%; }
 }
 .more-indicators { flex:none; align-self:stretch; box-shadow:-8px 0 10px -4px var(--v2-surface); position:relative; padding:0 12px; border:0; border-left:1px solid var(--v2-line); background:var(--v2-surface); color:var(--v2-muted); font-size:12px; }
@@ -66,7 +64,7 @@
 .signal-summary > span > i.down { background:var(--v2-red); }
 .signal-summary button { display:inline-flex; align-items:center; gap:4px; flex-shrink:0; min-height:44px; margin-left:auto; padding:0; border:0; background:transparent; color:var(--v2-muted); font-size:11px; }
 .updated { color:var(--v2-muted); font-size:10px; }
-.trade-section { scroll-margin-top:0; }
+.order-sheet h2 button { position:absolute; top:5px; right:10px; padding:0; width:44px; height:44px; background:none; color:var(--v2-muted); border:0; font-size:20px; }
 .terminal-page.expanded { position:fixed; z-index:200; inset:0; display:flex; flex-direction:column; width:100%; max-width:none; height:100dvh; min-height:0; padding:var(--safe-area-top,0px) 0 0; overflow:hidden; }
 .expanded .market-head { flex-shrink:0; padding:0 12px 8px; }
 .expanded .quote-overview { min-height:30px; }
@@ -114,3 +112,15 @@ button:focus-visible { outline:2px solid var(--accent-ink); outline-offset:-2px;
 @media(prefers-reduced-motion:reduce) { .workspace-header-action.refreshing :deep(.van-icon) { animation:none; } }
 
 @media(min-width:720px) { .terminal-page:not(.expanded) { border-inline:1px solid var(--v2-line); } }
+
+.instrument { display:flex; align-items:center; gap:10px; }
+.instrument .symbol { font-size:20px; }
+.instrument .asset-logo { border-radius:50%; }
+.instrument .source { padding:4px 9px; background:var(--v2-surface-2); border-radius:10px; color:var(--v2-text); min-height:38px; max-width:52%; }
+.source-copy { flex-direction:row; align-items:center; gap:4px; flex-wrap:wrap; }
+.source-copy b,.source-copy small { font-size:12px; font-weight:600; }
+.order-actions { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:12px var(--page-gutter); }
+.order-actions button { min-height:48px; border-radius:13px; font-size:16px; font-weight:650; border:0; }
+.order-sheet { max-width:520px; margin-inline:auto; right:0; max-height:90vh; max-height:90dvh; overscroll-behavior:contain; background:var(--v2-surface); }
+.order-sheet h2 { position:sticky; top:0; z-index:2; margin:0; padding:15px 52px 15px var(--page-gutter); font-size:18px; background:var(--v2-surface); overflow-wrap:anywhere; }
+.trade-section { scroll-margin-top:58px; }

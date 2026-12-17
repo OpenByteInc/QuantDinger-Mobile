@@ -17,7 +17,6 @@ defineProps({ title: { type: String, default: '' } })
   align-items: center;
   gap: 8px;
   min-height: 56px;
-  border-bottom: 1px solid var(--v2-line);
   color: var(--v2-text);
   font-family: var(--font-sans);
 }
@@ -26,12 +25,12 @@ defineProps({ title: { type: String, default: '' } })
   min-width: 0;
   margin: 0;
   padding: 8px 0;
-  font-size: var(--type-nav-title);
-  font-weight: var(--weight-semibold);
+  font-size: 21px;
+  font-weight: 700;
   line-height: 24px;
   overflow-wrap: anywhere;
 }
-.workspace-header-actions { display: flex; flex-shrink: 0; align-items: center; gap: 4px; }
+.workspace-header-actions { display: flex; flex-shrink: 0; align-items: center; gap: 0; }
 .workspace-header :deep(.workspace-header-action) {
   position: relative;
   display: grid;

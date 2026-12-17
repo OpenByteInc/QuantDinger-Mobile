@@ -1,18 +1,25 @@
 <template>
   <div class="terminal-page" :class="{expanded}">
     <section class="market-head" :class="{'stock-market':isStockMarket}">
-      <WorkspaceHeader class="chart-header">
+      <WorkspaceHeader class="chart-header" :title="t('v2.nav.indicator')">
         <template v-if="expanded" #leading><button class="workspace-header-action" :aria-label="t('audit.exitFullscreen')" @click="expanded=false"><van-icon name="arrow-left"/></button></template>
-        <template #title><button class="symbol" @click="symbolPickerOpen=true"><span class="symbol-copy"><strong>{{ form.symbol }}</strong><small v-if="stockName" :title="stockName">{{ stockName }}</small></span><van-icon name="arrow-down"/></button></template>
+        <template v-if="expanded" #title><button class="symbol" @click="symbolPickerOpen=true"><span class="symbol-copy"><strong>{{ form.symbol }}</strong><small v-if="stockName" :title="stockName">{{ stockName }}</small></span><van-icon name="arrow-down"/></button></template>
         <template #actions>
           <button v-if="!expanded" class="workspace-header-action chart-toggle" :aria-label="t(chartCollapsed?'chart_workspace.expandChart':'chart_workspace.collapseChart')" :title="t(chartCollapsed?'chart_workspace.expandChart':'chart_workspace.collapseChart')" :aria-expanded="!chartCollapsed" aria-controls="indicator-chart-workspace" @click="chartCollapsed=!chartCollapsed"><van-icon :name="chartCollapsed?'arrow-down':'arrow-up'"/></button>
           <button v-if="!expanded" class="workspace-header-action" :aria-label="t('audit.fullscreen')" @click="expanded=true"><van-icon name="expand-o"/></button>
           <button class="workspace-header-action" :class="{refreshing:chartRefreshing}" :aria-label="t('common.refresh')" :disabled="loading || chartRefreshing" @click="loadChart()"><van-icon name="replay"/></button>
         </template>
       </WorkspaceHeader>
-      <div class="quote-overview">
-        <div class="quote" :class="change===null?'':change<0?'down':'up'"><strong><RollingNumber :text="price(latestPrice)" :value="latestPrice" :context-key="streamContext"/></strong><span><RollingNumber :text="change===null?'—':`${change>0?'+':''}${change.toFixed(2)}%`" :value="change" :context-key="streamContext"/></span></div>
+      <div v-if="!expanded" class="instrument">
+        <button class="symbol" @click="symbolPickerOpen=true">
+          <AssetLogo :asset="form" />
+          <span class="symbol-copy"><strong>{{ form.symbol }}</strong><small v-if="stockName">{{ stockName }}</small></span>
+          <van-icon name="arrow-down"/>
+        </button>
         <button v-if="form.market.toLowerCase()==='crypto'" class="source" :aria-label="sourceLabel" :title="sourceLabel" @click="sourceOpen=true"><ExchangeLogo :exchange="form.exchangeId" :size="20" aria-hidden="true"/><span class="source-copy"><b>{{ EXCHANGE_BRANDS[form.exchangeId]?.name || form.exchangeId }}</b><small>{{ t(form.marketType==='swap'?'chart_trade.swap':'chart_trade.spot') }}</small></span><van-icon name="arrow-down"/></button>
+      </div>
+      <div class="quote-overview">
+        <div class="quote" :class="change > 0 ? 'up' : change < 0 ? 'down' : ''"><strong><RollingNumber :text="price(latestPrice)" :value="latestPrice" :context-key="streamContext"/></strong><span><RollingNumber :text="change===null?'—':`${change>0?'+':''}${change.toFixed(2)}%`" :value="change" :context-key="streamContext"/></span></div>
       </div>
       <div class="quote-details">
         <dl class="candle-facts"><div><dt :aria-label="t('chart_workspace.high')" :title="t('chart_workspace.high')"><van-icon name="arrow-up" aria-hidden="true"/></dt><dd>{{ price(latestCandle?.high) }}</dd></div><div><dt :aria-label="t('chart_workspace.low')" :title="t('chart_workspace.low')"><van-icon name="arrow-down" aria-hidden="true"/></dt><dd>{{ price(latestCandle?.low) }}</dd></div></dl>
@@ -20,7 +27,13 @@
       </div>
     </section>
     <div id="indicator-chart-workspace" v-show="chartVisible" class="chart-workspace">
-    <div class="timeframes"><button v-for="time in timeframes" :key="time" :class="{active:form.timeframe===time}" @click="form.timeframe=time;loadChart()">{{ time }}</button></div>
+    <div class="timeframes" role="group" :aria-label="t('trading.timeframe')">
+      <button v-for="time in mainPeriods" :key="time" type="button" :class="{active:form.timeframe===time}" :aria-pressed="form.timeframe===time" @click="form.timeframe=time;loadChart()">{{ time }}</button>
+      <button type="button" :class="{active:!mainPeriods.includes(form.timeframe)}" :aria-label="t('common.more') + ' · ' + t('trading.timeframe')" :aria-expanded="periodSheet" @click="periodSheet=true">
+        <span v-if="!mainPeriods.includes(form.timeframe)">{{ form.timeframe }}</span>
+        <van-icon :name="mainPeriods.includes(form.timeframe) ? 'ellipsis' : 'arrow-down'" />
+      </button>
+    </div>
     <div class="indicator-select"><button class="indicator-button" @click="indicatorSheetOpen=true"><span>{{ selectedIndicator?.name || t('indicator_chart.choose_indicator') }}</span><van-icon name="arrow-down"/></button><button class="chart-type-button" :aria-label="`${t('indicator_chart.chart_type')}: ${selectedChartTypeLabel}`" :title="`${t('indicator_chart.chart_type')}: ${selectedChartTypeLabel}`" @click="chartTypeSheetOpen=true"><van-icon name="bar-chart-o"/></button><button v-if="parameters.length" class="parameter-button" :aria-label="t('indicator_chart.parameters')" @click="paramsOpen=true"><van-icon name="setting-o"/><b>{{ parameters.length }}</b></button></div>
     <div class="chart-area" :class="{'futures-empty':form.market==='Futures'&&!chartData?.candles?.length&&!expanded}">
       <MarketChart ref="marketChart" animate-price :data="chartData" :market="form.market" :symbol="form.symbol" :main="mainIndicator" :lower="lowerIndicator" :chart-type="chartType" :expanded="expanded" :context="{...form,instrumentId:selectedInstrumentId}" :loading="loading || displayedChartContext!==snapshotContext()" :active="chartVisible" @exit-dinger="selectChartType({value:'candle_solid'})"/>
@@ -31,11 +44,18 @@
     <div v-if="chartType!=='dinger'" class="indicator-tools"><div class="indicators"><button v-for="name in ['EMA','MA','BOLL','SAR','BBI','SMA']" :key="name" :aria-pressed="mainIndicator===name" :class="{active:mainIndicator===name}" @click="mainIndicator=mainIndicator===name?'':name">{{ name }}</button><i/><button v-for="name in ['RSI','MACD','KDJ','CCI','WR','OBV','DMI','ROC','MTM','TRIX']" :key="name" :aria-pressed="lowerIndicator===name" :class="{active:lowerIndicator===name}" @click="lowerIndicator=lowerIndicator===name?'':name">{{ name }}</button></div><button class="more-indicators" @click="$router.push('/market/all?asset_type=indicator')">+ {{ t('v2.nav.indicator') }}</button></div>
     </div>
     <div v-if="chartData?.candles?.length" class="signal-summary"><span><i :class="signalTone"/>{{ signalLabel }}</span><small v-if="updated" class="updated">{{ t('audit.updated',{time:new Date(updated).toLocaleTimeString()}) }}</small><button @click="openAi">{{ t('v2.indicator.aiExplain') }} <van-icon name="arrow"/></button></div>
-    <section v-show="!expanded" ref="tradeSection" class="trade-section"><ChartTradePanel v-if="tradeProductReady" ref="tradePanel" :market="form.market" :symbol="form.symbol" :chart-price="latestPrice" :product="selectedProduct" @context-change="onTradeContextChange" @contract-change="selectSymbol({market:'Futures',symbol:$event})"/></section>
-    <footer v-if="expanded" class="fullscreen-actions">
-      <button class="chart-research" @click="openAi"><van-icon name="chat-o"/><span>{{ t('v2.nav.research') }}</span></button>
-      <button class="trade-entry buy" :disabled="!tradePanel?.canOpenOrder" @click="openTrade('buy')">{{ t('chart_trade.buy') }}</button>
-      <button class="trade-entry sell" :disabled="!tradePanel?.canOpenOrder" @click="openTrade('sell')">{{ t('chart_trade.sell') }}</button>
+    <van-popup v-model:show="tradeSheet" class="order-sheet" position="bottom" :close-on-click-overlay="!tradePanel?.submitting" round teleport="body" :lazy-render="false" safe-area-inset-bottom>
+      <h2>{{ form.symbol }}<button type="button" :aria-label="t('common.close')" :disabled="tradePanel?.submitting" @click="tradeSheet=false"><van-icon name="cross"/></button></h2>
+      <section v-if="tradeSheet" ref="tradeSection" class="trade-section">
+        <ChartTradePanel v-if="tradeProductReady" ref="tradePanel" :source-exchange="form.exchangeId" :source-type="form.marketType"
+          :initial-side="orderSide" @side-change="orderSide=$event" :market="form.market" :symbol="form.symbol" :chart-price="latestPrice" :product="selectedProduct" @context-change="onTradeContextChange" @contract-change="selectSymbol({market:'Futures',symbol:$event})"/>
+        <van-loading v-else />
+      </section>
+    </van-popup>
+    <footer :class="expanded ? 'fullscreen-actions' : 'order-actions'">
+      <button v-if="expanded" class="chart-research" @click="openAi"><van-icon name="chat-o"/><span>{{ t('v2.nav.research') }}</span></button>
+      <button class="trade-entry buy" :disabled="!canEnterOrder" @click="openTrade('buy')">{{ t('chart_trade.buy') }}</button>
+      <button class="trade-entry sell" :disabled="!canEnterOrder" @click="openTrade('sell')">{{ t('chart_trade.sell') }}</button>
     </footer>
     <van-popup v-model:show="indicatorSheetOpen" class="indicator-picker" position="bottom" round closeable teleport="body">
       <div class="indicator-picker-head"><h3>{{ t('indicator_chart.choose_indicator') }}</h3></div>
@@ -61,6 +81,7 @@
       </div>
       <footer class="params-actions"><van-button block type="primary" @click="paramsOpen=false;loadChart()">{{ t('common.confirm') }}</van-button></footer>
     </van-popup>
+    <van-action-sheet v-model:show="periodSheet" class="chart-sheet" teleport="body" :title="t('trading.timeframe')" :actions="otherPeriods" :cancel-text="t('common.cancel')" @select="selectPeriod"/>
     <van-action-sheet v-model:show="sourceOpen" class="chart-sheet" teleport="body" :title="t('audit.source')" :actions="sourceActions" :cancel-text="t('common.cancel')" @select="selectSource"/>
     <van-action-sheet v-model:show="chartTypeSheetOpen" class="chart-sheet" teleport="body" :title="t('indicator_chart.chart_type')" :actions="chartTypeActions" :cancel-text="t('common.cancel')" @select="selectChartType"/>
     <SymbolPicker v-model:show="symbolPickerOpen" :title="t('indicator_chart.choose_symbol')" :auto-add="true" :default-market="form.market" :exchange-id="form.exchangeId" :market-type="form.marketType" :selected-symbol="form.symbol" @pick="selectSymbol"/>
@@ -76,11 +97,13 @@ import MarketChart from '@/components/MarketChart.vue'
 import RollingNumber from '@/components/RollingNumber.vue'
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
 import ExchangeLogo from '@/components/ExchangeLogo.vue'
+import AssetLogo from '@/components/AssetLogo.vue'
+import { isCryptoProduct } from '@/utils/tradeOrder'
 import ChartTradePanel from '@/components/ChartTradePanel.vue'
 import SymbolPicker from '@/components/SymbolPicker.vue'
 import ExchangeKlineWs from '@/utils/exchangeWs'
 import { toCandles } from '@/utils/chartData'
-import { mergeStreamBar, streamIsFresh, reconcileChartSnapshot } from '@/utils/chartStream'
+import { chartTimeframe, mergeStreamBar, streamIsFresh, reconcileChartSnapshot } from '@/utils/chartStream'
 import { PRICE_CHART_TYPES, normalizePriceChartType } from '@/utils/priceChartTypes'
 import { formatFuturesPrice } from '@/utils/futuresPricePrecision'
 import { useQuickTradeStore, useWatchlistStore } from '@/stores'
@@ -94,7 +117,7 @@ function readChartSnapshot(context){try{const entries=JSON.parse(localStorage.ge
 function writeChartSnapshot(context,data,updated){try{const previous=JSON.parse(localStorage.getItem(CHART_SNAPSHOT_KEY)||'[]');const entries=(Array.isArray(previous)?previous:[]).filter(entry=>entry?.context!==context&&Date.now()-Number(entry?.savedAt||0)<CHART_SNAPSHOT_TTL);entries.unshift({context,data,updated,savedAt:Date.now()});localStorage.setItem(CHART_SNAPSHOT_KEY,JSON.stringify(entries.slice(0,3)))}catch{}}
 const signalLabel=computed(()=>{const signal=chartData.value?.latest_signal;const raw=signal?.name||signal?.type;if(!raw)return t('indicator_chart.no_signal');const key=String(raw).toLowerCase();if(['buy','long','up','sell','short','down'].includes(key))return t(['buy','long','up'].includes(key)?'indicator_chart.signal_buy':'indicator_chart.signal_sell');return raw})
 const signalTone=computed(()=>{const signal=chartData.value?.latest_signal;const key=String(signal?.name||signal?.type||'').toLowerCase();return ['buy','long','up'].includes(key)?'up':['sell','short','down'].includes(key)?'down':''})
-const form=reactive({market:String(route.query.market||'Crypto'),symbol:String(route.query.symbol||'BTC/USDT'),timeframe:String(route.query.timeframe||'1H'),exchangeId:String(route.query.exchange_id||quickTradeStore.exchangeId||'binance'),marketType:String(route.query.market_type||quickTradeStore.marketType||'swap'),indicatorId:0,params:{}})
+const form=reactive({market:String(route.query.market||'Crypto'),symbol:String(route.query.symbol||'BTC/USDT'),timeframe:chartTimeframe(route.query.timeframe),exchangeId:String(route.query.exchange_id||quickTradeStore.exchangeId||'binance'),marketType:String(route.query.market_type||quickTradeStore.marketType||'swap'),indicatorId:0,params:{}})
 const sourceLabel=computed(()=>`${t('audit.source')}: ${EXCHANGE_BRANDS[form.exchangeId]?.name || form.exchangeId} · ${t(form.marketType==='swap'?'chart_trade.swap':'chart_trade.spot')}`)
 const watchlistStore=useWatchlistStore(),pickedStock=ref(null),stockSearchResults=ref([])
 const isStockMarket=computed(()=>['usstock','hkstock','cnstock'].includes(form.market.toLowerCase()))
@@ -127,10 +150,29 @@ watch(()=>[form.market,form.symbol,form.exchangeId,form.marketType],async ([mark
 },{immediate:true})
 const marketChart=ref(null)
 const tradePanel=ref(null),tradeSection=ref(null)
+const tradeSheet=ref(false)
+const orderSide=ref('buy')
+const canEnterOrder = computed(() => {
+  if (!tradeProductReady.value || tradePanel.value?.submitting) return false
+  const market = form.market.toLowerCase()
+  return market === 'crypto' ? isCryptoProduct(selectedProduct.value) :
+    ['usstock', 'hkstock'].includes(market) || form.market === 'Futures'
+})
+watch(() => [route.path, route.query.trade, tradeProductReady.value], ([path, trade, ready]) => {
+  if (path !== '/indicators/chart' || trade !== '1' || !ready) return
+  orderSide.value = 'buy'
+  tradeSheet.value = true
+  const query = { ...route.query }
+  delete query.trade
+  router.replace({ path, query })
+}, { immediate: true })
 async function openTrade(side){
- if(!tradePanel.value?.canOpenOrder||!['buy','sell'].includes(side))return
+ if(!canEnterOrder.value||!['buy','sell'].includes(side))return
+ orderSide.value=side
  expanded.value=false
+ tradeSheet.value=true
  await nextTick()
+ if(!tradePanel.value?.canOpenOrder)return
  await tradePanel.value.openOrder(side)
  tradeSection.value?.scrollIntoView({block:'start',behavior:'instant'})
 }
@@ -152,8 +194,29 @@ const chartVisible=computed(()=>expanded.value||!chartCollapsed.value)
 const chartTypeActions=computed(()=>PRICE_CHART_TYPES.map(value=>({name:t(`indicator_chart.chart_type_${value}`),value,color:value===chartType.value?'var(--v2-brand)':undefined})))
 const selectedChartTypeLabel=computed(()=>t(`indicator_chart.chart_type_${chartType.value}`))
 function selectChartType(item){chartTypeSheetOpen.value=false;chartType.value=normalizePriceChartType(item.value);localStorage.setItem('quantdinger.mobile.chartType',chartType.value)}
-const sourceOpen=ref(false);const sourceActions=computed(()=>['binance','gate','okx','bybit','bitget','htx'].flatMap(id=>['spot','swap'].map(type=>({name:EXCHANGE_BRANDS[id]?.name+' · '+t(type==='swap'?'chart_trade.swap':'chart_trade.spot'),exchangeId:id,marketType:type}))));function selectSource(item){sourceOpen.value=false;form.exchangeId=item.exchangeId;form.marketType=item.marketType;loadChart()}
+const sourceOpen=ref(false);const sourceActions=computed(()=>['binance','gate','okx','bybit','bitget','htx'].flatMap(id=>['spot','swap'].map(type=>({name:EXCHANGE_BRANDS[id]?.name+' · '+t(type==='swap'?'chart_trade.swap':'chart_trade.spot'),exchangeId:id,marketType:type}))))
+function selectSource(item) {
+  sourceOpen.value = false
+  if (form.exchangeId === item.exchangeId && form.marketType === item.marketType) return
+  form.exchangeId = item.exchangeId
+  form.marketType = item.marketType
+  if (route.query.credential_id || route.query.exchange_id || route.query.market_type) {
+    const query = { ...route.query, exchange_id: item.exchangeId, market_type: item.marketType }
+    delete query.credential_id
+    router.replace({ query })
+  }
+  loadChart()
+}
 const timeframes=['1m','3m','5m','15m','30m','1H','2H','4H','6H','8H','12H','1D','1W'];let request=0,paramsRequest=0,timer,layoutTimer,queuedChartLoad=false,queuedChartLoadSilent=true,activeChartRequestContext=''
+const mainPeriods = ['5m', '15m', '1H', '4H', '1D', '1W']
+const periodSheet = ref(false)
+const otherPeriods = computed(() => timeframes.filter(time => !mainPeriods.includes(time))
+  .map(name => ({ name, color: name === form.timeframe ? 'var(--v2-brand)' : undefined })))
+function selectPeriod ({ name }) {
+  periodSheet.value = false
+  form.timeframe = name
+  loadChart()
+}
 const selectedIndicator=computed(()=>indicators.value.find(x=>Number(x.id)===form.indicatorId))
 const filteredIndicators=computed(()=>{const keyword=indicatorQuery.value.trim().toLowerCase();if(!keyword)return indicators.value;return indicators.value.filter(item=>`${item.name||''} ${item.description||''}`.toLowerCase().includes(keyword))})
 const latestPrice=computed(()=>{const value=chartData.value?.candles?.at(-1)?.close;return value==null?null:Number(value)})
@@ -225,7 +288,10 @@ async function selectIndicator(item){
  try{const data=(await indicatorApi.getParams(form.indicatorId)).data||[];if(current!==paramsRequest)return;parameters.value=data;for(const p of data)form.params[p.name]=p.default??'';await loadChart()}catch(e){if(current===paramsRequest){error.value=e?.localizedMessage||e?.message||t('audit.loadFailed');loading.value=false}}
 }
 async function selectSymbol(item){pickedStock.value=item;form.market=item.market||'Crypto';form.symbol=item.symbol;if(form.market.toLowerCase()==='crypto'){form.exchangeId=item.exchange_id||form.exchangeId;form.marketType=item.market_type||form.marketType;selectedProduct.value={symbol:form.symbol,exchange_id:form.exchangeId,market_type:form.marketType,instrument_id:item.instrument_id||'',settle_currency:item.settle_currency||'',product_type:item.product_type||'',api_family:item.api_family||'',underlying_market:item.underlying_market||'',underlying_symbol:item.underlying_symbol||'',product_meta:item.product_meta||null}}else selectedProduct.value=null;try{await router.replace({query:{...route.query,market:form.market,symbol:form.symbol,timeframe:form.timeframe}})}finally{await loadChart()}}
-function onTradeContextChange(context){if(!context.exchangeId)return;if(context.exchangeId===form.exchangeId&&context.marketType===form.marketType)return;form.exchangeId=context.exchangeId;form.marketType=context.marketType;loadChart()}
+function onTradeContextChange(context) {
+  if (!tradeSheet.value || !context.exchangeId || form.market.toLowerCase() !== 'crypto') return
+  selectSource(context)
+}
 function openAi(){router.push({path:'/ai',query:{symbol:form.symbol,market:form.market,timeframe:form.timeframe}})}
 async function bootstrap(){void warmBaseChart();try{const loaded=await indicatorApi.getList();indicators.value=loaded.data||[];const id=Number(route.query.indicator_id||route.query.local_copy_id||0);const preferred=indicators.value.find(x=>Number(x.id)===id)||indicators.value[0];if(preferred)await selectIndicator({indicatorId:Number(preferred.id)});else await loadChart()}catch(e){if(!chartData.value?.candles?.length){error.value=e?.localizedMessage||e?.message||t('audit.loadFailed');await warmBaseChart()}}}
 function clearStreamFallback(){clearTimeout(streamFallbackTimer);streamFallbackTimer=null}
@@ -267,7 +333,7 @@ function startStream(){
 }
 function requestRecovery(){const now=Date.now();if(now-lastRecovery<5000)return;lastRecovery=now;void loadChart(true)}
 function resizeChartAfterActivation(){nextTick(()=>{marketChart.value?.resize();requestAnimationFrame(()=>marketChart.value?.resize());clearTimeout(layoutTimer);layoutTimer=setTimeout(()=>marketChart.value?.resize(),180)})}
-function stop(){expanded.value=false;pageActive=false;clearInterval(timer);timer=null;clearTimeout(layoutTimer);layoutTimer=null;stopStream();queuedChartLoad=false;queuedChartLoadSilent=true;request++;warmRequest++;loading.value=false;chartRefreshing.value=false}
+function stop(){periodSheet.value=false;tradeSheet.value=false;expanded.value=false;pageActive=false;clearInterval(timer);timer=null;clearTimeout(layoutTimer);layoutTimer=null;stopStream();queuedChartLoad=false;queuedChartLoadSilent=true;request++;warmRequest++;loading.value=false;chartRefreshing.value=false}
 function start(){
  pageActive=true;clearInterval(timer);startStream();resizeChartAfterActivation()
  timer=setInterval(()=>{
@@ -281,7 +347,21 @@ onMounted(()=>{void bootstrap();document.addEventListener('visibilitychange',vis
 watch([expanded,chartCollapsed],resizeChartAfterActivation)
 watch(streamContext,startStream,{flush:'sync'})
 watch(selectedInstrumentId,(value,previous)=>{if(pageActive&&value&&value!==previous)loadChart(true)})
-watch(()=>route.query,query=>{if(route.path!=='/indicators/chart')return;let changed=false;for(const key of ['symbol','market','timeframe'])if(query[key]&&query[key]!==form[key]){form[key]=String(query[key]);changed=true}const id=Number(query.indicator_id||query.local_copy_id||0);if(id&&id!==form.indicatorId)selectIndicator({indicatorId:id});else if(changed)loadChart()})
+watch(() => route.query, (query, previous) => {
+  if (route.path !== '/indicators/chart') return
+  let changed = false
+  const fields = { symbol: 'symbol', market: 'market', timeframe: 'timeframe', exchange_id: 'exchangeId', market_type: 'marketType' }
+  for (const [param, key] of Object.entries(fields)) {
+    if (!query[param] || query[param] === previous?.[param]) continue
+    const value = key === 'timeframe' ? chartTimeframe(query[param]) : String(query[param])
+    if (value === form[key]) continue
+    form[key] = value
+    changed = true
+  }
+  const id = Number(query.indicator_id || query.local_copy_id || 0)
+  if (id && id !== form.indicatorId) selectIndicator({ indicatorId: id })
+  else if (changed) loadChart()
+})
 watch(indicatorSheetOpen,value=>{if(!value)indicatorQuery.value=''})
 </script>
 <style scoped src="./chart-workspace.css"></style>

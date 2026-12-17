@@ -8,7 +8,17 @@ import ExchangeKlineWs, {
   parseGateSpotBar,
   resolveExchangeId
 } from '../../src/utils/exchangeWs.js'
-import { mergeStreamBar, streamIsFresh } from '../../src/utils/chartStream.js'
+import { chartTimeframe, mergeStreamBar, streamIsFresh } from '../../src/utils/chartStream.js'
+
+test('chart intervals use the same case for links, historical data and the live feed', () => {
+  assert.equal(chartTimeframe(), '1H')
+  for (const interval of ['1H', '2H', '4H', '6H', '8H', '12H', '1D', '1W']) {
+    assert.equal(chartTimeframe(interval.toLowerCase()), interval)
+    assert.equal(chartTimeframe(interval), interval)
+  }
+  assert.equal(chartTimeframe(' 30m '), '30m')
+  assert.equal(chartTimeframe('1M'), '1M')
+})
 
 const chartBar = (timestamp, close = 100) => ({
   timestamp,

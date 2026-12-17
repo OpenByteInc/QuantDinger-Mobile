@@ -1,4 +1,8 @@
 import { marketApi } from '@/api'
+import AssetLogo from '@/components/AssetLogo.vue'
+import AssetActionIcon from './AssetActionIcon.vue'
+import ValueTrend from './ValueTrend.vue'
+import { portfolioSeries, recentPrices, holdingPreview, holdingMentions, holdingQuoteKey, marketMovements } from './homeSeries.mjs'
 import AllocationRing from './AllocationRing.vue'
 import { allocationSlices, categoryColor } from './allocation.mjs'
 import PortfolioWelcome from './PortfolioWelcome.vue'
@@ -26,7 +30,7 @@ const periods = { day: 1, week: 7, month: 30, quarter: 90, ytd: 0, year: 365, al
 
 export default {
   name: 'AssetOverview',
-  components: { AllocationRing, PortfolioWelcome, PortfolioBrief, ImportReview, RecentFills, PagedRows, MarketPulse, AssetWatchlist, WorkspaceHeader, MetricHint, ReturnCalendar, HoldingList, PortfolioChart, ExchangeLogo },
+  components: { AssetLogo, AssetActionIcon, ValueTrend, AllocationRing, PortfolioWelcome, PortfolioBrief, ImportReview, RecentFills, PagedRows, MarketPulse, AssetWatchlist, WorkspaceHeader, MetricHint, ReturnCalendar, HoldingList, PortfolioChart, ExchangeLogo },
   data () {
     return {
       state: null, loading: false, issueKey: '', tab: this.$route.query.tab === 'watchlist' ? 'watchlist' : 'holdings', modal: '', form: {}, rows: [], pages, mobile, markets, currencies, quoteCurrencies,
@@ -35,8 +39,9 @@ export default {
       picture: false,
       hidden: localStorage.getItem(storageKey + 'hidden') === '1',
       ccy: localStorage.getItem(storageKey + 'currency') || 'USD',
-      performanceView: 'trend', period: 'month', periods: Object.keys(periods), mode: 'return', benchmark: 'SPY', dimension: 'category', category: '',
+      homePeriod: 'day', performanceView: 'trend', period: 'month', periods: Object.keys(periods), mode: 'return', benchmark: 'SPY', dimension: 'category', category: '',
       aggregate: false, filter: '', portfolio: '', search: '', flowVersion: null, refreshingVersion: null,
+      movements: new Map(),
       marking: false,
       marksQueued: false,
       marksFailed: false,
@@ -74,10 +79,10 @@ export default {
     },
     mixed () { return this.summaries.length > 1 },
     analysisAccounts () { return this.accounts.filter(a => !!a.paper === this.paper) },
-    analysisHistory () { return this.paper ? paperSeries(this.state.paperHistory || [], this.snap.paperDays || []) : this.state.history },
+    analysisHistory () { return this.paper ? paperSeries(this.state.paperHistory || [], this.snap.paperDays || []) : (this.state.history || []) },
     balanceIssues () { return this.analysisAccounts.filter(this.hasBalanceIssue).length },
     journal () {
-      return this.state.events.filter(event => {
+      return (this.state.events || []).filter(event => {
         if (!event.action && !['save', 'delete', 'import'].includes(event.op)) return false
         if (typeof event.paper === 'boolean') return event.paper === this.paper
         if (event.action) return !this.paper
@@ -90,7 +95,25 @@ export default {
         (a.kind === 'manual' || (this.observed(a).observed && !this.observed(a).stale && !this.observed(a).partial)))
     },
     accounts () { return this.snap.accounts || [] },
-    positions () { return this.analysisAccounts.flatMap(a => a.rows.map(r => ({ ...r, paper: !!a.paper, owner: this.accountLabel(a), editable: a.kind === 'manual' }))) },
+    positions () {
+      return this.analysisAccounts.flatMap(a => a.rows.map(r => ({
+        ...r, paper: !!a.paper, owner: this.accountLabel(a), editable: a.kind === 'manual',
+        marketQuote: this.movements.get(holdingQuoteKey(r))
+      })))
+    },
+    quoteCycle () {
+      if (!this.state || this.paused || this.hidden || this.state.pending || this.state.busy) return null
+      if (!this.accounts.some(a => a.rows.some(r => !['Cash', 'Fund', 'Other'].includes(r.market)))) return null
+      return [this.state.version, this.snap.at, Math.floor(this.now / 60)].join(':')
+    },
+    balanceWarning () {
+      if (this.hidden || !this.balanceIssues) return this.tr('partialValue')
+      const account = this.analysisAccounts.find(this.hasBalanceIssue)
+      const detail = this.balanceIssues === 1
+        ? this.accountLabel(account) + ' · ' + this.tr(this.accountStatus(account))
+        : this.tr('balanceIssues', { count: this.balanceIssues })
+      return this.tr('partialValue') + ' · ' + detail
+    },
     portfolios () { return [...new Set(this.positions.map(r => r.group).filter(Boolean))] },
     holdings () {
       const q = this.search.trim().toLowerCase()
@@ -124,6 +147,38 @@ export default {
       if (this.dimension !== 'category') return allocationSlices(list, false)
       return allocationSlices(list, true).map(row => ({ ...row, name: this.typeLabel(row.name) }))
     },
+    priceSamples () {
+      return recentPrices(this.analysisHistory, this.now)
+    },
+    holdingStories () {
+      if (this.modal !== 'holding' || this.currentReport?.failed) return []
+      return holdingMentions(this.currentReport?.text, this.form.position)
+    },
+    homeCurve () {
+      return portfolioSeries(this.analysisHistory || [], this.now, periods[this.homePeriod])
+    },
+    curveCaption () {
+      if (this.homeCurve.length < 2) return null
+      const first = this.homeCurve[0][0]
+      const last = this.homeCurve.at(-1)[0]
+      const start = new Date(first * 1000)
+      const end = new Date(last * 1000)
+      const date = start.getFullYear() === end.getFullYear()
+        ? { day: 'numeric', month: 'numeric' }
+        : { day: 'numeric', month: 'numeric', year: '2-digit' }
+      const time = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
+      const format = new Intl.DateTimeFormat(this.locale, last - first < 86400 ? time : date)
+      const sample = this.paper && this.analysisHistory.find(point => point.at === last)
+      const coverage = sample?.scope?.length && sample.count ? this.tr('accounts') + ' ' + sample.scope.length + '/' + sample.count : ''
+      return {
+        start: format.format(start), end: format.format(end),
+        change: (Math.round(this.homeCurve.at(-1)[1] * 100) - Math.round(this.homeCurve[0][1] * 100)) / 100,
+        label: [this.tr('valuationSamples', { n: this.fmt(this.homeCurve.length, 0) }), 'USD', coverage].filter(Boolean).join(' · ')
+      }
+    },
+    topHoldings () {
+      return holdingPreview(this.positions, this.priceSamples)
+    },
     history () {
       const start = this.period === 'ytd' ? Date.UTC(new Date().getUTCFullYear(), 0, 1) / 1000 : this.now - periods[this.period] * 86400
       return this.analysisHistory.filter(p => p.at >= start)
@@ -131,11 +186,42 @@ export default {
     stats () { return performance(this.history) },
     liveMonth () {
       const stale = !this.snap.at || this.now - this.snap.at > 900 || !!this.snap.missing?.length || this.state.pending
-      return monthlyReturns(this.state.history, this.now, 0, stale, this.snap.changes?.live?.since_first_sample)
+      return monthlyReturns(this.state.history || [], this.now, 0, stale, this.snap.changes?.live?.since_first_sample)
     },
     reportTime () {
+      if (this.book?.reportTime) return this.book.reportTime + ' · ' + this.book.reportTimeZone
       const start = Math.floor(this.now / 86400) * 86400000
-      return new Intl.DateTimeFormat(this.locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(start)
+      return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(start)
+    },
+    reportZones () {
+      const available = Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []
+      return [...new Set([Intl.DateTimeFormat().resolvedOptions().timeZone, 'UTC', this.book.reportTimeZone, ...available].filter(Boolean))]
+    },
+    nextReport () {
+      const { reportTime, reportTimeZone, daily, paperNotifications } = this.form
+      if (!reportTime || !reportTimeZone || !(daily || paperNotifications?.daily)) return ''
+      const format = new Intl.DateTimeFormat('en-GB', {
+        timeZone: reportTimeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23'
+      })
+      const parts = Object.fromEntries(format.formatToParts(this.now * 1000).map(p => [p.type, p.value]))
+      const today = [parts.year, parts.month, parts.day].join('-')
+      const tomorrow = new Date(Date.UTC(+parts.year, +parts.month - 1, +parts.day + 1)).toISOString().slice(0, 10)
+      const dates = [daily, paperNotifications?.daily].map((active, i) => {
+        if (!active) return ''
+        const reserved = this.state.reportDays?.[i] >= today
+        const passed = reportTime <= parts.hour + ':' + parts.minute
+        return reserved || passed ? tomorrow : today
+      })
+      const day = dates[0] && dates[1] && dates[0] !== dates[1]
+        ? this.tr('live') + ' ' + dates[0] + ' · ' + this.tr('signal') + ' ' + dates[1]
+        : dates[0] || dates[1]
+      return day + ' · ' + reportTime
     },
     preferences () {
       return [this.book, this.book.paperNotifications || {}].map(p => ({
@@ -212,6 +298,20 @@ export default {
     }
   },
   watch: {
+    async quoteCycle (key, previous, onCleanup) {
+      if (!key) {
+        this.movements = new Map()
+        return
+      }
+      let active = true
+      onCleanup(() => { active = false })
+      try {
+        const quotes = await this.request({ op: 'researchQuotes' })
+        if (active) this.movements = marketMovements(quotes)
+      } catch {
+        if (active) this.movements = new Map()
+      }
+    },
     tab (value) {
       const query = { ...this.$route.query }
       if (value === 'watchlist') {
@@ -236,7 +336,10 @@ export default {
       this.cashLog = false
     }
   },
-  activated () { this.paused = false },
+  activated () {
+    this.paused = false
+    if (this.state) this.restoreSheet()
+  },
   deactivated () { this.paused = true },
   mounted () {
     marketApi.marketplaceEnabled().catch(() => false).then(enabled => { this.marketplaceEnabled = enabled })
@@ -252,7 +355,15 @@ export default {
   },
   beforeUnmount () { clearInterval(this.timer) },
   methods: {
+    restoreSheet () {
+      if (this.$route.path !== '/market' || !this.state || this.loading || this.modal) return
+      const { tab, ...query } = this.$route.query
+      if (tab !== 'accounts' && tab !== 'daily') return
+      this.$router.replace({ query })
+      this.open(tab === 'accounts' ? 'scope' : 'settings')
+    },
     restoreHomeTab () {
+      if (['daily', 'accounts'].includes(this.$route.query.tab)) return this.restoreSheet()
       if (this.$route.path !== '/market') return
       if (this.tab === 'watchlist') return this.jump('watchlist')
       if (this.tab !== 'holdings') return
@@ -277,6 +388,9 @@ export default {
     fmt (n, digits = 2) {
       if (this.hidden) return '••••'
       return n == null || !Number.isFinite(Number(n)) ? '—' : Number(n).toLocaleString(this.locale, { maximumFractionDigits: digits, minimumFractionDigits: digits === 2 ? 2 : 0 })
+    },
+    quotePrice (n) {
+      return this.fmt(n, Number.isFinite(n) && Math.abs(n) >= 1 && Number(n.toFixed(2)) === n ? 2 : 8)
     },
     money (n) {
       const rate = this.ccy === 'USD' ? 1 : this.snap.rates && this.snap.rates[this.ccy]
@@ -404,6 +518,8 @@ export default {
         settings: {
           ...this.preferences[0],
           reportCurrency: this.ccy,
+          reportTime: this.book?.reportTime || this.reportTime,
+          reportTimeZone: this.book?.reportTimeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
           paperNotifications: { ...this.preferences[1] },
           reportChannels: [...(this.state?.delivery?.selected || ['browser'])]
         }
@@ -650,6 +766,10 @@ export default {
       if (this.modal) this.close()
       this.full = false
       const params = row ? { market: row.market, symbol: row.symbol, market_type: row.contract ? 'swap' : 'spot', fromPortfolio: '1' } : {}
+      if (row?.market === 'Crypto') {
+        const exchange = row.venue || this.providers.get(row.account)
+        if (exchange) params.exchange_id = exchange
+      }
       if (key === 'research' && typeof row?.paper === 'boolean') params.holdingScope = row.paper ? 'paper' : 'live'
       if (!mobile && key === 'research' && row) {
         params.copilotPromptKey = 'qd_copilot_portfolio_' + Date.now()

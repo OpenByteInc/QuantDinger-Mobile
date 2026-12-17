@@ -35,6 +35,7 @@
 </template>
 
 <script setup>
+import { exchangeEnvironmentKey } from '@/utils/accountEnvironment'
 import {computed,onBeforeUnmount,ref,watch} from 'vue'
 import {startVisiblePolling} from '@/utils/visiblePolling'
 import {useRoute,useRouter} from 'vue-router'
@@ -57,7 +58,19 @@ let sequence=0,alive=true
 const id=computed(()=>Number(route.params.id)),isAlpaca=computed(()=>credential.value?.exchange_id==='alpaca')
 const isDirectBroker=computed(()=>isDirectOpenApiBroker(credential.value?.exchange_id)),isStockBroker=computed(()=>stockBroker(credential.value?.exchange_id))
 const brand=computed(()=>EXCHANGE_BRANDS[credential.value?.exchange_id]?.name||credential.value?.exchange_id||'')
-const environment=computed(()=>{if(credential.value?.exchange_id==='forthright')return t('brokerAccounts.forthright.'+(credential.value?.account_type||'securities'))+' · '+t('brokerAccounts.forthright.'+(credential.value?.environment||'sandbox'));if(isAlpaca.value)return t(/paper/i.test(credential.value?.api_key_hint||'')?'audit.paperMode':'credentials.environment_live');if(isDirectBroker.value){const value=String(credential.value?.environment||'live').toLowerCase();return t(value==='paper'?'broker_mobile.paper':['sandbox','testnet'].includes(value)?'broker_mobile.sandbox':'broker_mobile.live')}return t(`credentials.environment_${credential.value?.environment||(credential.value?.enable_demo_trading?'demo':'live')}`)})
+const environment = computed(() => {
+  const account = credential.value
+  if (account?.exchange_id === 'forthright') {
+    return t('brokerAccounts.forthright.' + (account.account_type || 'securities')) + ' · ' +
+      t('brokerAccounts.forthright.' + (account.environment || 'sandbox'))
+  }
+  if (isAlpaca.value) return t(/paper/i.test(account?.api_key_hint || '') ? 'audit.paperMode' : 'credentials.environment_live')
+  if (isDirectBroker.value) {
+    const value = String(account?.environment || 'live').toLowerCase()
+    return t(value === 'paper' ? 'broker_mobile.paper' : ['sandbox', 'testnet'].includes(value) ? 'broker_mobile.sandbox' : 'broker_mobile.live')
+  }
+  return t(exchangeEnvironmentKey(account))
+})
 const markets=computed(()=>isStockBroker.value?[]:credential.value?.market_scope==='spot'?['spot']:credential.value?.market_scope==='swap'?['swap']:['spot','swap'])
 const tabs=computed(()=>['overview','positions','orders',...(isStockBroker.value?['history']:[])])
 const number=(v,digits=6)=>accountNumber(v,digits,locale.value)

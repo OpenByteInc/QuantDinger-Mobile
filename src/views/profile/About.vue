@@ -3,7 +3,8 @@
     <van-nav-bar fixed placeholder safe-area-inset-top :title="$t('about.title')" left-arrow @click-left="$router.back()" />
 
     <div class="card intro">
-      <h2 class="h">{{ $t('about.title') }}</h2>
+      <img src="@/assets/slogo.png" class="about-logo" alt="" />
+      <h2 class="h">{{ $t('common.app_name') }}</h2>
       <p class="p">{{ $t('about.intro') }}</p>
     </div>
 
@@ -198,10 +199,8 @@ export default {
 
 .card.intro {
   margin: 16px var(--page-gutter);
-  padding: 18px 16px;
-  border-radius: 16px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  padding: 14px 4px;
+  text-align: center;
 }
 
 .h {
@@ -254,16 +253,14 @@ export default {
   color: var(--text);
 }
 :deep(.van-cell-group--inset) {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  margin-left: var(--page-gutter);
-  margin-right: var(--page-gutter);
+  border-radius: 0;
+  border-block: 1px solid var(--panel-line);
 }
 :deep(.van-cell) {
   background: transparent;
   color: var(--text);
-  padding: 14px 16px;
+  --van-cell-horizontal-padding: var(--row-inset);
+  padding: 14px var(--row-inset);
 }
 :deep(.van-cell__title) {
   color: var(--text);
@@ -273,5 +270,7 @@ export default {
 }
 :deep(.van-cell__title) { min-width: 0; }
 :deep(.van-cell__label) { overflow-wrap: anywhere; }
-.card.intro { padding: 16px; border-radius: 12px; }
+.about-logo { width:84px; height:84px; border-radius:50%; margin-bottom:10px; }
+.about-page .intro .h { font-size:24px; font-weight:700; }
+.about-page .intro .p { font-size:14px; text-align:start; }
 </style>

@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { chartTimeframe } from '@/utils/chartStream'
 import { submitOrderOnce } from '@/utils/orderSubmission'
 import { showToast } from 'vant'
 import { resolveServerUrl } from '@/config'
@@ -677,7 +678,7 @@ export const klineApi = {
   getKline: async ({
     market = 'Crypto',
     symbol,
-    timeframe = '1h',
+    timeframe,
     limit = 200,
     beforeTime,
     exchangeId,
@@ -685,7 +686,7 @@ export const klineApi = {
     instrumentId,
     suppressErrorToast = false
   } = {}) => {
-    const params = { market, symbol, timeframe, limit }
+    const params = { market, symbol, timeframe: chartTimeframe(timeframe), limit }
     if (beforeTime) params.before_time = beforeTime
     if (exchangeId) params.exchange_id = exchangeId
     if (marketType) params.market_type = marketType

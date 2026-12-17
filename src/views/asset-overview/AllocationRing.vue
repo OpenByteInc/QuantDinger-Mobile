@@ -1,7 +1,7 @@
 <template>
   <div class="distribution">
-    <div class="ring" :style="{ '--tint': items[0].color, '--arcs': gradient }">
-      <div class="center" :style="{ '--tint': (selected || items[0]).color }">
+    <div class="ring" :style="{ '--arcs': gradient }">
+      <div class="center">
         <strong v-if="selected" class="share" :class="{ compact: pct(selected.weight).length > 7 }">{{ pct(selected.weight) }}</strong>
         <strong v-else>{{ items.length }}</strong>
         <span>{{ selected ? selected.name : groupLabel }}</span>
@@ -58,7 +58,7 @@ export default {
   aspect-ratio:1;
   container-type:inline-size;
   border-radius:50%;
-  background:var(--sheet);
+  background:var(--v2-bg);
 }
 .ring::before {
   content:'';
@@ -66,7 +66,6 @@ export default {
   inset:0;
   border-radius:inherit;
   background:linear-gradient(145deg,#ffffff24,transparent 45%,#0434ac14),var(--arcs);
-  box-shadow:0 5px 14px color-mix(in srgb,var(--tint) 14%,transparent);
 }
 .center {
   position:relative;
@@ -74,7 +73,7 @@ export default {
   flex-direction:column;
   justify-content:center;
   align-items:center;
-  background:radial-gradient(circle,color-mix(in srgb,var(--tint) 7%,var(--sheet)),var(--sheet) 75%);
+  background:var(--v2-bg);
   border-radius:inherit;
   width:70%;
   aspect-ratio:1;

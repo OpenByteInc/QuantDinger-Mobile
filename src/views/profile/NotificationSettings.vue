@@ -17,23 +17,16 @@
     <div class="card">
       <div class="card-title">{{ $t('notif_settings.default_channels') }}</div>
       <p class="card-desc">{{ $t('notif_settings.default_channels_desc') }}</p>
-      <van-checkbox-group v-model="channels" class="channel-list">
-        <van-checkbox
-          v-for="item in channelOptions"
-          :key="item.value"
-          :name="item.value"
-          shape="square"
-        >
-          <div class="channel-item">
-            <van-icon :name="item.icon" :class="['channel-icon', item.value]" />
-            <span>{{ item.label }}</span>
-          </div>
-        </van-checkbox>
-      </van-checkbox-group>
+      <div class="notification-channels">
+        <label v-for="item in channelOptions" :key="item.value">
+          <van-icon :name="item.icon" /> {{ item.label }}
+          <input v-model="channels" type="checkbox" role="switch" :value="item.value" :disabled="saving" />
+        </label>
+      </div>
     </div>
 
     <!-- Telegram -->
-    <div class="card">
+    <div v-show="channels.includes('telegram')" class="card">
       <div class="card-title">
         <van-icon name="chat-o" class="title-icon tg" />
         Telegram
@@ -55,7 +48,7 @@
     </div>
 
     <!-- Email -->
-    <div class="card">
+    <div v-show="channels.includes('email')" class="card">
       <div class="card-title">
         <van-icon name="envelop-o" class="title-icon email" />
         {{ $t('notif_settings.email') }}
@@ -69,7 +62,7 @@
     </div>
 
     <!-- Phone / SMS -->
-    <div class="card">
+    <div v-show="channels.includes('phone')" class="card">
       <div class="card-title">
         <van-icon name="phone-o" class="title-icon sms" />
         {{ $t('notif_settings.sms') }}
@@ -83,7 +76,7 @@
     </div>
 
     <!-- Discord -->
-    <div class="card">
+    <div v-show="channels.includes('discord')" class="card">
       <div class="card-title">
         <van-icon name="comment-o" class="title-icon discord" />
         Discord
@@ -97,7 +90,7 @@
     </div>
 
     <!-- Webhook -->
-    <div class="card">
+    <div v-show="channels.includes('webhook')" class="card">
       <div class="card-title">
         <van-icon name="link-o" class="title-icon webhook" />
         {{ $t('notif_settings.webhook') }}
@@ -118,11 +111,14 @@
       <p class="field-hint">{{ $t('notif_settings.webhook_token_hint') }}</p>
     </div>
 
+    <button type="button" class="daily-settings" @click="$router.push('/market?tab=daily')">
+      <van-icon name="notes-o" />{{ $t('assetHome.dailyEntrySettings') }}<van-icon name="arrow" />
+    </button>
     <div class="actions">
-      <van-button plain block :loading="testing" @click="handleTest">
+      <van-button plain block :disabled="!channels.length" :loading="testing" @click="handleTest">
         <van-icon name="send-gift-o" /> {{ $t('notif_settings.test') }}
       </van-button>
-      <van-button type="primary" block :loading="saving" @click="handleSave">
+      <van-button type="primary" block :disabled="!channels.length" :loading="saving" @click="handleSave">
         {{ $t('notif_settings.save') }}
       </van-button>
     </div>
@@ -227,19 +223,6 @@ export default {
 :deep(.van-nav-bar .van-nav-bar__title),
 :deep(.van-nav-bar .van-icon) { color: var(--text); }
 
-.hint-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 14px var(--page-gutter);
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--v2-surface-2);
-  border: 1px solid transparent;
-  font-size: 12px;
-  color: var(--v2-muted);
-  line-height: 1.5;
-}
 .hint-icon {
   color: var(--v2-muted);
   font-size: 16px;
@@ -247,13 +230,6 @@ export default {
   margin-top: 1px;
 }
 
-.card {
-  margin: 12px var(--page-gutter);
-  padding: 16px;
-  border-radius: var(--radius-lg);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-}
 
 .card-title {
   font-size: 15px;
@@ -332,7 +308,7 @@ export default {
 }
 
 .actions {
-  margin: 20px 16px 0;
+  margin: 20px var(--page-gutter) 0;
   display: grid;
   gap: 10px;
 }
@@ -347,6 +323,15 @@ export default {
   border: none;
   color: var(--text-on-accent);
 }
+.notification-channels label,.daily-settings { display:flex; align-items:center; gap:10px; min-height:54px; font-size:15px; color:var(--v2-text); border-bottom:1px solid var(--v2-line); cursor:pointer; }
+.notification-channels label:last-child { border:0; }
+.notification-channels .van-icon,.daily-settings .van-icon { color:var(--v2-brand-strong); font-size:18px; }
+.notification-channels input { appearance:none; flex:none; width:44px; height:26px; margin:0 0 0 auto; padding:3px; border-radius:16px; background:var(--v2-muted); cursor:pointer; }
+.notification-channels input::before { content:''; display:block; width:20px; height:20px; border-radius:50%; background:white; }
+.notification-channels input:checked { background:var(--v2-brand); }
+.notification-channels input:checked::before { transform:translateX(18px); }
+.daily-settings { padding-inline:4px; margin:0 var(--page-gutter) 12px; width:calc(100% - 2 * var(--page-gutter)); background:none; border:0; }
+.daily-settings .van-icon:last-child { margin-left:auto; color:var(--v2-muted); }
 </style>
 
 <style scoped>

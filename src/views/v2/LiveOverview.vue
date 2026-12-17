@@ -18,6 +18,18 @@
 
       <RunSummary v-if="section === 'runs'" :strategies="failed ? [] : allStrategies" :refreshed-at="refreshedAt" />
       <section class="strategy-section">
+        <div class="run-toolbar">
+          <h2>{{ sectionTitle }} <small>{{ filteredStrategies.length }}</small></h2>
+          <button type="button" aria-controls="run-filters" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
+            {{ modeFilters.find(m => m.key === executionMode)?.label }}
+            <van-icon :name="filtersOpen ? 'arrow-up' : 'filter-o'" />
+          </button>
+        </div>
+        <button v-if="!filtersOpen && section === 'runs' && statusFilter !== 'attention' && attentionStrategies.length"
+          type="button" class="attention-link" @click="statusFilter = 'attention'; filtersOpen = true">
+          {{ t('v2.live.sectionAttention') }} · {{ attentionStrategies.length }} <van-icon name="arrow" />
+        </button>
+        <div id="run-filters" v-show="filtersOpen">
         <div v-if="section === 'mine' || modeBase.length" class="filter-row">
           <label class="search-field">
             <van-icon name="search" />
@@ -56,7 +68,8 @@
           </button>
         </div>
 
-        <div v-if="keyword" class="search-count" role="status">{{ t('v2.live.strategyCount', { count: filteredStrategies.length }) }}</div>
+        </div>
+        <div v-if="keyword" class="search-count" role="status"><button type="button" @click="keyword = ''">{{ keyword }} <van-icon name="cross" /></button> {{ t('v2.live.strategyCount', { count: filteredStrategies.length }) }}</div>
         <div class="strategy-list" :aria-label="sectionTitle" role="group">
           <article
             v-for="item in filteredStrategies"
@@ -67,7 +80,7 @@
             @click="openStrategy(item)"
           >
             <header>
-              <span :class="['status-dot', statusTone(item)]"></span>
+              <AssetLogo :asset="{ symbol: strategySymbol(item), market: item.market || item.trading_config?.market }" />
               <div class="strategy-identity">
                 <h3>{{ strategyName(item) }}</h3>
                 <p>
@@ -124,6 +137,7 @@
 </template>
 
 <script setup>
+import AssetLogo from '@/components/AssetLogo.vue'
 import StrategyHub from './StrategyHub.vue'
 import RunSummary from './RunSummary.vue'
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
@@ -143,19 +157,23 @@ const route = useRoute()
 const marketplaceEnabled = ref(false)
 const sections = computed(() => [
   { key: 'runs', label: 'v2.strategy.myRuntime' },
-  ...(marketplaceEnabled.value ? [{ key: 'discover', label: 'assetHome.discover' }] : []),
-  { key: 'mine', label: 'assetHome.myStrategies' }
+  { key: 'mine', label: 'assetHome.myStrategies' },
+  ...(marketplaceEnabled.value ? [{ key: 'discover', label: 'assetHome.discover' }] : [])
 ])
 const section = ref('runs')
+const filtersOpen = ref(false)
 const discovery = ref(null)
 const refreshing = computed(() => section.value === 'discover' ? !!discovery.value?.loading : loading.value)
 function refreshSection () {
   if (section.value === 'discover') return discovery.value?.refresh()
   return loadData()
 }
+let sectionRevision = 0
 function selectSection (key) {
-  if (section.value === key) return
+  sectionRevision++
+  if (section.value === key && key === (route.query.section || 'runs')) return
   section.value = key
+  filtersOpen.value = false
   executionMode.value = 'all'
   keyword.value = ''
   statusFilter.value = key === 'mine' ? 'all' : 'running'
@@ -168,6 +186,7 @@ const keyword = ref('')
 const loading = ref(false)
 const failed = ref(false)
 const refreshedAt = ref(null)
+const amountsHidden = ref(false)
 let refreshTimer = null
 
 const allStrategies = computed(() => Array.isArray(store.strategies) ? store.strategies : [])
@@ -228,16 +247,19 @@ const emptyDescription = computed(() => {
 
 let activation = 0
 onActivated(async () => {
+  amountsHidden.value = localStorage.getItem('qd.asset.hidden') === '1'
   const request = ++activation
+  const revision = sectionRevision
   const enabled = marketApi.marketplaceEnabled().catch(() => false)
   if (route.query.section !== 'discover') void loadData()
   const available = await enabled
   if (request !== activation) return
   marketplaceEnabled.value = available
+  startRefreshTimer()
+  if (revision !== sectionRevision && (available || section.value !== 'discover')) return
   const requested = sections.value.find(tab => tab.key === route.query.section)?.key || 'runs'
   if (section.value !== requested) selectSection(requested)
   else if (route.query.section === 'discover') refreshSection()
-  startRefreshTimer()
 })
 onDeactivated(stopRefreshTimer)
 onBeforeUnmount(stopRefreshTimer)
@@ -423,6 +445,7 @@ function activityLabel(item) {
 }
 
 function money(value, signed = true) {
+  if (amountsHidden.value) return '••••'
   if (value == null || !Number.isFinite(Number(value))) return '—'
   const number = Number(value) || 0
   const magnitude = Math.abs(number)
@@ -432,6 +455,7 @@ function money(value, signed = true) {
 }
 
 function pnlClass(value) {
+  if (amountsHidden.value) return ''
   const number = Number(value)
   if (!Number.isFinite(number) || number === 0) return ''
   return number > 0 ? 'profit' : 'loss'

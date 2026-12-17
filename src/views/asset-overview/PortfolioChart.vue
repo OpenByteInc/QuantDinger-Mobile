@@ -3,6 +3,7 @@
 </template>
 <script>
 import { init, use } from 'echarts/core'
+import { trendArea, trendTooltip } from './chartStyle.mjs'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -47,7 +48,10 @@ export default {
       })
       const theme = getComputedStyle(this.$refs.plot)
       const color = theme.getPropertyValue(metric === 'drawdown' ? '--red' : '--brand').trim()
-      const lines = [{ name: this.label, type: 'line', showSymbol: false, data, color, lineStyle: { width: 2.5 }, areaStyle: { opacity: 0.24, color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color }, { offset: 1, color: 'transparent' }] } } }]
+      const lines = [{
+        name: this.label, type: 'line', showSymbol: false, data, color,
+        lineStyle: { width: 2.5 }, areaStyle: trendArea(color)
+      }]
       if (metric === 'return' && this.benchmark) {
         const k = this.benchmark
         const base = this.series[0][k]
@@ -70,7 +74,7 @@ export default {
       const format = v => v == null ? '—' : percent.format(v / 100)
       this.plot.setOption({
         animation: false, grid: { left: 0, right: 8, top: 15, bottom: 3, containLabel: true },
-        tooltip: { trigger: 'axis', renderMode: 'richText', confine: true, valueFormatter: format },
+        tooltip: { ...trendTooltip(theme), valueFormatter: format },
         xAxis: { type: 'category', boundaryGap: false, axisTick: { show: false }, axisLine: { show: false },
           axisLabel: { color: '#8693a8', hideOverlap: true, fontSize: 11 },
           data: this.series.map(p => stamp.format(p.at * 1000)) },

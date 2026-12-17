@@ -40,6 +40,7 @@ export default {
     open_positions: '{count} open', no_positions_short: 'No position', unavailable_market: 'Quick trade currently supports crypto only', order: 'Order', positions: 'Positions', history: 'Orders',
     order_market: 'Market', order_limit: 'Limit', live_price: 'Latest chart price', amount: 'Order amount', buy_amount: 'Buy amount', sell_amount: 'Sell amount', buy_quantity: 'Buy quantity', sell_quantity: 'Sell quantity', by_amount: 'By amount', by_quantity: 'By quantity', margin_amount: 'Margin', price: 'Limit price', leverage: 'Leverage', cross: 'Cross', isolated: 'Isolated',
     notional: 'Est. notional {amount} USDT', risk_orders: 'TP / SL', optional: 'Optional', take_profit: 'Take-profit trigger', stop_loss: 'Stop-loss trigger',
+    practice_warning: 'Account environment · {environment}. Check the account, side and amount before submitting.',
     live_warning: 'This is a live order. Check side, amount, leverage and risk orders before submitting to the selected account.',
     complete_order: 'Select an account and complete valid order details', confirm_title: 'Confirm live order', confirm_quantity: '{account}\n{symbol} · {market}\n{side} · {type}\nQuantity: {quantity} {unit}\nPrice: {price}\nThis will be sent to your live trading account.',
     confirm_message: '{side} {symbol}\n{type} · {amount} USDT\nThis will be sent to your live trading account.', confirm_submit: 'Place order', order_success: 'Order submitted',

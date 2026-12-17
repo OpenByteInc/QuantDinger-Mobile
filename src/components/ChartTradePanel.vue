@@ -1,6 +1,7 @@
 <template>
   <section class="trade-terminal" :class="{ unavailable: !isCrypto && !isStockMarket && market !== 'Futures' }">
-    <template v-if="isCrypto">
+    <van-loading v-if="isCrypto && !initialized && !dataError" />
+    <template v-else-if="isCrypto">
       <header class="terminal-head">
         <strong>{{ $t('chart_trade.title') }}</strong>
         <button type="button" class="account-link" :disabled="submitting" @click="openCredentialPicker">
@@ -8,7 +9,7 @@
           <span>{{ selectedCredential ? selectedCredentialLabel : $t('chart_trade.select_account') }}</span><van-icon name="arrow"/>
         </button>
       </header>
-      <AccountSyncStatus v-if="selectedCredentialId" :updated-at="positionSyncedAt" :loading="refreshing" :failed="Boolean(dataError)" />
+      <AccountSyncStatus v-if="selectedCredentialId && initialized" :updated-at="positionSyncedAt" :loading="refreshing" :failed="Boolean(dataError)" />
       <div class="inline-ticket">
         <p v-if="orderError || dataError" class="data-error" role="alert">{{ orderError || dataError }}</p>
         <div class="ticket-mode">
@@ -88,7 +89,9 @@
           <p v-else class="liquidity-state">{{ $t('chart_trade.liquidity_loading') }}</p>
         </section>
         </div>
-        <p class="ticket-notice">{{ $t('chart_trade.live_warning') }}</p>
+        <p v-if="!selectedCredential" class="ticket-notice">{{ $t('chart_trade.select_account') }}</p>
+        <p v-else-if="environmentKey === 'credentials.environment_live'" class="ticket-notice">{{ $t('chart_trade.live_warning') }}</p>
+        <p v-else class="ticket-notice">{{ $t('chart_trade.practice_warning', { environment: $t(environmentKey) }) }}</p>
       </div>
       <div class="inline-activity">
         <nav class="activity-tabs"><button v-for="item in panelTabs" :key="item.value" :class="{active:activeTab===item.value}" @click="activeTab=item.value">{{ item.label }}<small v-if="item.value==='positions'">{{ positions.length }}</small><small v-if="item.value==='orders'">{{ openOrders.length }}</small></button></nav>
@@ -196,13 +199,14 @@
 </template>
 
 <script>
+import { exchangeEnvironmentKey } from '@/utils/accountEnvironment'
 import AppPagination from '@/components/AppPagination.vue'
 import {protectionCapabilities} from '@/utils/protectionCapabilities'
 import ExchangeLogo from '@/components/ExchangeLogo.vue'
 import StockTradePanel from '@/components/StockTradePanel.vue'
 import ForthrightFuturesPanel from '@/components/ForthrightFuturesPanel.vue'
 import TradeOptionPicker from '@/components/TradeOptionPicker.vue'
-import {buildOrder,validateOrder,tradeProductFields,isCryptoProduct,OPEN_ORDER_STATUSES} from '@/utils/tradeOrder'
+import {chartAccount,buildOrder,validateOrder,tradeProductFields,isCryptoProduct,OPEN_ORDER_STATUSES} from '@/utils/tradeOrder'
 import {balanceIssue,localizedBalanceIssue} from '@/utils/balanceIssue'
 import ExchangeOrderBookWs from '@/utils/exchangeOrderBookWs'
 import {normalizeContractOrderBook,usesNativeContractQuantity} from '@/utils/orderBookUnits'
@@ -223,9 +227,12 @@ export default {
     market: { type: String, default: 'Crypto' },
     symbol: { type: String, default: 'BTC/USDT' },
     chartPrice: { type: Number, default: null },
-    product: { type: Object, default: null }
+    product: { type: Object, default: null },
+    sourceExchange: String,
+    sourceType: String,
+    initialSide: { type: String, default: 'buy' }
   },
-  emits: ['context-change', 'contract-change'],
+  emits: ['context-change', 'contract-change', 'side-change'],
   data() {
     return {
       positionHistory:[], positionHistorySupported:true, historyPageSize:5, tradeHistoryPage:1, positionHistoryPage:1, closeScope:'full', positionSyncedAt:0, refreshing:false, dataError:'', orderError:'', balanceReady:false, requestId:0, contextKey:'',
@@ -248,7 +255,9 @@ export default {
       closeSizeMode: 'full',
       closeValue: '',
       activeTab: 'positions',
-      activeOrderSide: 'buy',
+      activeOrderSide: this.initialSide,
+      disposed: false,
+      initialized: false,
       riskEnabled: false,
       submitting: false,
       pollTimer: null,
@@ -298,12 +307,13 @@ export default {
     },
     selectedCredentialId() { return this.quickTradeStore.selectedCredentialId },
     selectedCredential() { return this.credentials.find((item) => String(item.id) === String(this.selectedCredentialId)) || null },
+    environmentKey() { return exchangeEnvironmentKey(this.selectedCredential) },
     selectedCredentialLabel() {
       if (!this.selectedCredential) return ''
-      return `${this.selectedCredential.name || this.selectedCredential.exchange_id} · ${String(this.selectedCredential.exchange_id || '').toUpperCase()}`
+      return `${this.selectedCredential.name || this.selectedCredential.exchange_id} · ${this.$t(this.environmentKey)}`
     },
     credentialActions() {
-      return this.credentials.map((item) => ({ text: `${item.name || item.exchange_id} · ${String(item.exchange_id).toUpperCase()}`, value: item.id, exchange: item.exchange_id }))
+      return this.credentials.map((item) => ({ text: `${item.name || item.exchange_id} · ${String(item.exchange_id).toUpperCase()} · ${this.$t(exchangeEnvironmentKey(item))}`, value: item.id, exchange: item.exchange_id }))
     },
     marketType() { return this.quickTradeStore.marketType },
     accountDataCurrent() { return this.contextKey===JSON.stringify([this.selectedCredentialId,this.marketType,this.normalizedSymbol,this.product?.instrument_id||'',this.product?.product_type||'',this.product?.api_family||'']) },
@@ -359,11 +369,12 @@ export default {
   watch: {
     protectionCapabilities(value) { if(!value.trailing)this.form.trailingPercent='';if(!value.activation)this.form.trailingActivationPercent='' },
     riskEnabled(value) { if(!value){this.form.tp_price='';this.form.sl_price='';this.form.trailingPercent='';this.form.trailingActivationPercent=''} },
-    '$route.query.credential_id'() { if(this.$route.path==='/indicators/chart') this.applyRequestedAccount() },
+    activeOrderSide(side) { this.$emit('side-change', side) },
+    '$route.query.credential_id'() { if(this.$route.path==='/indicators/chart' && this.$route.query.credential_id) this.applyRequestedAccount() },
     selectedCredentialId() { const scope=this.selectedCredential?.market_scope;if(['spot','swap'].includes(scope))this.quickTradeStore.setMarketType(scope);this.resetMarketOrderConfirmations();this.clearSpotInputs();this.form.price='';this.form.tp_price='';this.form.sl_price='';this.form.trailingPercent='';this.form.trailingActivationPercent='';this.scheduleTradeRefresh();this.emitContext() },
     marketType(value) { this.resetMarketOrderConfirmations();if(value!=='swap'&&this.activeTab==='positionHistory')this.activeTab='positions';this.scheduleTradeRefresh();this.emitContext() },
     symbol() { this.resetMarketOrderConfirmations();this.clearSpotInputs();this.form.price='';this.form.tp_price='';this.form.sl_price='';this.form.trailingPercent='';this.form.trailingActivationPercent='';this.scheduleTradeRefresh() },
-    product: {deep:true,handler(){const required=String(this.product?.market_type||'').toLowerCase();if(['spot','swap'].includes(required)&&required!==this.marketType)this.quickTradeStore.setMarketType(required);if(!this.selectedCredential&&this.credentials.length)this.quickTradeStore.setSelectedCredential(this.credentials[0].id);this.scheduleTradeRefresh()}},
+    product: {deep:true,handler(){const required=String(this.product?.market_type||'').toLowerCase();if(['spot','swap'].includes(required)&&required!==this.marketType)this.quickTradeStore.setMarketType(required);this.scheduleTradeRefresh()}},
     history() { this.tradeHistoryPage=Math.min(this.tradeHistoryPage,this.tradeHistoryPageCount) },
     positionHistory() { this.positionHistoryPage=Math.min(this.positionHistoryPage,this.positionHistoryPageCount) },
     chartPrice(value) {
@@ -371,12 +382,13 @@ export default {
     }
   },
   async mounted() {
+    if (!this.isCrypto) return
     await this.bootstrap()
-    this.startPolling()
+    if (!this.disposed && this.initialized) this.startPolling()
   },
-  activated() { this.startPolling() },
+  activated() { if (this.initialized) this.startPolling() },
   deactivated() { this.stopPolling() },
-  beforeUnmount() { this.stopPolling();this.refreshContextVersion=++this.requestId;this.orderBookRequestId++ },
+  beforeUnmount() { this.disposed = true; this.stopPolling();this.refreshContextVersion=++this.requestId;this.orderBookRequestId++ },
   methods: {
     async openOrder(side) {
       if (!this.canOpenOrder || !['buy', 'sell'].includes(side)) return
@@ -390,6 +402,7 @@ export default {
       this.positionHistoryPage=1
     },
     scheduleTradeRefresh() {
+      if (!this.initialized || this.disposed) return
       if(this.scheduledRefreshTimer)clearTimeout(this.scheduledRefreshTimer)
       this.scheduledRefreshTimer=setTimeout(()=>{this.scheduledRefreshTimer=null;if(document.hidden)return;void this.refreshTradeData();this.restartOrderBookFeed()},0)
     },
@@ -429,21 +442,28 @@ export default {
       this.marketOrderConfirmations={}
     },
     applyRequestedAccount() {
-      const requested=this.credentials.find(item=>String(item.id)===String(this.$route.query.credential_id))
-      if(!requested)return
-      this.quickTradeStore.setSelectedCredential(requested.id)
-      const scope=requested.market_scope
-      const market=['spot','swap'].includes(scope)?scope:this.$route.query.market_type
-      if(['spot','swap'].includes(market))this.quickTradeStore.setMarketType(market)
+      if (!this.isCrypto) return
+      const account = chartAccount(this.credentials, this.sourceExchange, this.sourceType,
+        this.$route.query.credential_id, this.selectedCredentialId)
+      this.quickTradeStore.setMarketType(this.sourceType)
+      this.quickTradeStore.setSelectedCredential(account?.id)
+      if (account) this.quickTradeStore.setExchangeId(this.sourceExchange)
     },
     async bootstrap() {
       const [credentialsResult] = await Promise.allSettled([credentialsApi.list()])
-      if (credentialsResult.status === 'fulfilled') this.credentialsStore.setItems(credentialsResult.value.data || [])
+      if (this.disposed) return
+      if (credentialsResult.status !== 'fulfilled') {
+        this.quickTradeStore.setSelectedCredential(null)
+        this.dataError = this.$t('audit.loadFailed')
+        return
+      }
+      this.credentialsStore.setItems(credentialsResult.value.data || [])
       this.applyRequestedAccount()
-      if (!this.selectedCredential && this.credentials.length) this.quickTradeStore.setSelectedCredential(this.credentials[0].id)
+      await this.$nextTick()
+      if (this.disposed) return
+      this.initialized = true
       if (Number(this.chartPrice) > 0) this.form.price = String(this.chartPrice)
       await Promise.all([this.refreshTradeData(),this.refreshOrderBook()])
-      this.emitContext()
     },
     availableForSide(side) {
       if(this.marketType!=='spot')return this.activeBalanceAvailable
@@ -456,7 +476,7 @@ export default {
       return this.activeBalanceAvailable*Math.max(1,Number(this.form.leverage)||1)
     },
     canSubmitSide(side) {
-      if (!this.isCrypto) return false
+      if (!this.isCrypto || !this.initialized || !this.accountDataCurrent) return false
       const requested=this.marketType==='spot'?Number(this.spotInputValue(side)):Number(this.form.amount)
       return Boolean(this.balanceReady&&!this.submitting&&this.selectedCredential&&requested>0&&requested<=this.availableForSide(side)&&(this.form.order_type!=='limit'||Number(this.form.price)>0)&&(this.marketType!=='swap'||(Number(this.form.leverage)>=1&&Number(this.form.leverage)<=125)))
     },
@@ -485,6 +505,7 @@ export default {
       this.form.leverage = value === 'spot' ? '1' : (Number(this.form.leverage) > 1 ? this.form.leverage : '5')
     },
     emitContext() {
+      if (!this.initialized || this.disposed || !this.isCrypto || !this.selectedCredential) return
       const exchangeId = this.selectedCredential?.exchange_id || ''
       this.quickTradeStore.setExchangeId(exchangeId)
       this.$emit('context-change', { exchangeId, marketType: this.marketType })

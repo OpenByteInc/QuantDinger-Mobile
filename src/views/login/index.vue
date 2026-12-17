@@ -3,7 +3,7 @@
     <div class="login-shell">
       <header class="login-header">
         <div class="brand-lockup">
-          <img :src="logoUrl" :alt="$t('common.app_name')" class="logo-image" />
+          <img :src="logoUrl" alt="" class="logo-image" />
           <div class="brand-copy"><h1>{{ $t('common.app_name') }}</h1></div>
         </div>
         <button
@@ -1349,7 +1349,8 @@ export default {
 }
 .login-shell { width: 100%; max-width: 440px; margin: 0 auto; }
 .login-header, .brand-lockup { display: flex; align-items: center; }
-.login-header { justify-content: space-between; gap: 12px; }
+.login-header { position: relative; justify-content: center; padding-top: clamp(48px, 9dvh, 96px); }
+.login-header .lang-btn { position: absolute; top: 0; right: 0; }
 .brand-lockup { min-width: 0; gap: 10px; }
 .logo-image { flex-shrink: 0; width: 40px; height: 40px; object-fit: contain; filter: drop-shadow(0 0 .8px rgba(15, 23, 42, .82)); }
 :global([data-theme='dark'] .login-page .logo-image) { filter: drop-shadow(0 0 .8px rgba(255, 255, 255, .78)); }
@@ -1357,7 +1358,7 @@ export default {
 .brand-copy h1 { margin: 0; font-family: var(--font-display); font-size: 23px; line-height: 1.3; font-weight: 600; letter-spacing: -.02em; }
 .lang-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font-size: 12px; }
 .lang-btn .van-icon { font-size: 10px; }
-.subtitle { margin: 12px 0 24px; color: var(--text-2); font-size: 13px; line-height: 1.6; }
+.subtitle { margin: 10px 0 16px; text-align: center; color: var(--text-2); font-size: 13px; line-height: 1.6; }
 .auth-panel { padding: 4px 20px 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--bg-elevated); }
 .tab-bar { display: flex; gap: 24px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
 .tab { position: relative; min-height: 52px; padding: 0 2px; border: 0; background: transparent; color: var(--text-2); font-size: 17px; font-weight: 400; }
@@ -1446,5 +1447,12 @@ export default {
   .input-icon { margin-right: 8px; }
   .input { font-size: 13px; }
   .code-btn { font-size: 11px; padding-left: 8px; }
+}
+.login-shell .auth-panel { border:none; background:transparent; padding-inline:0; }
+.login-page .input-wrapper { min-height:50px; border-radius:12px; }
+@media (max-height: 660px) {
+  .login-page { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+  .login-header { padding-top: 44px; }
+  .subtitle { margin: 6px 0 8px; }
 }
 </style>

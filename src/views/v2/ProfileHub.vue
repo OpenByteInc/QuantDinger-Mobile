@@ -1,15 +1,8 @@
 <template>
   <div class="v2-page profile-page">
     <van-button v-if="failed" block @click="loadData">{{ t('audit.loadFailed') }}</van-button>
-    <section class="identity">
-      <button class="identity-avatar" type="button" @click="router.push('/profile/account')"><img :src="avatarUrl" :alt="displayName" @error="onAvatarError"></button>
-      <div class="identity-copy">
-        <button class="identity-name" type="button" :title="displayName" @click="router.push('/profile/account')"><h1>{{ displayName }} <span v-if="isVip"><van-icon name="gem-o"/>{{ t('v2.profile.vip') }}</span></h1></button>
-        <div class="identity-email-line">
-          <button class="identity-email" type="button" @click="router.push('/profile/account')">{{ displayedEmail }}</button>
-          <button v-if="profileEmail" class="email-visibility" type="button" :aria-label="t(emailVisible ? 'profile_detail.hideEmail' : 'profile_detail.showEmail')" @click="emailVisible=!emailVisible"><van-icon :name="emailVisible ? 'eye-o' : 'closed-eye'"/></button>
-        </div>
-      </div>
+    <header class="profile-head">
+      <h1>{{ t('v2.nav.profile') }}</h1>
       <div class="profile-actions">
         <button class="profile-action profile-theme-toggle" type="button" :aria-label="t('sidebar.theme_toggle')" @click="settingsStore.toggleTheme()">
           <svg v-if="settingsStore.theme === 'dark'" class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true">
@@ -22,13 +15,24 @@
         </button>
         <button class="profile-action profile-notifications" type="button" :aria-label="t('profile.notifications')" @click="router.push('/profile/notifications')"><van-icon name="envelop-o"/><span v-if="notificationStore.unreadCount">{{ notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount }}</span></button>
       </div>
+    </header>
+    <section class="identity">
+      <button class="identity-avatar" type="button" @click="router.push('/profile/account')"><img :src="avatarUrl" :alt="displayName" @error="onAvatarError"></button>
+      <div class="identity-copy">
+        <button class="identity-name" type="button" :title="displayName" @click="router.push('/profile/account')"><h2>{{ displayName }} <span v-if="isVip"><van-icon name="gem-o"/>{{ t('v2.profile.vip') }}</span></h2></button>
+        <div class="identity-email-line">
+          <button class="identity-email" type="button" @click="router.push('/profile/account')">{{ displayedEmail }}</button>
+          <button v-if="profileEmail" class="email-visibility" type="button" :aria-label="t(emailVisible ? 'profile_detail.hideEmail' : 'profile_detail.showEmail')" @click="emailVisible=!emailVisible"><van-icon :name="emailVisible ? 'eye-o' : 'closed-eye'"/></button>
+        </div>
+      </div>
+      <button class="profile-action" type="button" :aria-label="t('profile.edit_profile')" @click="router.push('/profile/account')"><van-icon name="arrow" /></button>
     </section>
-    <section class="stats v2-card"><button @click="router.push('/profile/credits')"><span>{{ t('v2.profile.points') }}</span><strong>{{ formatCreditBalance(billing.credits) }}</strong></button><button v-if="marketplaceEnabled" @click="router.push({path:'/market/my-purchases',query:{asset_type:'script_template'}})"><span>{{ t('v2.profile.boughtStrategies') }}</span><strong>{{ purchaseCount }}</strong></button><button v-if="marketplaceEnabled" @click="router.push({path:'/market/my-purchases',query:{asset_type:'indicator'}})"><span>{{ t('v2.profile.boughtIndicators') }}</span><strong>{{ indicatorCount }}</strong></button></section>
+    <section class="stats v2-card"><button @click="router.push('/profile/credits')"><span>{{ t('v2.profile.points') }}</span><strong>{{ billing.credits == null ? '—' : formatCreditBalance(billing.credits) }}</strong></button><button v-if="marketplaceEnabled" @click="router.push({path:'/market/my-purchases',query:{asset_type:'script_template'}})"><span>{{ t('v2.profile.boughtStrategies') }}</span><strong>{{ purchaseCount }}</strong></button><button v-if="marketplaceEnabled" @click="router.push({path:'/market/my-purchases',query:{asset_type:'indicator'}})"><span>{{ t('v2.profile.boughtIndicators') }}</span><strong>{{ indicatorCount }}</strong></button></section>
     <button class="account v2-card" type="button" @click="router.push('/profile/credentials')">
       <span class="account-logo"><ExchangeLogo v-if="primaryCredential" :exchange="primaryCredential.exchange_id || ''" :size="28" /><van-icon v-else name="credit-pay" /></span>
       <span class="account-copy">
         <span class="account-heading"><span>{{ t('assetHome.manage') }}</span><small v-if="primaryProvider" :title="primaryProvider">{{ primaryProvider }}</small></span>
-        <strong :title="primaryCredential?.name || primaryProvider">{{ primaryCredential?.name || primaryProvider || t('v2.profile.notConnected') }}</strong>
+        <strong :title="primaryCredential?.name || primaryProvider">{{ primaryCredential?.name || primaryProvider || (credentials ? t('v2.profile.notConnected') : '—') }}</strong>
       </span>
       <van-icon name="arrow"/>
     </button>
@@ -60,7 +64,7 @@ import { getAssetType } from '@/utils/marketRoutes'
 import { maskEmail } from '@/utils/privacy'
 import logoUrl from '@/assets/slogo.png'
 defineOptions({name:'ProfileV2'})
-const {t}=useI18n(); const router=useRouter(); const route=useRoute(); const userStore=useUserStore(); const settingsStore=useSettingsStore(); const notificationStore=useNotificationStore(); const billing=reactive({credits:0,is_vip:false,vip_expires_at:null}); const credentials=ref([]); const primaryCredential=computed(()=>credentials.value[0]); const mfa=ref(null);const failed=ref(false); const credentialCount=ref(0); const purchaseCount=ref(0); const indicatorCount=ref(0); const emailVisible=ref(false);
+const {t}=useI18n(); const router=useRouter(); const route=useRoute(); const userStore=useUserStore(); const settingsStore=useSettingsStore(); const notificationStore=useNotificationStore(); const billing=reactive({credits:null,is_vip:false,vip_expires_at:null}); const credentials=ref(null); const primaryCredential=computed(()=>credentials.value?.[0]); const mfa=ref(null);const failed=ref(false); const purchaseCount=ref(0); const indicatorCount=ref(0); const emailVisible=ref(false);
 const primaryProvider = computed(() => {
   const exchange = String(primaryCredential.value?.exchange_id || '').toLowerCase()
   return EXCHANGE_BRANDS[exchange]?.name || exchange.toUpperCase()
@@ -102,12 +106,11 @@ async function loadData() {
   if (profile.status === 'fulfilled') {
     const data = profile.value.data
     userStore.setUserInfo(data)
-    Object.assign(billing, data?.billing || {})
+    Object.assign(billing, { credits: null }, data?.billing || {})
+  } else {
+    billing.credits = null
   }
-  if (accounts.status === 'fulfilled') {
-    credentials.value = accounts.value.data || []
-    credentialCount.value = credentials.value.length
-  }
+  credentials.value = accounts.status === 'fulfilled' && Array.isArray(accounts.value.data) ? accounts.value.data : null
   if (purchases.status === 'fulfilled') {
     const items = purchases.value
     marketplaceEnabled.value = items !== null
@@ -150,8 +153,8 @@ function handleMenu(item){router.push(item.path)} function onAvatarError(e){if(e
 .identity img { display: block; object-fit: cover; border: 1px solid var(--v2-line); }
 .identity-copy { min-width: 0; }
 .identity-name { display: block; max-width: 100%; }
-.identity h1 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.identity h1 span { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--v2-brand); font-size: 11px; font-weight: 500; }
+.identity h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.identity h2 span { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--v2-brand); font-size: 11px; font-weight: 500; }
 .identity-email-line { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 .identity-email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--v2-muted); font-size: 13px; }
 .email-visibility { flex: 0 0 32px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--v2-muted); font-size: 16px; }
@@ -174,11 +177,9 @@ function handleMenu(item){router.push(item.path)} function onAvatarError(e){if(e
 .account:hover { border-color: var(--v2-soft); }
 .menu-list { margin-top: 12px; overflow: hidden; }
 .menu-list button { display: grid; position: relative; grid-template-columns: 28px minmax(0, 1fr) auto 14px; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 14px; border: 0; background: transparent; color: var(--v2-text); text-align: left; }
-.menu-list button + button::before { content: ""; position: absolute; inset: 0 0 auto 54px; height: 1px; background: var(--panel-line); }
 .menu-icon {
   display: grid; place-items: center; width: 28px; height: 28px;
   border-radius: 7px; color: white; font-size: 17px; font-style: normal;
-  box-shadow: inset 0 1px 1px rgb(255 255 255 / 22%);
 }
 .menu-icon.blue { background: var(--glyph-blue); }
 .menu-icon.aqua { background: var(--glyph-aqua); }
@@ -191,5 +192,18 @@ function handleMenu(item){router.push(item.path)} function onAvatarError(e){if(e
 .profile-page .logout-button { min-height: 46px; margin-top: 18px; border: 1px solid var(--panel-line); border-radius: var(--panel-radius); background: var(--v2-surface); color: var(--v2-text); font-size: 14px; font-weight: 400; }
 .profile-page button:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: -2px; }
 .menu-list button:active, .account:active { background: var(--v2-surface-2); }
-@media (max-width: 360px) { .identity { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; } .identity-avatar, .identity img { width: 48px; height: 48px; } .identity h1 { font-size: 18px; } .stats button { padding-inline: 4px; } .stats strong { font-size: 16px; } .menu-list button { gap: 8px; } }
+@media (max-width: 360px) { .identity { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; } .identity-avatar, .identity img { width: 48px; height: 48px; } .identity h2 { font-size: 18px; } .stats button { padding-inline: 4px; } .stats strong { font-size: 16px; } .menu-list button { gap: 8px; } }
+
+.profile-head { display:flex; align-items:center; justify-content:space-between; min-height:56px; }
+.profile-head h1 { font-size:21px; margin:0; }
+.identity { padding:12px 0 16px; }
+.profile-page .stats, .profile-page .menu-list { background:none; border:0; border-radius:0; box-shadow:none; margin-top:0; }
+.profile-page .stats { padding:0 0 12px; }
+.stats button { display:flex; flex-direction:column-reverse; align-items:center; gap:4px; }
+.stats button strong, .stats button:first-child strong { font-size:18px; color:var(--v2-text); margin:0; }
+.profile-page .account { background:transparent; border:1px solid var(--panel-line); margin:4px 0 12px; }
+.account-heading { font-size:15px; color:var(--v2-text); font-weight:650; }
+.account-copy strong { font-size:13px; font-weight:400; color:var(--v2-muted); }
+.profile-page .menu-list button { padding:8px 4px; grid-template-columns:24px minmax(0,1fr) auto 16px; min-height:54px; border-bottom:1px solid var(--hairline); }
+.profile-page .menu-list .menu-icon { width:24px; height:24px; background:none; color:var(--v2-brand-strong); font-size:21px; }
 </style>

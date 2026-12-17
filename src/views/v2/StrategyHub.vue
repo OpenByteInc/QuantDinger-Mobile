@@ -35,7 +35,9 @@
       <van-empty v-else-if="!failed && !pageItems.length" image-size="48" :description="t('audit.noData')" />
       <div v-else class="recommendation-list">
         <button v-for="(item, index) in pageItems" :key="item.id || index" type="button" class="recommendation-row" @click="openDetail(item)">
-          <span class="strategy-identity"><strong>{{ itemName(item) }}</strong><small>{{ marketMeta(item) }}</small></span>
+          <span class="strategy-identity">
+            <AssetLogo v-if="item.market && item.symbol" :asset="item" />
+            <strong>{{ itemName(item) }}</strong><small>{{ marketMeta(item) }}</small></span>
           <span class="recommendation-return"><small>{{ t('home_design.return') }}</small><strong :class="valueTone(item.total_return)">{{ formatPercent(item.total_return, true) }}</strong></span>
           <span class="recommendation-risk"><small>{{ t('v2.strategy.drawdown') }}</small><strong class="risk-value">{{ formatDrawdown(item.max_drawdown) }}</strong></span>
           <van-icon name="arrow" />
@@ -49,6 +51,7 @@
 </template>
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue'
+import AssetLogo from '@/components/AssetLogo.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import { marketApi } from '@/api'
 import { useI18n } from 'vue-i18n'
@@ -192,4 +195,8 @@ defineExpose({ refresh: () => loadStrategies(page.value), loading })
   .recommendation-row { grid-template-columns: minmax(0, 1fr) 62px 48px 8px; gap: 8px; }
   .recommendation-return strong, .recommendation-risk strong { font-size: 13px; }
 }
+.recommendation-row .strategy-identity:has(.asset-logo) { display:grid; grid-template-columns:34px minmax(0,1fr); align-items:center; gap:2px 9px; text-align:start; }
+.strategy-identity .asset-logo { grid-row:span 2; border-radius:50%; }
+.strategy-page .section-heading h2 { font-size:19px; }
+.recommendation-row .strategy-identity strong { font-size:15px; }
 </style>

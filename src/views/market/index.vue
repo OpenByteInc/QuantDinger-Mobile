@@ -97,6 +97,7 @@
               </div>
               <div class="strategy-main">
                 <div class="strategy-title-line">
+                  <AssetLogo v-if="item.symbol && item.market" :asset="item" />
                   <h2>{{ item.name }}</h2>
                 </div>
                 <div class="strategy-meta">
@@ -228,6 +229,7 @@
 </template>
 
 <script>
+import AssetLogo from '@/components/AssetLogo.vue'
 import indicatorPreview from '@/utils/indicatorPreview'
 import AppPagination from '@/components/AppPagination.vue'
 import { marketApi } from '@/api'
@@ -235,7 +237,7 @@ import { ASSET_TYPES, isStrategyAsset, normalizeAssetType } from '@/utils/market
 
 export default {
   directives: { indicatorPreview },
-  components: { AppPagination },
+  components: { AssetLogo, AppPagination },
   name: 'Market',
   data() {
     return {

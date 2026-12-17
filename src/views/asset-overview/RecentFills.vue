@@ -26,6 +26,7 @@
 </template>
 
 <script>
+import { toTimestamp } from '@/utils/chartData'
 import MetricHint from './MetricHint.vue'
 import PagedRows from './PagedRows.vue'
 import { queryFills } from './platform'
@@ -53,9 +54,15 @@ export default {
   created () { this.read() },
   methods: {
     stamp (value) {
-      if (!value) return '—'
-      if (!/(Z|[+-]\d\d:\d\d)$/.test(value)) return value.replace('T', ' ') + ' · ' + this.tr('fillTime')
-      return new Date(value).toLocaleString(this.locale)
+      if (!value || !['string', 'number'].includes(typeof value)) return '—'
+      const raw = String(value).trim()
+      if (!raw) return '—'
+      const timestamp = toTimestamp(raw)
+      if (timestamp == null || !Number.isFinite(new Date(timestamp).getTime())) return '—'
+      if (!Number.isFinite(Number(raw)) && !/(Z|[+-]\d\d:?\d\d)$/i.test(raw)) {
+        return raw.replace('T', ' ') + ' · ' + this.tr('fillTime')
+      }
+      return new Date(timestamp).toLocaleString(this.locale)
     },
     async read () {
       const token = ++this.sequence

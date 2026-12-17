@@ -1,17 +1,51 @@
 <template>
   <div class="credentials-page account-page">
     <van-nav-bar fixed placeholder safe-area-inset-top
-      :title="$t('credentials.title')"
+      :title="$t('assetHome.manage')"
       left-arrow
       :border="false"
       @click-left="$router.back()"
     >
-      <template #right>
-        <button type="button" class="nav-link" @click="$router.push('/profile/credentials/new')">
-          <van-icon name="plus" /> {{ $t('credentials.add') }}
-        </button>
-      </template>
     </van-nav-bar>
+
+    <div class="list-card primary-list">
+      <h2>{{ $t('credentials.title') }}</h2>
+      <p v-if="!loading && !loadFailed" class="account-list-count">{{ $t('credentials.list_desc', { count: credentials.length }) }}</p>
+
+      <van-button v-if="loadFailed" block @click="loadData">{{ $t('audit.loadFailed') }}</van-button>
+      <div v-else-if="credentials.length" class="cred-list">
+        <div v-for="item in credentials" :key="item.id" class="cred-row">
+          <button type="button" class="cred-left" @click="$router.push(`/profile/credentials/${item.id}`)">
+            <ExchangeLogo :exchange="item.exchange_id" :size="40" />
+            <div class="cred-info">
+              <span class="row-title">{{ item.name || formatExchange(item.exchange_id) }}</span>
+              <span class="row-subtitle">
+                {{ formatExchange(item.exchange_id) }}
+                <span v-if="item.api_key_hint"> · {{ item.api_key_hint }}</span>
+              </span>
+              <span class="credential-tags">
+                <small :class="['credential-tag', credentialHealthy(item) ? 'healthy' : 'needs-check']">
+                  {{ credentialHealthLabel(item) }}
+                </small>
+                <small :class="['credential-tag', item.environment === 'live' ? 'live' : 'sandbox']">
+                  {{ credentialEnvironmentLabel(item) }}
+                </small>
+                <small class="credential-tag">{{ credentialScopeLabel(item) }}</small>
+              </span>
+            </div><van-icon name="arrow"/>
+          </button>
+          <button type="button" class="account-manage" :aria-label="$t('profile_detail.manage')" @click="manageTarget=item;showManage=true"><van-icon name="ellipsis"/></button>
+        </div>
+      </div>
+      <div v-else-if="!loading" class="account-empty"><div class="provider-stack"><ExchangeLogo v-for="id in ['binance','okx','alpaca']" :key="id" :exchange="id" :size="44"/></div><h3>{{ $t('account_ui.connectTitle') }}</h3><p>{{ $t('account_ui.connectHint') }}</p><van-button block type="primary" @click="$router.push('/profile/credentials/new')">{{ $t('account_ui.connectAction') }}</van-button></div>
+    </div>
+
+    <div v-if="credentials.length" class="connection-tools">
+      <van-button type="primary" block icon="plus" @click="$router.push('/profile/credentials/new')">{{ $t('account_ui.connectAction') }}</van-button>
+      <button type="button" class="portfolio-link" @click="$router.push('/market?tab=accounts')">
+        <van-icon name="balance-o" />{{ $t('assetHome.manageAccounts') }}<van-icon name="arrow" />
+      </button>
+    </div>
 
     <!-- One-click signup -->
     <div class="signup-card">
@@ -42,37 +76,6 @@
       </div>
     </div>
 
-    <div class="list-card primary-list">
-      <p class="account-list-count">{{ $t('credentials.list_desc', { count: credentials.length }) }}</p>
-
-      <van-button v-if="loadFailed" block @click="loadData">{{ $t('audit.loadFailed') }}</van-button>
-      <div v-else-if="credentials.length" class="cred-list">
-        <div v-for="item in credentials" :key="item.id" class="cred-row">
-          <button type="button" class="cred-left" @click="$router.push(`/profile/credentials/${item.id}`)">
-            <ExchangeLogo :exchange="item.exchange_id" :size="40" />
-            <div class="cred-info">
-              <span class="row-title">{{ item.name || formatExchange(item.exchange_id) }}</span>
-              <span class="row-subtitle">
-                {{ formatExchange(item.exchange_id) }}
-                <span v-if="item.api_key_hint"> · {{ item.api_key_hint }}</span>
-              </span>
-              <span class="credential-tags">
-                <small :class="['credential-tag', credentialHealthy(item) ? 'healthy' : 'needs-check']">
-                  {{ credentialHealthLabel(item) }}
-                </small>
-                <small :class="['credential-tag', item.environment === 'live' ? 'live' : 'sandbox']">
-                  {{ credentialEnvironmentLabel(item) }}
-                </small>
-                <small class="credential-tag">{{ credentialScopeLabel(item) }}</small>
-              </span>
-            </div><van-icon name="arrow"/>
-          </button>
-          <button type="button" class="account-manage" :aria-label="$t('profile_detail.manage')" @click="manageTarget=item;showManage=true"><van-icon name="ellipsis"/></button>
-        </div>
-      </div>
-      <div v-else-if="!loading" class="account-empty"><div class="provider-stack"><ExchangeLogo v-for="id in ['binance','okx','alpaca']" :key="id" :exchange="id" :size="44"/></div><h3>{{ $t('account_ui.connectTitle') }}</h3><p>{{ $t('account_ui.connectHint') }}</p><van-button block type="primary" @click="$router.push('/profile/credentials/new')">{{ $t('account_ui.connectAction') }}</van-button></div>
-    </div>
-
     <van-action-sheet v-model:show="showManage" :title="manageTarget?.name || formatExchange(manageTarget?.exchange_id)" :cancel-text="$t('common.cancel')" :actions="[{name:$t('credentials.rename'),value:'rename'},{name:$t('credentials.delete'),value:'delete',color:'var(--v2-red)'}]" @select="onManage" />
     <van-popup v-model:show="showRename" position="bottom" round>
       <div class="rename-sheet">
@@ -99,6 +102,7 @@
 </template>
 
 <script>
+import { exchangeEnvironmentKey } from '@/utils/accountEnvironment'
 import ExchangeLogo from '@/components/ExchangeLogo.vue'
 import { showConfirmDialog, showToast } from 'vant'
 import { brokerApi, credentialsApi } from '@/api'
@@ -190,12 +194,7 @@ export default {
     credentialEnvironmentLabel(item) {
       if (item?.exchange_id === 'forthright') return this.$t('brokerAccounts.forthright.' + (item.environment || 'sandbox'))
       if (item?.exchange_id === 'alpaca') return this.$t(/paper/i.test(item.api_key_hint || '') ? 'audit.paperMode' : 'credentials.environment_live')
-      const environment = String(item?.environment || (item?.enable_demo_trading ? 'demo' : 'live')).toLowerCase()
-      if (environment === 'paper') return this.$t('broker_mobile.paper')
-      if (environment === 'sandbox') return this.$t('broker_mobile.sandbox')
-      if (environment === 'testnet') return this.$t('credentials.environment_testnet')
-      if (environment === 'demo') return this.$t('credentials.environment_demo')
-      return this.$t('credentials.environment_live')
+      return this.$t(exchangeEnvironmentKey(item))
     },
 
     credentialScopeLabel(item) {
@@ -547,6 +546,12 @@ export default {
   transform: translate(-50%, -50%);
   color: var(--text);
 }
+.credentials-page.account-page .primary-list { margin:0 var(--page-gutter); padding:12px 0; border:none; background:none; box-shadow:none; }
+.primary-list h2 { font-size:20px; margin:8px 0; }
+.connection-tools { margin:4px var(--page-gutter) 18px; }
+.portfolio-link { display:flex; width:100%; gap:10px; align-items:center; padding:16px 0; background:none; border:none; color:var(--v2-text); font-size:15px; font-weight:600; }
+.portfolio-link .van-icon { color:var(--v2-brand-strong); font-size:18px; }
+.portfolio-link .van-icon:last-child { margin-left:auto; color:var(--v2-muted); font-size:14px; }
 </style>
 
 <style scoped>

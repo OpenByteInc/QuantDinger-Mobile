@@ -30,8 +30,8 @@ html[data-theme] {
 html[data-theme='dark'] {
   --accent-light: color-mix(in srgb, var(--accent) 65%, #fff);
 }
-.v2-page { min-height: 100%; padding: calc(20px + var(--safe-area-top)) var(--page-gutter) 32px; background: var(--v2-bg); color: var(--v2-text); }
-.v2-card { border: 1px solid var(--v2-line); border-radius: 2px; background: transparent; box-shadow: none; }
+.v2-page { font-variant-numeric: tabular-nums; min-height: 100%; padding: calc(20px + var(--safe-area-top)) var(--page-gutter) 32px; background: var(--v2-bg); color: var(--v2-text); }
+.v2-card { border: 1px solid var(--v2-line); border-radius: var(--panel-radius); background: transparent; box-shadow: none; }
 .v2-title { margin: 0; color: var(--v2-text); font-size: var(--type-title); font-weight: 680; line-height: 1.12; letter-spacing: -.025em; }
 .v2-subtitle { margin: 8px 0 0; color: var(--v2-muted); font-size: 14px; line-height: 1.5; }
 .v2-primary { padding: 0 18px; min-height: 44px; border: 0; border-radius: 9px; background: var(--action-color); color: var(--text-on-action); font-size: 14px; font-weight: 600; }
@@ -57,15 +57,15 @@ button { font-family: inherit; }
 }
 .ivory-shell :where(.page:not(.v2-page), .detail-page, .ai-page, .history-page) :where(.card, .content-card, .metric-card, .record-card, .hero, .panel) {
   border-color: var(--v2-line);
-  border-radius: 0;
-  background: var(--v2-surface);
+  border-radius: var(--radius-lg);
+  background: transparent;
   box-shadow: none;
 }
 .ivory-shell :where(.page:not(.v2-page), .detail-page, .ai-page, .history-page) :where(.van-nav-bar, .van-tabs__nav) {
   background: var(--v2-bg);
 }
 .ivory-shell :where(.page:not(.v2-page), .detail-page, .ai-page, .history-page) :where(.van-button--primary, .primary-button) {
-  border-radius: 0;
+  border-radius: var(--radius-lg);
   background: var(--v2-brand);
   border-color: var(--v2-brand);
   color: var(--v2-on-brand);
@@ -133,20 +133,20 @@ button { font-family: inherit; }
   --glyph-amber: linear-gradient(145deg, #ffbf49, #f57927);
   --glyph-violet: linear-gradient(145deg, #b793ff, #7449ea);
   --glyph-slate: linear-gradient(145deg, #96a7bd, #516581);
-  --panel-radius: 12px;
-  --control-radius: 7px;
+  --panel-radius: 15px;
+  --control-radius: 11px;
   --panel-line: color-mix(in srgb, var(--v2-line) 72%, transparent);
-  --panel-shadow: 0 2px 6px rgb(20 47 81 / 2%);
-  --panel-tint: color-mix(in srgb, var(--v2-brand) 9%, var(--v2-surface));
+  --panel-shadow: none;
+  --row-inset: clamp(8px, 2.6vw, 12px);
+  --panel-tint: color-mix(in srgb, var(--v2-brand) 7%, var(--v2-bg));
 }
 .ivory-shell .app-main :is(.live-page, .research-shell, .running-create-page, .running-detail-page,
   .market-page, .detail-page, .professional-report-page, .history-page, .login-page) {
   background: var(--v2-bg);
 }
-.ivory-shell .app-main :is(.strategy-row, .indicator-row, .spotlight-card, .portfolio-section,
-  .live-page .positions, .history-page .history-item, .detail-page .hero, .detail-page .content-card,
-  .running-create-page .source-card, .runtime-source-card, .risk-summary-card, .trigger-card,
-  .auth-panel) {
+.ivory-shell .app-main :is(.spotlight-card,
+  .history-page .history-item, .detail-page .hero, .detail-page .content-card,
+  .running-create-page .source-card, .runtime-source-card, .risk-summary-card, .trigger-card) {
   background: var(--v2-surface);
   border: 1px solid var(--panel-line);
   border-radius: var(--panel-radius);

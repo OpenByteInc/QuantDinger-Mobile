@@ -2,7 +2,7 @@
   --ink: var(--v2-text);
   --muted: var(--v2-muted);
   --hairline: var(--v2-line);
-  background: var(--v2-surface); color: var(--ink); font-family: var(--font-sans);
+  color: var(--ink); font-family: var(--font-sans);
 }
 .strategy-page button { color: inherit; cursor: pointer; }
 .strategy-page button:disabled { cursor: default; opacity: .6; }

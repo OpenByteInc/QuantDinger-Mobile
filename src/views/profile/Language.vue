@@ -1,6 +1,35 @@
 <template>
   <div class="page account-page">
     <van-nav-bar fixed placeholder safe-area-inset-top :title="$t('v2.profile.languageTheme')" left-arrow @click-left="$router.back()" />
+    <section class="settings-section mode-section">
+      <h2>{{ $t('appearance.mode') }}</h2>
+      <div class="mode-options">
+        <button v-for="mode in ['dark', 'light']" :key="mode" type="button"
+          class="mode-option"
+          :aria-pressed="settingsStore.theme === mode" @click="settingsStore.setTheme(mode)">
+          <span>{{ $t('appearance.' + mode) }}</span>
+          <van-icon v-if="settingsStore.theme === mode" name="success" aria-hidden="true" />
+        </button>
+      </div>
+    </section>
+    <section class="settings-section theme-section">
+      <h2>{{ $t('home_design.theme') }}</h2>
+      <div class="theme-grid">
+        <button
+          v-for="item in themeOptions"
+          :key="item.key"
+          type="button"
+          class="theme-option"
+          :aria-pressed="accent === item.color"
+          @click="onAccentSelect(item.color)"
+        >
+          <span class="theme-swatch" :style="{ '--swatch': item.color }" aria-hidden="true">
+            <van-icon v-if="accent === item.color" name="success" />
+          </span>
+          <span>{{ item.label }}</span>
+        </button>
+      </div>
+    </section>
     <section class="settings-section language-section">
       <h2>{{ $t('appearance.language') }}</h2>
       <van-cell-group inset>
@@ -8,45 +37,17 @@
           v-for="item in options"
           :key="item.value"
           :title="item.label"
+          :aria-pressed="current === item.value"
           clickable
           @click="onSelect(item.value)"
         >
           <template #right-icon>
-            <van-icon v-if="current === item.value" name="success" color="var(--accent-ink)" size="18" />
+            <van-icon v-if="current === item.value" name="success" aria-hidden="true" color="var(--accent-ink)" size="18" />
           </template>
         </van-cell>
       </van-cell-group>
     </section>
 
-    <section class="settings-section mode-section">
-      <h2>{{ $t('appearance.mode') }}</h2>
-      <div class="theme-grid">
-        <button v-for="mode in ['light', 'dark']" :key="mode" type="button"
-          class="theme-option" :class="{ selected: settingsStore.theme === mode }"
-          :aria-pressed="settingsStore.theme === mode" @click="settingsStore.setTheme(mode)">
-          <span class="theme-option-copy">{{ $t('appearance.' + mode) }}</span>
-          <van-icon v-if="settingsStore.theme === mode" name="success" />
-        </button>
-      </div>
-    </section>
-    <section class="settings-section theme-section">
-      <h2>{{ $t('home_design.theme') }}</h2>
-      <div class="theme-grid" role="list">
-        <button
-          v-for="item in themeOptions"
-          :key="item.key"
-          type="button"
-          class="theme-option"
-          :class="{ selected: accent === item.color }"
-          :aria-pressed="accent === item.color"
-          @click="onAccentSelect(item.color)"
-        >
-          <span class="theme-swatch" :style="{ backgroundColor: item.color }" aria-hidden="true"></span>
-          <span class="theme-option-copy">{{ item.label }}</span>
-          <van-icon v-if="accent === item.color" name="success" />
-        </button>
-      </div>
-    </section>
   </div>
 </template>
 
@@ -95,25 +96,58 @@ export default {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; padding-bottom: 24px; background: var(--bg); }
-:deep(.van-nav-bar) { background: transparent; }
-:deep(.van-nav-bar .van-nav-bar__title),
-:deep(.van-nav-bar .van-icon) { color: var(--text); }
-:deep(.van-cell-group--inset) {
-  margin: 16px var(--page-gutter);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
+.page { padding-bottom: calc(24px + var(--safe-area-bottom, 0px)); }
+.settings-section { margin: 22px var(--page-gutter) 0; }
+.mode-section { margin-top: 12px; }
+.settings-section h2 { margin: 0 0 10px; line-height: 1.4; }
+.mode-options, .theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
 }
-:deep(.van-cell) { background: transparent; color: var(--text); }
-:deep(.van-cell__title) { color: var(--text); }
-.settings-section { margin: 24px var(--page-gutter) 0; }
-.settings-section h2 { margin: 0 0 8px; color: var(--text-2); font-size: 12px; font-weight: 500; }
-.language-section :deep(.van-cell-group--inset) { margin: 0; }
-.theme-section { margin-top: 26px; }
-.theme-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.theme-option { min-height: 52px; display: flex; align-items: center; gap: 9px; padding: 0 12px; border: 1px solid var(--v2-line); border-radius: 10px; background: var(--v2-surface); color: var(--v2-text); text-align: left; }
-.theme-option.selected { border-color: var(--v2-brand); background: color-mix(in srgb, var(--v2-brand) 8%, var(--v2-surface)); }
-.theme-swatch { width: 18px; height: 18px; flex: 0 0 18px; border: 2px solid color-mix(in srgb, #fff 72%, transparent); border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in srgb, var(--v2-text) 12%, transparent); }
-.theme-option-copy { min-width: 0; flex: 1; font-size: 14px; }
-.theme-option > .van-icon { color: var(--accent-ink); font-size: 16px; }
+.mode-option, .theme-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 8px var(--row-inset);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--v2-text);
+  font-size: 15px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.mode-option {
+  justify-content: center;
+  border: 1px solid var(--v2-line);
+  color: var(--v2-muted);
+}
+.mode-option[aria-pressed=true] {
+  background: var(--panel-tint);
+  border-color: color-mix(in srgb, var(--v2-brand) 55%, var(--v2-line));
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.theme-swatch {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--swatch);
+  color: var(--v2-on-brand);
+}
+.theme-option[aria-pressed=true] { font-weight: 600; }
+.theme-option[aria-pressed=true] .theme-swatch { outline: 2px solid var(--swatch); outline-offset: 2px; }
+.theme-option:active { background: var(--v2-surface-2); }
+.language-section :deep(.van-cell-group--inset) { margin: 0; border-radius: 0; }
+.language-section :deep(.van-cell) {
+  --van-cell-horizontal-padding: var(--row-inset);
+  padding: 14px var(--row-inset);
+  min-height: 52px;
+}
+.language-section :deep(.van-cell[aria-pressed=true]) { color: var(--accent-ink); font-weight: 600; }
 </style>

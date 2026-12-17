@@ -24,7 +24,6 @@
             <van-tag :type="decisionTone(item)" plain class="decision-tag">{{ decisionText(item) }}</van-tag>
             <van-tag
               :color="getStatusColor(item.status || 'completed')"
-              text-color="#fff"
               plain
               class="status-tag"
             >{{ getStatusText(item.status || 'completed') }}</van-tag>
@@ -77,10 +76,10 @@ const MARKET_COLORS = {
 }
 
 const STATUS_COLORS = {
-  pending: '#fa8c16',
-  processing: '#1890ff',
-  completed: '#52c41a',
-  failed: '#f5222d'
+  pending: 'var(--text-2)',
+  processing: 'var(--accent-ink)',
+  completed: 'var(--up)',
+  failed: 'var(--down)'
 }
 
 export default {
@@ -176,7 +175,7 @@ export default {
       return text === key ? (market || '-') : text
     },
     getStatusColor(status) {
-      return STATUS_COLORS[status] || '#8c8c8c'
+      return STATUS_COLORS[status] || 'var(--text-2)'
     },
     getStatusText(status) {
       const key = `ai_analysis.status_${String(status || '').toLowerCase()}`
@@ -240,9 +239,14 @@ export default {
   font-size: 11px;
   font-weight: 700;
 }
-.symbol { color: var(--text); font-weight: 700; font-size: 15px; }
+.symbol { overflow-wrap: anywhere; min-width: 0; color: var(--text); font-weight: 700; font-size: 15px; }
 .decision-tag, .status-tag {
   font-size: 11px;
+  line-height: 18px;
+  background: transparent;
+  --van-tag-success-color: var(--up);
+  --van-tag-danger-color: var(--down);
+  --van-tag-warning-color: var(--text-2);
 }
 .meta {
   margin-top: 6px;

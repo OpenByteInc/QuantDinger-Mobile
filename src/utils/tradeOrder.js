@@ -7,6 +7,15 @@ export function isCryptoProduct(product) {
   const family = String(product?.api_family || '').toLowerCase()
   return type === 'crypto' && !['equity','stock'].includes(asset) && !['usstock','hkstock','cnstock','chinastock'].includes(underlying) && !['stock','reality'].includes(family)
 }
+export function chartAccount(accounts, exchange, marketType, requested, current) {
+  const eligible = accounts.filter(account =>
+    String(account.exchange_id).toLowerCase() === String(exchange).toLowerCase() &&
+    (!['spot', 'swap'].includes(account.market_scope) || account.market_scope === marketType))
+  const match = id => eligible.find(account => id != null && String(account.id) === String(id))
+  if (requested != null) return match(requested) || null
+  return match(current) || (eligible.length === 1 ? eligible[0] : null)
+}
+
 export function isSupportedMarketSymbol(item) {
   return String(item?.market || 'Crypto').toLowerCase() !== 'crypto' || isCryptoProduct(item)
 }

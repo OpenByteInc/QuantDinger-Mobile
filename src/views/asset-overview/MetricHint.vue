@@ -64,6 +64,6 @@ export default {
 .metric-hint button::before { content:""; position:absolute; width:14px; height:14px; border:1px solid currentColor; border-radius:50% }
 .metric-hint button.caution { color:color-mix(in srgb,#dc9109 78%,var(--ink)) }
 .metric-hint button:hover { color:var(--action) }
-.metric-hint [role=tooltip] { position:fixed; z-index:3001; width:min(280px,calc(100vw - 24px)); max-height:40vh; overflow:auto; text-align:start; white-space:pre-line; overflow-wrap:anywhere; padding:10px 13px; border-radius:7px; color:var(--ink); background:var(--sheet); border:1px solid var(--edge); box-shadow:0 4px 18px #0002; font-size:13px; line-height:1.65 }
+.metric-hint [role=tooltip] { position:fixed; z-index:3001; width:min(280px,calc(100vw - 24px)); max-height:40vh; overflow:auto; text-align:start; white-space:pre-line; overflow-wrap:anywhere; padding:10px 13px; border-radius:7px; color:var(--ink); background:var(--sheet); border:1px solid var(--edge); font-size:13px; line-height:1.65 }
 @media (pointer:coarse) { .metric-hint button {width:32px;min-height:32px} }
 </style>

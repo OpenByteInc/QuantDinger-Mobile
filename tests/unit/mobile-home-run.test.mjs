@@ -1,3 +1,4 @@
+import { priceMovement } from '../../src/views/asset-overview/homeSeries.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -87,6 +88,23 @@ test('market pulse reads server seconds and cached dates', () => {
   assert.equal(marketPulse(null, { timestamp: 'invalid' }).updated.value, null)
 })
 
+test('watchlist heading counts all matches across pages and updates with the search', async () => {
+  const vm = setup('asset-overview/AssetWatchlist', 'watchlist, matches, keyword, watchlistRows, watchlistPage, t', {})
+  const source = readFileSync(new URL('../../src/views/asset-overview/AssetWatchlist.vue', import.meta.url), 'utf8')
+  const render = compile(source.match(/<div class="watchlist-labels"[\s\S]*?<\/div>/)[0])
+  const header = () => renderToString(createSSRApp({ render, setup: () => vm }))
+  vm.watchlist.value = Array.from({ length: 23 }, (_, i) => ({ symbol: 'S' + i }))
+  assert.equal(vm.watchlistRows.value.length, 20)
+  assert.match(await header(), /\(23\)/)
+  vm.watchlistPage.value = 2
+  vm.keyword.value = 's21'
+  await Promise.resolve()
+  assert.match(await header(), /\(1\)/)
+  assert.equal(vm.watchlistRows.value[0].symbol, 'S21')
+  vm.keyword.value = ''
+  assert.match(await header(), /\(23\)/)
+})
+
 test('leaving watchlist cancels streaming and prevents late responses from reopening it', async () => {
   let stop, finish, starts = 0, stops = 0
   const list = { data: Array.from({ length: 21 }, (_, i) => ({ symbol: 'S' + i })) }
@@ -148,6 +166,29 @@ test('run defaults to active strategies, separates attention, and resets filters
   vm.selectSection('runs')
   assert.deepEqual(ids(), [2])
 })
+test('delayed marketplace availability cannot move or override the selected strategy tab', async () => {
+  let activate, resolveMarket
+  const available = new Promise(resolve => { resolveMarket = resolve })
+  const vm = setup('v2/LiveOverview', 'sections, section, selectSection', {
+    useStrategyStore: () => ({ strategies: [], setStrategies () {} }),
+    useNotificationStore: () => ({ setUnreadCount () {} }),
+    useRoute: () => ({ query: {} }),
+    useRouter: () => ({ replace () {} }),
+    marketApi: { marketplaceEnabled: () => available },
+    strategyApi: { getList: async () => ({ data: [] }), getUnreadNotificationCount: async () => ({ data: 0 }) },
+    localStorage: { getItem: () => null },
+    window: { setInterval: () => 1 },
+    onActivated: fn => { activate = fn }
+  })
+  const pending = activate()
+  assert.equal(vm.sections.value[1].key, 'mine')
+  vm.selectSection('mine')
+  resolveMarket(true)
+  await pending
+  assert.equal(vm.section.value, 'mine')
+  assert.deepEqual(vm.sections.value.map(tab => tab.key), ['runs', 'mine', 'discover'])
+})
+
 test('home includes the catalog alongside existing actions only when the marketplace is enabled', async () => {
   const source = readFileSync(new URL('../../src/views/asset-overview/index.vue', import.meta.url), 'utf8')
   const render = compile(source.match(/<div class="asset-actions">[\s\S]*?<\/div>/)[0])
@@ -158,8 +199,10 @@ test('home includes the catalog alongside existing actions only when the marketp
         setup: () => ({ welcome, marketplaceEnabled, emptyScope: false, loading: false,
           analysisAccounts: [], state: {}, tr: key => assetLabels('en-US')[key], reviewPortfolio () {} })
       })
-      app.component('van-icon', { render: () => null })
+      const icons = readFileSync(new URL('../../src/views/asset-overview/AssetActionIcon.vue', import.meta.url), 'utf8')
+      app.component('AssetActionIcon', { props: ['name'], render: compile(icons.match(/<template>([\s\S]*?)<\/template>/)[1]) })
       const html = await renderToString(app)
+      assert.equal(html.match(/<svg/g).length, marketplaceEnabled ? 5 : 4)
       assert.equal(html.includes('quick-catalog'), marketplaceEnabled)
       assert.equal(html.match(/<button/g).length, marketplaceEnabled ? 5 : 4)
     }
@@ -212,6 +255,7 @@ function renderHoldings (rows, aggregate = false, hidden = false) {
   vm.time = methods.time.bind(vm)
   const props = {
     quoteInfo: methods.quoteInfo.bind(vm),
+    quotePrice: methods.quotePrice.bind(vm), pct: methods.pct.bind(vm), recent: [],
     ...vm, aggregate, sections: holdingSections(rows, aggregate),
     tr: key => labels[key], typeLabel: key => labels[key], typeColor: () => '', label: key => labels[key],
     money: methods.money.bind(vm), tint: methods.tint.bind(vm)
@@ -221,7 +265,8 @@ function renderHoldings (rows, aggregate = false, hidden = false) {
   const app = createSSRApp({
     render: compile(template),
     setup () {
-      const helpers = setup('asset-overview/HoldingList', 'rowKey, owner, ownerParts, signed, reveal', {
+      const helpers = setup('asset-overview/HoldingList', 'rowKey, owner, ownerParts, signed, reveal, movements', {
+        priceMovement, computed: fn => fn(),
         defineProps: () => props, defineEmits () {}, markets
       })
       return { ...props, ...helpers, markets }
@@ -237,10 +282,40 @@ test('holding summaries show value, source and signed P&L, with actions in the d
   const summary = html.match(/<summary[\s\S]*?<\/summary>/)[0]
   assert.match(summary, /CPRT[\s\S]+Live[\s\S]+Broker A[\s\S]+100.00[\s\S]+\+20.00/)
   assert.doesNotMatch(summary, /<button|Quantity|Unit cost/)
+  assert.match(summary, /row-price[\s\S]+25\.00/)
   assert.match(html, /Quantity[\s\S]+20 USD[\s\S]+25 USD[\s\S]+<button/)
   const privateHtml = await renderHoldings([row], false, true)
   assert.doesNotMatch(privateHtml, /100\.00|20\.00|25 USD|>Edit<|>Remove</)
   assert.match(privateHtml, /••••/)
+})
+
+test('price and percentage share the quote direction independently of the holding P&L', async () => {
+  for (const [change, tone] of [[2, 'plus'], [-2, 'minus'], [0, '']]) {
+    const priced = { ...row, marketQuote: { price: 24, change }, pnl: -change }
+    const html = await renderHoldings([priced])
+    const price = html.match(/class="row-price">([\s\S]*?)<\/span>/)[1]
+    assert.ok(price.includes('<b class="' + tone + '">24.00</b>'))
+    assert.ok(price.includes('<small class="' + tone + '">'))
+    const masked = await renderHoldings([priced], false, true)
+    assert.doesNotMatch(masked, /class="(plus|minus)"|24\.00/)
+  }
+})
+
+test('home chart caption describes only displayed snapshots and their paper account scope', () => {
+  const { computed, methods } = dashboardOptions()
+  const start = new Date(2026, 11, 17, 10, 30).getTime() / 1000
+  const end = start + 7200
+  const vm = {
+    locale: 'en-US', paper: true, homeCurve: [[start, 900], [end, 910]],
+    analysisHistory: [{ at: end, scope: ['ok', 'also-ok'], count: 3 }, { at: end + 600, scope: [], count: 4 }],
+    fmt: methods.fmt, tr: (key, args) => assetLabels('en-US')[key].replace('{n}', args?.n)
+  }
+  assert.deepEqual(computed.curveCaption.call(vm), {
+    start: '10:30', end: '12:30', change: 10, label: '2 snapshots · USD · Accounts 2/3'
+  })
+  assert.equal(computed.curveCaption.call({ ...vm, homeCurve: [[start, 120.12], [end, 110.02]] }).change, -10.1)
+  assert.equal(computed.curveCaption.call({ ...vm, paper: false }).label, '2 snapshots · USD')
+  assert.equal(computed.curveCaption.call({ ...vm, homeCurve: [[start, 900]] }), null)
 })
 
 test('quote provenance is visible only in unmasked holding details', async () => {

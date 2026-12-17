@@ -2,40 +2,128 @@
   <div class="asset-home handheld v2-page" @keydown.esc="full = false">
     <div class="canvas">
       <WorkspaceHeader :title="$t('v2.nav.strategy')">
+        <template #title>
+          <span class="brand-wordmark"><img src="@/assets/brand-mark.png" alt="" />{{ $t('common.app_name') }}</span>
+        </template>
         <template #actions>
-          <button class="workspace-header-action" :aria-label="tr(hidden ? 'show' : 'hide')" @click="hidden = !hidden"><van-icon :name="hidden ? 'closed-eye' : 'eye-o'" /></button>
-          <button class="workspace-header-action" :disabled="loading" :aria-label="tr('refresh')" @click="refreshHome"><van-loading v-if="loading" size="19" /><van-icon v-else name="replay" /></button>
+          <div v-if="state && accounts.length" class="switch scope-switch">
+            <select :value="Number(paper)" :disabled="!mixed" :aria-label="tr('mode')" @change="switchScope($event.target.value === '1')">
+              <option v-for="item in summaries" :key="String(item.paper)" :value="Number(item.paper)">
+                {{ tr(item.paper ? 'signal' : 'live') }} · {{ counts[Number(item.paper)] }}
+              </option>
+            </select>
+          </div>
+          <button type="button" class="workspace-header-action" :disabled="loading" :aria-label="tr('refresh')" @click="refreshHome"><van-loading v-if="loading" size="19" /><van-icon v-else name="replay" /></button>
+          <button type="button" class="workspace-header-action" :aria-label="$t('profile.notifications')" @click="$router.push('/profile/notifications')"><van-icon name="bell" /></button>
         </template>
       </WorkspaceHeader>
-      <MarketPulse ref="markets" />
-      <div class="portfolio-top" v-if="state && (welcome || accounts.length)">
-        <div v-if="accounts.length" class="line sub">
-          <div class="row">
-            <h2>{{ tr('title') }}</h2>
-            <div v-if="mixed" class="switch scope-switch" role="group" :aria-label="tr('mode')">
-              <button
-                v-for="item in summaries"
-                :key="String(item.paper)"
-                type="button"
-                :aria-pressed="paper===item.paper"
-                :class="{on:paper===item.paper, simulated:item.paper}"
-                @click="switchScope(item.paper)">
-                {{ tr(item.paper ? 'signal' : 'live') }} · {{ counts[Number(item.paper)] }}
-              </button>
-            </div>
-            <span v-else class="scope-tag" :class="{simulated:paper}">{{ tr(paper ? 'signal' : 'live') }} · {{ counts[Number(paper)] }}</span>
-          </div>
-          <select v-model="ccy" :aria-label="tr('currency')">
-            <option v-for="c in currencies" :key="c">{{ c }}</option>
-          </select>
-        </div>
+      <template v-if="state && (welcome || accounts.length)">
         <PortfolioWelcome
           v-if="welcome || emptyScope"
           :connected="!welcome"
           :busy="loading"
           :tr="tr"
-          @entry="startHolding(false)" />
-        <div v-else-if="summary" class="summary card">
+          @connect="go('manage')"
+          @entry="startHolding(false)"
+          @picture="startHolding(false); selectEntryTab(true)" />
+        <section v-else-if="summary" class="net-worth">
+          <div class="worth-label">
+            {{ tr('briefTotal') }} ·
+            <select v-model="ccy" :aria-label="tr('currency')">
+              <option v-for="c in currencies" :key="c">{{ c }}</option>
+            </select>
+            <button class="icon" type="button" :aria-label="tr(hidden ? 'show' : 'hide')" @click="hidden = !hidden"><van-icon :name="hidden ? 'closed-eye' : 'eye-o'" /></button>
+          </div>
+          <button type="button" class="total-amount" :aria-label="tr('performance') + ' · ' + money(totals.total)" @click="jump('performance')">
+            {{ !hidden && ccy === 'USD' && Number.isFinite(totals.total) ? '$' : '' }}{{ money(totals.total) }}
+          </button>
+          <div v-if="totals.missing?.length || balanceIssues || summary.marginMissing" class="worth-warning">{{ balanceWarning }}</div>
+          <div class="today-result">
+            <span class="today-values">
+              <span>{{ tr(todayChange ? 'today' : 'profit') }}</span>
+              <strong :class="tint(todayChange ? todayChange.pnl : summary.pnl)">{{ !hidden && (todayChange ? todayChange.pnl : summary.pnl) > 0 ? '+' : '' }}{{ money(todayChange ? todayChange.pnl : summary.pnl) }}</strong>
+              <strong v-if="todayChange && Number.isFinite(todayChange.return_ratio)" :class="tint(todayChange.return_ratio)">{{ !hidden && todayChange.return_ratio > 0 ? '+' : '' }}{{ pct(todayChange.return_ratio) }}</strong>
+            </span>
+            <span v-if="!hidden && curveCaption" class="curve-change">
+              {{ tr('valuationChange') }}
+              <strong :class="tint(curveCaption.change)">{{ curveCaption.change > 0 ? '+' : '' }}{{ fmt(curveCaption.change) }} USD</strong>
+            </span>
+          </div>
+          <template v-if="!hidden">
+            <template v-if="curveCaption">
+              <ValueTrend :points="homeCurve" :change="curveCaption.change" :label="tr('valueTrend')" />
+              <div class="curve-caption">
+                <span>{{ curveCaption.start }}</span>
+                <span>{{ curveCaption.label }}</span>
+                <span>{{ curveCaption.end }}</span>
+              </div>
+            </template>
+            <p v-else class="history-empty">{{ tr('waitingHistory') }}</p>
+            <div class="horizons" role="group" :aria-label="tr('period')">
+              <button v-for="k in ['day','week','month','quarter','year','all']" :key="k" type="button"
+                :aria-pressed="homePeriod === k" @click="homePeriod = k">{{ tr(k) }}</button>
+            </div>
+          </template>
+        </section>
+        <PortfolioBrief
+          v-if="state && accounts.length && currentReport"
+          :key="String(paper)"
+          :report-time="reportTime"
+          :paper="paper"
+          :busy="loading"
+          :report="currentReport"
+          :positions="positions"
+          @settings="open('settings')"
+          :locale="locale"
+          @locate="showAccount('', $event)"
+          :tr="tr"
+          :time="reportTimestamp"
+          @ask="askBrief" />
+        <section v-if="summary && summary.count" class="holding-preview">
+          <header>
+            <h2>{{ tr('myHoldings') }} <small>{{ fmt(summary.count, 0) }}</small></h2>
+            <button type="button" class="link" @click="showAccount('')">{{ tr('viewAll') }} <van-icon name="arrow" /></button>
+          </header>
+          <button v-for="{row, points, delta, quoted} in topHoldings" :key="JSON.stringify([row.account, row.id, row.symbol, row.side])"
+            type="button" class="preview-position" @click="open('holding', { position: row, points, delta, quoted })">
+            <AssetLogo :asset="row" />
+            <span class="preview-name"><b>{{ row.symbol }}</b><small>{{ row.name || row.owner }}</small></span>
+            <ValueTrend v-if="!hidden && points.length > 1" mini :points="points" :change="delta" />
+            <span v-else></span>
+            <span class="preview-price">
+              <b :class="tint(delta)">{{ quotePrice(row.marketQuote?.price ?? row.mark) }}</b>
+              <small v-if="!hidden && delta != null" :class="tint(delta)">
+                {{ quoted ? '' : tr('recentDay') }} {{ delta > 0 ? '+' : '' }}{{ pct(delta) }}
+              </small>
+              <small v-else>{{ row.currency }}</small>
+            </span>
+          </button>
+        </section>
+        <div class="asset-actions">
+          <button v-if="welcome || emptyScope" type="button" @click="go('research')">
+            <AssetActionIcon name="review" />{{ tr('research') }}
+          </button>
+          <button v-else type="button" :disabled="!analysisAccounts.length || state.pending" @click="reviewPortfolio">
+            <AssetActionIcon name="review" />{{ tr('quickReview') }}
+          </button>
+          <button v-if="welcome" type="button" :disabled="loading" @click="startHolding(true)">
+            <AssetActionIcon name="practice" />{{ tr('quickPractice') }}
+          </button>
+          <button v-else type="button" @click="open('settings')"><AssetActionIcon name="report" />{{ tr('dailyEntrySettings') }}</button>
+          <button type="button" @click="welcome ? jump('watchlist') : go('manage')">
+            <AssetActionIcon :name="welcome ? 'watch' : 'connect'" />{{ tr(welcome ? 'watchlist' : 'quickConnect') }}
+          </button>
+          <button v-if="welcome" type="button" @click="go('chart')">
+            <AssetActionIcon name="chart" />{{ tr('chart') }}
+          </button>
+          <button v-else type="button" class="quick-add" :disabled="loading" @click="open('save')">
+            <AssetActionIcon name="add" />{{ tr('addPosition') }}
+          </button>
+          <button v-if="marketplaceEnabled" class="quick-catalog" type="button" @click="go('catalog')">
+            <AssetActionIcon name="market" />{{ tr('quickCatalog') }}
+          </button>
+        </div>
+        <div v-if="summary && !emptyScope" class="summary card">
           <div>
             <small>{{ tr('positionCount') }}</small>
             <strong>{{ fmt(summary.count,0) }}</strong>
@@ -43,7 +131,6 @@
           <div>
             <small>{{ tr('profit') }}<metric-hint v-if="summary.unknown" :label="tr('profit')" :text="tr('unknown')" /></small>
             <strong :class="tint(summary.pnl)">{{ money(summary.pnl) }}</strong>
-            <small v-if="todayChange" class="day-change" :title="time(snap.at)">{{ tr('today') }} · {{ money(todayChange.pnl) }} {{ ccy }}</small>
           </div>
           <div>
             <small>{{ tr('cash') }}<metric-hint v-if="summary.marginMissing" :label="tr('cash')" :text="tr('marginNote')" caution /></small>
@@ -54,43 +141,8 @@
             <strong>{{ money(summary.exposure) }}</strong>
           </div>
         </div>
-        <div class="asset-actions">
-          <button v-if="welcome || emptyScope" type="button" @click="go('research')">
-            <van-icon name="chart-trending-o" aria-hidden="true" />{{ tr('research') }}
-          </button>
-          <button v-else type="button" :disabled="!analysisAccounts.length || state.pending" @click="reviewPortfolio">
-            <van-icon name="chart-trending-o" aria-hidden="true" />{{ tr('quickReview') }}
-          </button>
-          <button v-if="welcome" type="button" :disabled="loading" @click="startHolding(true)">
-            <van-icon name="balance-o" aria-hidden="true" />{{ tr('quickPractice') }}
-          </button>
-          <button v-else type="button" @click="open('settings')"><van-icon name="setting-o" aria-hidden="true" />{{ tr('dailyEntrySettings') }}</button>
-          <button type="button" @click="go('manage')">
-            <van-icon name="link-o" aria-hidden="true" />{{ tr('quickConnect') }}
-          </button>
-          <button v-if="welcome" type="button" @click="go('chart')">
-            <van-icon name="bar-chart-o" aria-hidden="true" />{{ tr('chart') }}
-          </button>
-          <button v-else type="button" class="quick-add" :disabled="loading" @click="open('save')">
-            <van-icon name="plus" aria-hidden="true" />{{ tr('addPosition') }}
-          </button>
-          <button v-if="marketplaceEnabled" class="quick-catalog" type="button" @click="go('catalog')">
-            <van-icon name="shop-o" aria-hidden="true" />{{ tr('quickCatalog') }}
-          </button>
-        </div>
-      </div>
-      <PortfolioBrief
-        v-if="state && accounts.length && currentReport"
-        :key="String(paper)"
-        :report-time="reportTime"
-        :paper="paper"
-        :busy="loading"
-        :report="currentReport"
-        :locale="locale"
-        @locate="showAccount('', $event)"
-        :tr="tr"
-        :time="reportTimestamp"
-        @ask="askBrief" />
+      </template>
+      <MarketPulse ref="markets" />
       <div v-if="!state && issueKey" class="line">
         <button type="button" @click="run()">{{ $t('v2.common.retry') }}</button>
         <button type="button" class="link" @click="jump('watchlist')">{{ tr('watchlist') }}</button>
@@ -156,6 +208,11 @@
         </template>
       </template>
       <section v-if="state || tab==='watchlist'" ref="workspace" class="card workspace" :class="{compact:welcome || (state && emptyScope)}">
+        <div v-if="!welcome" class="detail-heading">
+          <button type="button" :aria-label="tr('title')" @click="$el.scrollIntoView({block:'start'})"><van-icon name="arrow-left" /></button>
+          <h2>{{ tr(tab) }}</h2>
+          <button type="button" v-if="tab === 'holdings'" :disabled="loading" :aria-label="tr('addPosition')" @click="open('save')"><van-icon name="plus" /></button>
+        </div>
         <nav class="asset-tabs" v-if="!welcome" :style="{gridTemplateColumns: 'repeat('+tabs.length+',minmax(0,1fr))'}">
           <button v-for="k in tabs" :key="k" :aria-label="tr(k)" :aria-pressed="tab===k" @click="tab=k">
             {{ tr('shortTabs.'+k) }}
@@ -164,7 +221,9 @@
         <div v-if="welcome && (scopeAccounts.length || available.length || state.legacyCount || book.daily || book.paperNotifications?.daily)" class="line">
           <button type="button" class="link" @click="open('scope')">{{ tr('manageAccounts') }} ↗</button>
         </div>
-        <AssetWatchlist v-if="welcome || tab==='watchlist'" ref="watchlist" />
+        <AssetWatchlist v-if="welcome || tab==='watchlist'" ref="watchlist">
+          <h2 v-if="welcome">{{ tr('watchlist') }}</h2>
+        </AssetWatchlist>
         <template v-else-if="state">
           <div v-if="accounts.length && tab==='journal'" class="line analysis-bar">
             <div v-if="fillAccounts.length" class="switch">
@@ -219,7 +278,8 @@
               :tr="tr">
               <HoldingList :sections="items" :aggregate="aggregate" :hidden="hidden" :ccy="ccy"
                 :tr="tr" :label="label" :type-label="typeLabel" :type-color="typeColor"
-                :money="money" :fmt="fmt" :tint="tint" :quote-info="quoteInfo" @action="holdingAction" />
+                :money="money" :fmt="fmt" :tint="tint" :quote-info="quoteInfo"
+                :recent="priceSamples" :quote-price="quotePrice" :pct="pct" @action="holdingAction" />
             </PagedRows>
           </template>
           <template v-if="tab==='performance'">
@@ -304,7 +364,43 @@
         </template>
       </section>
       <dialog v-if="modal" ref="dialog" aria-labelledby="asset-head" @cancel.prevent="!loading && close()">
-        <section v-if="modal==='scope'" class="scope-manager">
+        <section v-if="modal==='holding'" class="holding-sheet">
+          <header class="line">
+            <h2 id="asset-head"><AssetLogo :asset="form.position" />{{ form.position.symbol }}</h2>
+            <button type="button" class="icon" :aria-label="tr('close')" @click="close"><van-icon name="cross" /></button>
+          </header>
+          <small>{{ form.position.owner }} · {{ label(form.position.market) }} · {{ tr(form.position.side === 'short' ? 'short' : 'long') }}</small>
+          <div class="holding-price">
+            <b :class="tint(form.delta)">{{ quotePrice(form.position.marketQuote?.price ?? form.position.mark) }}</b> {{ form.position.currency }}
+            <span v-if="!hidden && form.delta != null" :class="tint(form.delta)">
+              {{ form.quoted ? '' : tr('recentDay') }} {{ form.delta > 0 ? '+' : '' }}{{ pct(form.delta) }}
+            </span>
+          </div>
+          <small v-if="!hidden">
+            <template v-if="form.position.marketQuote">{{ tr(form.position.contract ? 'markPrice' : 'valuationPrice') }} {{ quotePrice(form.position.mark) }} · </template>
+            {{ quoteInfo(form.position) }}
+          </small>
+          <ValueTrend v-if="!hidden && form.points.length > 1" :points="form.points" :change="form.delta" :currency="form.position.currency || ''" quote :label="tr('recentDay')" />
+          <dl>
+            <div><dt>{{ tr('quantity') }}</dt><dd>{{ fmt(form.position.quantity, 8) }}</dd></div>
+            <div><dt>{{ tr('cost') }} · {{ form.position.currency }}</dt><dd>{{ quotePrice(form.position.cost) }}</dd></div>
+            <div><dt>{{ tr(form.position.contract ? 'notional' : 'value') }} · {{ ccy }}</dt><dd>{{ money(form.position.contract ? form.position.notional : form.position.value) }}</dd></div>
+            <div><dt>{{ tr('profit') }} · {{ ccy }}</dt><dd :class="tint(form.position.pnl)">{{ money(form.position.pnl) }}</dd></div>
+          </dl>
+          <section v-if="holdingStories.length" class="holding-stories">
+            <strong>{{ tr('holdingNews') }}<template v-if="currentReport.at"> · {{ reportTimestamp(currentReport.at) }}</template></strong>
+            <p v-for="(story,i) in holdingStories" :key="i">{{ story }}</p>
+          </section>
+          <div v-if="form.position.editable && !hidden" class="row">
+            <button type="button" class="link" @click="holdingAction('edit', form.position)">{{ tr('edit') }}</button>
+            <button type="button" class="link minus" @click="holdingAction('delete', form.position)">{{ tr('delete') }}</button>
+          </div>
+          <footer v-if="markets.slice(0,6).includes(form.position.market)">
+            <button type="button" @click="holdingAction('chart', form.position)">{{ tr('chart') }}</button>
+            <button type="button" class="primary" @click="holdingAction('research', form.position)">{{ tr('research') }}</button>
+          </footer>
+        </section>
+        <section v-else-if="modal==='scope'" class="scope-manager">
           <div class="line">
             <h2 id="asset-head">{{ tr('manageAccounts') }}<metric-hint :label="tr('scope')" :text="tr('dedup')" /></h2>
             <button type="button" class="icon" :aria-label="tr('close')" :disabled="loading" @click="close">×</button>
@@ -435,13 +531,21 @@
               <template v-if="modal==='settings'">
                 <section class="notice-group daily-group" aria-labelledby="daily-title">
                   <h3 id="daily-title">{{ tr('daily') }}</h3>
-                  <small>{{ tr('notifications', { time: reportTime }) }}</small>
                   <div class="daily-options">
                     <label v-for="(prefs,i) in [form,form.paperNotifications]" :key="i" class="check" :class="{selected:prefs.daily}">
                       <input v-model="prefs.daily" type="checkbox" :aria-label="tr(i?'signal':'live')+' '+tr('daily')" :disabled="!counts[i] && !preferences[i].daily"/>
                       <span>{{ tr(i?'signal':'live') }} · {{ counts[i] }}</span>
                     </label>
                   </div>
+                  <div class="report-clock">
+                    <label>{{ tr('reportClock') }}<input v-model="form.reportTime" type="time" required/></label>
+                    <label>{{ tr('reportZone') }}
+                      <select v-model="form.reportTimeZone" required>
+                        <option v-for="zone in reportZones" :key="zone" :value="zone">{{ zone }}</option>
+                      </select>
+                    </label>
+                  </div>
+                  <small v-if="nextReport" class="next-report" role="status">{{ tr('nextReport', { time: nextReport }) }}</small>
                   <small>{{ tr('dailyBilling') }}</small>
                   <label v-if="needsConsent" class="check daily-consent"><input v-model="form.consent" type="checkbox" required/>{{ tr('dailyConsent') }}</label>
                   <template v-if="!hidden">

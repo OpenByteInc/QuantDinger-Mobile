@@ -219,7 +219,7 @@ export default {
 :deep(.van-nav-bar) { background: transparent; }
 :deep(.van-nav-bar .van-nav-bar__title),
 :deep(.van-nav-bar .van-icon) { color: var(--text); }
-.list { margin: 8px var(--page-gutter); overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-elevated); }
+.list { margin-block: 8px; }
 .library-tabs {
   display: flex;
   gap: 8px;

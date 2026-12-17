@@ -19,7 +19,7 @@
     <ul v-if="quotes.length" :class="{ 'index-grid': group === 'indices' && quotes.length === 6 }" :aria-label="t('assetHome.' + groups[group])">
       <li v-for="quote in quotes" :key="quote.key">
         <span class="quote-name">{{ quote.label }}</span>
-        <strong>{{ quote.price }} <small v-if="quote.unit">{{ quote.unit }}</small></strong>
+        <strong :class="quote.tone">{{ quote.price }} <small v-if="quote.unit">{{ quote.unit }}</small></strong>
         <span class="move" :class="quote.tone">{{ quote.change }}</span>
       </li>
     </ul>
@@ -95,12 +95,12 @@ defineExpose({ refresh: loadGlobalIndices, loading })
 </script>
 
 <style scoped>
-.market-pulse { container-type:inline-size; border:1px solid var(--hairline); border-radius:var(--panel-radius); box-shadow:var(--panel-shadow); background:var(--sheet); padding:14px; margin:0 0 12px; }
+.market-pulse { container-type:inline-size; border-top:1px solid var(--hairline); padding:16px 4px 20px; }
 .market-meta,.market-switch,.market-empty { display:flex; align-items:center; gap:6px; }
 .market-meta { color:var(--sub); font-size:12px; flex-wrap:wrap; }
 .market-meta svg { color:var(--action); }
 time { margin-inline-start:auto; }
-h2 { margin:0; color:var(--ink); font-size:16px; font-weight:600; line-height:1.4; }
+h2 { margin:0; color:var(--ink); font-size:17px; font-weight:650; line-height:1.4; }
 .market-switch { gap:0; margin-top:3px; border-bottom:1px solid var(--hairline); }
 button { font:inherit; font-size:13px; font-weight:500; border:none; background:none; color:var(--sub); min-height:40px; padding:4px; cursor:pointer; }
 .market-switch button { position:relative; flex:1 1 auto; min-width:0; overflow-wrap:anywhere; line-height:1.3; }
@@ -112,14 +112,14 @@ ul { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 16px;
 li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:3px 4px; min-width:0; font-size:13px; line-height:1.3; overflow-wrap:anywhere; }
 .quote-name { color:var(--sub); }
 strong { grid-column:1/-1; font-size:17px; font-weight:600; letter-spacing:-.02em; }
-strong small { font-size:11px; font-weight:400; color:var(--sub); letter-spacing:normal; }
+strong small { font-size:11px; font-weight:400; color:inherit; letter-spacing:normal; }
 .move { grid-area:1/2; font-size:12px; font-weight:550; color:var(--sub); }
 .up { color:var(--green); }
 .down { color:var(--red); }
 .market-empty { color:var(--sub); font-size:13px; min-height:52px; }
 .market-empty button { color:var(--action); }
 @container (min-width: 300px) {
-  .index-grid { grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:0; margin-inline:-8px; }
+  .index-grid { grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:0; margin-inline:0; }
   .index-grid li { grid-template-columns:minmax(0,1fr); grid-template-rows:1fr auto auto; justify-items:center; text-align:center; padding-inline:4px; }
   .index-grid li:not(:nth-child(3n+1)) { border-inline-start:1px solid var(--hairline); }
   .index-grid .move { grid-area:auto; }
@@ -131,7 +131,6 @@ strong small { font-size:11px; font-weight:400; color:var(--sub); letter-spacing
   .market-switch button { font-size:12px; padding-inline:2px; }
   strong { font-size:16px; }
 }
-@media (max-width:380px) { .market-pulse { padding-inline:11px; } }
 @media (max-height:700px) {
   .market-pulse { padding-block:8px 10px; margin-bottom:10px; }
   ul { row-gap:7px; }

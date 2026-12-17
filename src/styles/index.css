@@ -1,29 +1,29 @@
 /* QuantDinger Mobile - Global QuantDinger theme */
 :root {
   color-scheme: light;
-  --bg: #f4f6f8;
-  --bg-page: #f4f6f8;
+  --bg: #ffffff;
+  --bg-page: #ffffff;
   --bg-elevated: #ffffff;
-  --bg-elevated-2: #f7f9fc;
+  --bg-elevated-2: #f5f7fa;
   --surface-flat: #ffffff;
   --surface: var(--bg-elevated);
   --surface-raised: rgba(24, 25, 29, 0.035);
   --surface-raised-2: rgba(24, 25, 29, 0.06);
   --surface-deep: rgba(24, 25, 29, 0.045);
   --surface-glass: #ffffff;
-  --surface-glass-strong: #f7f9fc;
+  --surface-glass-strong: #f5f7fa;
 
   --border: #e2e8f0;
   --border-strong: #d5dde8;
   --hairline: #edf0f3;
 
-  --text: #1f2937;
-  --text-2: #5f6b7a;
-  --text-3: #8a94a3;
+  --text: #11151d;
+  --text-2: #616a7b;
+  --text-3: #697488;
   --text-4: #98a2b3;
   --text-on-accent: #ffffff;
   --text-on-dark: #ffffff;
-  --text-on-light: #1f2937;
+  --text-on-light: #11151d;
 
   --accent: var(--pc-accent, #2f54eb);
   --action-color: var(--pc-action, #2f54eb);
@@ -34,13 +34,13 @@
   --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
   --accent-softer: color-mix(in srgb, var(--accent) 5%, transparent);
 
-  --signature: #dc2626;
+  --signature: #d43548;
   --signature-soft: rgba(220, 38, 38, 0.1);
 
-  --c-red: #dc2626;          --c-red-soft: rgba(220, 38, 38, 0.1);
+  --c-red: #d43548;          --c-red-soft: rgba(220, 38, 38, 0.1);
   --c-orange: #ea580c;       --c-orange-soft: rgba(234, 88, 12, 0.1);
   --c-amber: #d97706;        --c-amber-soft: rgba(217, 119, 6, 0.12);
-  --c-green: #16a34a;        --c-green-soft: rgba(22, 163, 74, 0.1);
+  --c-green: #00835d;        --c-green-soft: rgba(22, 163, 74, 0.1);
   --c-teal: #0d9488;         --c-teal-soft: rgba(13, 148, 136, 0.1);
   --c-blue: #2563eb;         --c-blue-soft: rgba(37, 99, 235, 0.1);
   --c-indigo: #4f46e5;       --c-indigo-soft: rgba(79, 70, 229, 0.1);
@@ -48,23 +48,23 @@
   --c-pink: #db2777;         --c-pink-soft: rgba(219, 39, 119, 0.1);
   --c-slate: #64748b;        --c-slate-soft: rgba(100, 116, 139, 0.1);
 
-  --accent-crimson: #dc2626;
+  --accent-crimson: #d43548;
   --accent-crimson-soft: rgba(220, 38, 38, 0.1);
   --accent-gold: var(--accent);
   --accent-gold-soft: color-mix(in srgb, var(--accent-gold) 10%, transparent);
-  --accent-green: #16a34a;
+  --accent-green: #00835d;
   --accent-green-soft: rgba(22, 163, 74, 0.1);
 
   --brand-1: var(--accent);
-  --brand-2: #dc2626;
+  --brand-2: #d43548;
   --accent-2: #0d9488;
   --accent-2-soft: rgba(13, 148, 136, 0.1);
   --accent-grad: linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 65%, #ffffff) 100%);
   --on-accent: #ffffff;
 
-  --up: #16a34a;
+  --up: #00835d;
   --up-soft: rgba(22, 163, 74, 0.1);
-  --down: #dc2626;
+  --down: #d43548;
   --down-soft: rgba(220, 38, 38, 0.1);
   --warn: #ea580c;
   --warn-soft: rgba(234, 88, 12, 0.1);
@@ -76,7 +76,7 @@
   --radius-xs: 6px;
   --radius-sm: 8px;
   --radius: 10px;
-  --radius-lg: 12px;
+  --radius-lg: 14px;
   --radius-xl: 16px;
   --primary-color: var(--accent);
   --primary-light: var(--accent-light);
@@ -96,10 +96,10 @@
   --down-color: var(--down);
   --safe-area-top: env(safe-area-inset-top);
   --safe-area-bottom: env(safe-area-inset-bottom);
-  --page-gutter: 12px;
+  --page-gutter: clamp(14px, 4.58vw, 20px);
   --van-cell-group-inset-padding: 0 var(--page-gutter);
   /* Share the desktop workspace stack, including explicit CJK sans fallbacks. */
-  --font-sans: 'SF Pro Text', 'Segoe UI Variable Text', Inter, 'HarmonyOS Sans SC', MiSans, 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans CJK SC', 'Hiragino Sans GB', 'Helvetica Neue', Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
+  --font-sans: -apple-system, BlinkMacSystemFont, Arial, 'PingFang SC', 'Segoe UI Variable Text', Inter, 'HarmonyOS Sans SC', MiSans, 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans CJK SC', 'Hiragino Sans GB', 'Helvetica Neue', Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
   --font-display: var(--font-sans);
   --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
   --type-caption: 11px;
@@ -117,26 +117,26 @@
 html[data-theme='dark'] {
   color-scheme: dark;
   --accent-ink: var(--pc-accent-ink-dark, #94a9ff);
-  --bg: #0b0b0b;
-  --bg-page: #0b0b0b;
-  --bg-elevated: #171717;
-  --bg-elevated-2: #1d1f22;
-  --surface-flat: #171717;
+  --bg: #090d14;
+  --bg-page: #090d14;
+  --bg-elevated: #14171c;
+  --bg-elevated-2: #1d2026;
+  --surface-flat: #14171c;
   --surface-raised: rgba(255, 255, 255, 0.045);
   --surface-raised-2: rgba(255, 255, 255, 0.075);
   --surface-deep: rgba(0, 0, 0, 0.18);
-  --surface-glass: rgba(23, 23, 23, 0.96);
-  --surface-glass-strong: #1d1f22;
-  --border: #30343b;
-  --border-strong: #3a3f48;
-  --hairline: #2b2f36;
-  --text: #e8eaed;
-  --text-2: #aab1bc;
-  --text-3: #767f8d;
+  --surface-glass: rgba(20, 23, 28, 0.96);
+  --surface-glass-strong: #1d2026;
+  --border: #262a31;
+  --border-strong: #383d46;
+  --hairline: #21252b;
+  --text: #f7f9fc;
+  --text-2: #a0a9ba;
+  --text-3: #929db0;
   --text-4: #5f6876;
   --text-on-accent: #ffffff;
   --text-on-dark: #ffffff;
-  --text-on-light: #1f2937;
+  --text-on-light: #11151d;
   --accent: var(--pc-accent, #2f54eb);
   --accent-light: color-mix(in srgb, var(--accent) 68%, #ffffff);
   --accent-dark: color-mix(in srgb, var(--accent) 84%, #000000);
@@ -146,9 +146,9 @@ html[data-theme='dark'] {
   --signature-soft: rgba(255, 92, 108, 0.15);
   --accent-gold: var(--accent);
   --accent-gold-soft: color-mix(in srgb, var(--accent-gold) 16%, transparent);
-  --up: #46c38b;
+  --up: #24daa5;
   --up-soft: rgba(70, 195, 139, 0.15);
-  --down: #e06e78;
+  --down: #ff6577;
   --down-soft: rgba(224, 110, 120, 0.15);
   --warn: #e0a95a;
   --warn-soft: rgba(224, 169, 90, 0.16);
@@ -180,12 +180,6 @@ html[data-theme='dark'] .ivory-shell :where(input, textarea, select) {
 
 html[data-theme='dark'] .ivory-shell :where(input, textarea)::placeholder {
   color: var(--text-3);
-}
-
-html[data-theme='dark'] .ivory-shell :where(.card, .content-card, .metric-card, .record-card, .panel, .list, .form-card, .summary-card) {
-  border-color: var(--border);
-  background-color: var(--bg-elevated);
-  color: var(--text);
 }
 
 html[data-theme='dark'] img {
@@ -359,14 +353,14 @@ textarea {
 :where(.van-nav-bar) { background: transparent !important; }
 :where(.van-nav-bar__title, .van-nav-bar .van-icon) { color: var(--text) !important; }
 
-:where(.van-cell, .van-cell-group, .van-dialog, .van-popup, .van-action-sheet) {
+:where(.van-dialog, .van-popup, .van-action-sheet) {
   background: var(--bg-elevated) !important;
   color: var(--text) !important;
 }
-:where(.van-cell) { background: transparent !important; }
-:where(.van-cell-group--inset) {
-  background: var(--bg-elevated) !important;
-  border: 1px solid var(--border);
+:where(.van-cell, .van-cell-group) {
+  --van-cell-background: transparent;
+  --van-cell-group-background: transparent;
+  color: var(--text);
 }
 :where(.van-cell::after, .van-hairline--top-bottom::after) {
   border-color: var(--hairline) !important;
@@ -613,45 +607,6 @@ textarea {
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.08;
-  color: var(--text);
-}
-
-/* ================================================================
- * GLOBAL BACK-COMPAT SURFACE RETROFIT
- *  Pages that still have pattern-based classes get auto-themed.
- * ============================================================== */
-:where(
-  .asset-card,
-  .total-card,
-  .user-card,
-  .menu-group,
-  .broker-list,
-  .broker-card,
-  .indicator-card,
-  .strategy-card,
-  .mini-strategy-card,
-  .info-card,
-  .price-card,
-  .index-card,
-  .sentiment-card,
-  .trade-item,
-  .notification-item,
-  .detail-summary,
-  .info-section,
-  .status-card,
-  .hint,
-  .input-wrapper,
-  .group-header,
-  .panel,
-  .stat-card,
-  .holding-card,
-  .order-card,
-  .history-card,
-  .setting-card
-):not(:where(.account-page *)) {
-  background: var(--bg-elevated) !important;
-  border: 1px solid var(--border) !important;
-  box-shadow: var(--shadow-card);
   color: var(--text);
 }
 

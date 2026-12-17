@@ -149,30 +149,12 @@ export default {
 :deep(.van-nav-bar .van-nav-bar__title),
 :deep(.van-nav-bar .van-icon) { color: var(--text); }
 
-.hint-card {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  margin: 14px var(--page-gutter);
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--c-blue-soft);
-  color: var(--c-blue);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
 .log-list {
   padding: 0 var(--page-gutter) 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
 }
 .log-card {
-  padding: 14px;
-  border-radius: var(--radius-lg);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  padding: 16px 4px;
+  border-bottom: 1px solid var(--panel-line);
 }
 .log-head {
   display: flex;
@@ -270,5 +252,5 @@ export default {
 </style>
 
 <style scoped>
-.meta-grid{margin-top:8px;gap:5px 12px}.meta-item{flex-direction:row;align-items:baseline;gap:6px}.lab{white-space:nowrap;letter-spacing:0}.method{font-weight:600;font-size:13px}.method-icon{width:24px;height:24px;border-radius:6px;background:var(--surface-raised);color:var(--text-2)}.flags{margin-top:7px}.flags span{padding:2px 6px;font-size:10px}.hint-card{background:var(--surface-raised);color:var(--text-2);padding:10px 12px;font-size:11px}.time{font-size:10px}
+.meta-grid{margin-top:8px;gap:5px 12px}.meta-item{flex-direction:row;align-items:baseline;gap:6px}.lab{white-space:nowrap;letter-spacing:0}.method{font-weight:600;font-size:13px}.method-icon{width:24px;height:24px;border-radius:6px;background:var(--surface-raised);color:var(--text-2)}.flags{margin-top:7px}.flags span{padding:2px 6px;font-size:10px}.time{font-size:10px}
 </style>

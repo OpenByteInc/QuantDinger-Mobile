@@ -36,10 +36,12 @@
 .section-heading strong { color: var(--text); font-size: 14px; font-weight: 500; }
 .section-heading button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-2); font-size: 12px; }
 .strategy-list, .indicator-list { display: grid; gap: 12px; }
-.strategy-row, .indicator-row { min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: transparent; cursor: pointer; }
+.strategy-row, .indicator-row { min-width: 0; padding: 16px 0; border: 0; border-bottom:1px solid var(--border); border-radius:0; background: transparent; cursor: pointer; }
 .strategy-row:active, .indicator-row:active { background: var(--surface-raised); }
 button:focus-visible, article:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.strategy-row { display: grid; grid-template-columns: minmax(0, 1fr) 56px; grid-template-areas: 'main score' 'metrics metrics' 'price price'; gap: 16px 12px; }
+.strategy-row { display: grid; grid-template-columns: minmax(0, 1fr) 56px; grid-template-areas: 'main score' 'metrics metrics' 'price price'; gap: 10px 12px; }
+.strategy-title-line { display:flex; align-items:center; gap:9px; }
+.strategy-main .strategy-title-line h2 { font-size:17px; font-weight:650; }
 .strategy-main { grid-area: main; min-width: 0; }
 .strategy-title-line h2, .indicator-row-title h2 { margin: 0; color: var(--text); font-size: 15px; line-height: 1.45; font-weight: 600; overflow-wrap: anywhere; }
 .strategy-score { grid-area: score; align-self: start; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px; border: 1px solid color-mix(in srgb, var(--market-rating) 20%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--market-rating) 8%, transparent); color: var(--market-rating); }
@@ -48,7 +50,7 @@ button:focus-visible, article:focus-visible { outline: 2px solid var(--accent); 
 .strategy-score.empty { border-color: var(--border); background: var(--surface-raised); color: var(--text-2); }
 .strategy-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 8px; color: var(--text-2); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
 .strategy-desc, .indicator-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 8px; color: var(--text-2); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
-.strategy-metrics { grid-area: metrics; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 12px 0; border-block: 1px solid var(--hairline); }
+.strategy-metrics { grid-area: metrics; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 6px 0; }
 .strategy-metrics > div { min-width: 0; }
 .strategy-metrics span { display: block; color: var(--text-2); font-size: 11px; line-height: 1.5; }
 .strategy-metrics strong { display: block; margin-top: 4px; color: var(--text); font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }

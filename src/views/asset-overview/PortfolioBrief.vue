@@ -1,10 +1,11 @@
 <template>
   <details v-if="report" class="brief">
     <summary>
-      <van-icon name="description" aria-hidden="true" />
+      <van-icon name="star" aria-hidden="true" />
       <strong>{{ tr('dailyEntry') }}</strong>
       <span class="badge" :class="{simulated:paper}">{{ tr(paper?'signal':'live') }}</span>
       <small v-if="report.at">{{ time(report.at) }}</small>
+      <span v-if="lines.length" class="headline">{{ sections[0].body }}</span>
       <van-icon class="chevron" name="arrow-down" aria-hidden="true" />
     </summary>
     <div class="body">
@@ -29,8 +30,16 @@
       <p v-if="report.failed" role="status">{{ tr('unavailable') }}</p>
       <p v-else-if="!lines.length" role="status">{{ tr('notifications', { time: reportTime }) }}</p>
       <template v-else>
+        <header class="news-heading">
+          <strong>{{ tr('holdingNews') }}</strong>
+          <button type="button" @click="$emit('settings')">{{ tr('dailyEntrySettings') }} <van-icon name="setting-o" /></button>
+        </header>
+        <div v-if="covered.length" class="news-tabs">
+          <button type="button" :aria-pressed="!activeSymbol" @click="selected = ''">{{ tr('all') }}</button>
+          <button v-for="symbol in covered" :key="symbol" type="button" :aria-pressed="activeSymbol === symbol" @click="selected = symbol">{{ symbol }}</button>
+        </div>
         <div class="story">
-          <p v-for="(part,i) in sections" :key="i">
+          <p v-for="(part,i) in visibleStories" :key="i">
             <b v-if="part.heading">{{ part.heading }}</b>{{ part.body }}
           </p>
         </div>
@@ -41,9 +50,12 @@
 </template>
 
 <script>
+import { mentionsHolding } from './homeSeries.mjs'
+
 export default {
   name: 'PortfolioBrief',
   props: {
+    positions: { type: Array, default: () => [] },
     paper: Boolean,
     busy: Boolean,
     locale: { type: String, default: undefined },
@@ -52,7 +64,8 @@ export default {
     tr: { type: Function, required: true },
     time: { type: Function, required: true }
   },
-  emits: ['ask', 'locate'],
+  emits: ['ask', 'locate', 'settings'],
+  data () { return { selected: '' } },
   methods: {
     figure (label, n, percent = false) {
       const digits = percent ? 4 : 2
@@ -61,6 +74,19 @@ export default {
     }
   },
   computed: {
+    covered () {
+      const symbols = this.positions.filter(row => row.market !== 'Cash' && row.symbol &&
+        this.lines.some(line => mentionsHolding(line, row))).map(row => row.symbol)
+      return [...new Set(symbols)]
+    },
+    activeSymbol () {
+      return this.covered.includes(this.selected) ? this.selected : ''
+    },
+    visibleStories () {
+      if (!this.activeSymbol) return this.sections
+      const rows = this.positions.filter(row => row.symbol === this.activeSymbol)
+      return this.sections.filter((_, i) => rows.some(row => mentionsHolding(this.lines[i], row)))
+    },
     summary () {
       const summary = this.report?.summary
       return this.lines.length && summary?.accounts ? summary : null
@@ -139,4 +165,22 @@ button:disabled {opacity:.55;cursor:default}
 .story b {display:block;color:var(--action);font-weight:600;font-size:13px}
 @media(max-width:620px){.metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}.metrics dd {font-size:15px}.story {gap:10px}}
 .story {margin-bottom:8px}
+.brief { background:var(--panel-tint); border:0; border-radius:15px; margin:0 -2px 12px; }
+.brief summary { flex-wrap:wrap; gap:4px 7px; padding:12px 36px 12px 14px; position:relative; }
+.brief summary strong { color:var(--action); }
+.brief summary .chevron { position:absolute; right:14px; top:calc(50% - 8px); }
+.headline { flex-basis:100%; font-size:16px; line-height:1.45; font-weight:650; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+.brief[open] .headline { display:none; }
+.brief .story p { padding:0 0 16px 12px; border-left:2px solid var(--edge); font-size:15px; line-height:1.65; }
+.brief .story b { display:block; color:var(--action); margin-bottom:4px; }
+.brief[open] { background:var(--sheet); }
+.news-heading,.news-tabs { display:flex; align-items:center; gap:6px; }
+.news-heading { justify-content:space-between; margin-top:10px; }
+.news-heading strong { font-size:18px; }
+.news-heading button { padding:0; min-height:44px; color:var(--action); border:0; background:none; }
+.news-tabs { overflow-x:auto; padding:4px 0; margin-bottom:12px; }
+.news-tabs button { flex:none; margin:0; padding:6px 12px; width:auto; min-height:36px; background:var(--ground); color:var(--sub); border:0; border-radius:10px; }
+.news-tabs button[aria-pressed=true] { background:var(--ink); color:var(--sheet); }
+.brief .story b { position:relative; font-size:15px; }
+.brief .story b::before { content:''; position:absolute; top:8px; left:-17px; width:8px; height:8px; background:var(--action); border-radius:50%; }
 </style>

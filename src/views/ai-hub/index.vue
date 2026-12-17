@@ -1,5 +1,5 @@
 <template>
-  <div class="ai-copilot-page">
+  <div class="ai-copilot-page" :class="{ landing: !messages.length }">
     <WorkspaceHeader :title="text.title">
       <template #actions>
         <button type="button" class="workspace-header-action" :disabled="sending" :aria-label="text.newChat" :title="text.newChat" @click="newChat"><van-icon name="plus" /></button>
@@ -11,21 +11,11 @@
       <div v-if="!messages.length" class="research-intro">
         <div class="welcome-card">
           <div class="welcome-intro">
-            <QuantCat ref="quantCat" :typing="composerFocused" />
+            <img class="research-analyst" src="@/assets/research-analyst.png" alt="" />
             <div class="welcome-title-row">
               <h2>{{ $t('research_home.title') }}</h2>
               <p>{{ $t('research_home.subtitle') }}</p>
             </div>
-          </div>
-        </div>
-        <div v-if="context.symbol" class="research-shortcuts">
-          <p class="research-hint">{{ $t('research_home.tryAsking') }}</p>
-          <div class="starter-grid">
-            <button v-for="example in examples" :key="example.key" type="button" :title="example.description" @click="selectExample(example)">
-              <van-icon :name="example.icon" />
-              <span>{{ $t('research_home.' + example.key, { symbol: context.symbol }) }}</span>
-              <van-icon name="arrow" />
-            </button>
           </div>
         </div>
       </div>
@@ -221,7 +211,8 @@
         </div>
       </div>
 
-      <div class="ask-card">
+      <div class="composer-wrap">
+      <div class="ask-card" :class="{ compact: !messages.length && context.symbol && !composer && !attachments.length && !documents.length && !draftReferencedReportId }">
         <button type="button" class="context-chip" :aria-label="text.selectSymbol" @click="showSymbolPicker = true">
           <van-icon name="chart-trending-o" />
           <strong>{{ context.symbol || $t('assetHome.reviewScope') }}</strong>
@@ -273,7 +264,7 @@
               <van-icon name="link-o" />
             </button>
             <AiModelPicker v-model="selectedModel" v-model:reasoning="reasoning" :disabled="sending" />
-            <button type="button" class="icon-action report-direct" :disabled="sending || !context.symbol" :title="$t('ai_parity.reportCost')" @click="confirmProfessionalAnalysis"><van-icon name="description" /><span>{{ $t('ai_parity.reportDirect') }}</span></button>
+            <button type="button" v-if="messages.length || !context.symbol" class="icon-action report-direct" :disabled="sending || !context.symbol" :title="$t('ai_parity.reportCost')" @click="confirmProfessionalAnalysis"><van-icon name="description" /><span>{{ $t('ai_parity.reportDirect') }}</span></button>
             <button type="button" class="memory-action" :aria-label="text.memoryTitle" @click="openMemoryPanel">
               <van-icon name="ellipsis" />
               <span class="sr-only">{{ text.memoryTitle }}</span>
@@ -292,6 +283,27 @@
           </button>
         </div>
       </div>
+      </div>
+      <section v-if="!messages.length && context.symbol" class="research-shortcuts">
+        <header class="research-target">
+          <h2>{{ text.selectSymbol }}</h2>
+          <button type="button" @click="showSymbolPicker = true">{{ context.symbol }} <van-icon name="arrow-down" /></button>
+        </header>
+        <div class="starter-grid">
+          <button v-for="example in examples" :key="example.key" type="button" @click="selectExample(example)">
+            <van-icon :name="example.icon" />
+            <b>{{ example.title }}</b><small>{{ example.description }}</small>
+          </button>
+          <button type="button" :disabled="sending" @click="confirmProfessionalAnalysis">
+            <van-icon name="description" />
+            <b>{{ $t('ai_parity.reportDirect') }}</b><small>{{ $t('ai_parity.reportCost') }}</small>
+          </button>
+        </div>
+        <h2>{{ $t('research_home.tryAsking') }}</h2>
+        <button class="sample-question" v-for="example in examples" :key="example.key" type="button" @click="selectExample(example)">
+          {{ $t('research_home.' + example.key, { symbol: context.symbol }) }} <van-icon name="arrow" />
+        </button>
+      </section>
     </div>
 
     <input
@@ -448,7 +460,6 @@ import { createRequestKey } from '@/utils/requestKey'
 import { appendPastedText, splitPastedText, isLongPaste } from '@/utils/documents/pastedText.mjs'
 import { documentPayloads, DOCUMENT_LIMITS } from '@/utils/documents/documentChunks.mjs'
 import SymbolPicker from '@/components/SymbolPicker.vue'
-import QuantCat from '@/components/QuantCat.vue'
 import ResearchChart from '@/components/ResearchChart.vue'
 import ReportSummary from '@/components/ReportSummary.vue'
 import { renderMobileMarkdown } from '@/utils/mobileMarkdown.mjs'
@@ -465,7 +476,7 @@ import {
 
 export default {
   name: 'AiHub',
-  components: { WorkspaceHeader, SymbolPicker, QuantCat, ResearchChart, ReportSummary, AiModelPicker, AiUsageReceipt, ResearchDocuments, ResearchTaskCard },
+  components: { WorkspaceHeader, SymbolPicker, ResearchChart, ReportSummary, AiModelPicker, AiUsageReceipt, ResearchDocuments, ResearchTaskCard },
   data() {
     return {
       chatController: new AbortController(),
@@ -565,12 +576,8 @@ export default {
       const value = event.clipboardData?.getData('text/plain')
       if (isLongPaste(value)) { event.preventDefault(); this.$refs.documents.addText(value) }
     },
-    reactCat(trigger) {
-      this.$refs.quantCat?.react(trigger)
-    },
     selectExample(example) {
       this.composer = example.prompt
-      this.reactCat(example.key)
       this.$nextTick(() => this.$refs.composerInput?.focus())
     },
     applyRouteContext() {

@@ -1,7 +1,4 @@
 .asset-home.handheld {
-  --panel-radius:12px;
-  --control-radius:7px;
-  --panel-shadow:0 2px 6px #142f5105;
   --hairline:color-mix(in srgb,var(--edge) 70%,transparent);
   --sheet:var(--v2-surface);
   --ground:var(--v2-surface-2);
@@ -55,7 +52,6 @@ button.link {padding:3px 6px;border:none;background:none;color:var(--action)}
 .entry-options {border-top:1px solid var(--edge);margin-top:4px;min-width:0}
 .entry-options summary {color:var(--action);cursor:pointer;padding:10px 0 4px;font-size:13px;font-weight:500}
 .entry-options[open] summary {padding-bottom:10px}
-.asset-home .card h2 {font-size:15px;font-weight:600}
 .asset-home .summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:14px}
 .asset-home .summary>div {min-width:0;overflow-wrap:anywhere}
 .summary strong {font-weight:600;letter-spacing:-.02em}
@@ -72,7 +68,7 @@ dialog .wide {margin:0}
 .switch {background:var(--ground);padding:3px;border:1px solid var(--edge);border-radius:6px;gap:2px}
 .switch button {background:none;border:none;color:var(--sub);min-height:29px;padding:5px 11px}
 .asset-home .switch button.on {background:var(--wash);color:var(--action);border-radius:5px;font-weight:600}
-.card {background:var(--sheet);border:1px solid var(--edge);border-radius:var(--qd-radius,10px);padding:16px;min-width:0}
+.card {min-width:0}
 .provider-name {display:flex;gap:8px;align-items:center;min-width:0;white-space:normal}
 .balance-list {max-height:295px;overflow:auto;margin-top:8px}
 .balance-list button {
@@ -85,7 +81,7 @@ dialog .wide {margin:0}
 .balance-list small:before {content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--green);margin-right:6px}
 .balance-list small.attention:before {background:#d89614}
 .balance-list b {text-align:right}
-.grid {display:grid;grid-template-columns:1.4fr 1fr;gap:12px;margin-top:12px}
+.grid {display:grid;grid-template-columns:minmax(0,1fr)}
 .asset-plot,.plot-placeholder {height:224px;margin-top:12px}
 .empty {display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--sub);padding:36px 12px;min-height:110px}
 .empty small {max-width:360px}
@@ -109,7 +105,7 @@ td small {margin:2px 0}
 td input,input[type=number] {width:94px}
 .report {white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);padding:16px;background:var(--ground)}
 dialog[open] {display:flex;flex-direction:column;position:fixed;inset:0;height:fit-content;max-height:94vh;max-height:94dvh;margin:auto;overflow:hidden;padding-block:14px 0}
-dialog {color:var(--ink);background:var(--sheet);padding:20px;border:1px solid var(--edge);border-radius:var(--qd-radius,10px);width:min(520px,94vw);overflow:auto;box-shadow:0 24px 88px #030d2633;margin:auto}
+dialog {color:var(--ink);background:var(--sheet);padding:20px;border:1px solid var(--edge);border-radius:var(--qd-radius,10px);width:min(520px,94vw);overflow:auto;box-shadow:none;margin:auto}
 dialog::backdrop {background:rgba(0,0,0,.48)}
 fieldset {border:none;min-width:0;padding:12px 0;margin:0}
 .fields,fieldset {display:grid;grid-template-columns:minmax(0,1fr);gap:13px}
@@ -120,18 +116,13 @@ label:not(.check)>input, label>select,textarea {width:100%;display:block;margin-
 label.check {flex-wrap:nowrap;margin:8px 0;line-height:1.6}
 input[type=checkbox] {min-height:auto;width:16px;height:16px;flex-shrink:0}
 footer {justify-content:flex-end;border-top:1px solid var(--edge);padding-top:15px}
-.grid {grid-template-columns:1.3fr 1fr}
-
-.grid {grid-template-columns:minmax(0,1fr)}
 .row,.line {gap:8px}
-.card {padding:14px;border-radius:12px}
 .balance-list button {gap:6px;padding:8px 0;min-height:44px;font-size:12px}
 .balance-list small {grid-row:2;grid-column:1/-1}
 .balance-list b {grid-column:2/4}
 .balance-list {max-height:none}
 .sub .row {flex:1 1 0;min-width:0}
 select {padding:6px 8px;font-size:13px}
-.grid,.workspace {margin-top:11px;gap:11px}
 .asset-plot,.plot-placeholder {height:166px}
 .switch button {padding:5px 8px}
 .balance-list .provider-name {grid-column:1/3}
@@ -147,14 +138,16 @@ dialog input,dialog select {font-size:16px}
 .scope-switch button {min-height:38px;white-space:nowrap}
 .asset-home .scope-switch button.simulated.on {background:#e9991717;color:color-mix(in srgb,#dc9109 65%,var(--ink))}
 .analysis-bar,.performance-chart {margin-bottom:14px}
-.asset-home .card h2 {font-size:16px;line-height:1.4}
+.asset-home .card h2 {font-size:17px;line-height:1.4;font-weight:650}
+.asset-home .grid .card {padding:14px 4px 18px;border-top:1px solid var(--hairline)}
+.asset-home .grid .card.balances {padding-block:8px}
+.asset-home .grid .line h2 {margin:0}
 .asset-home .card.workspace {
-  margin-top:12px;padding:0 14px 14px;overflow-anchor:none;min-width:0;
+  padding:10px 0 14px;overflow-anchor:none;border-top:1px solid var(--hairline);
   /* Keep the tab strip in place when a shorter panel would clamp the scroll offset. */
   min-height:calc(100vh - var(--shell-tabbar-height));
   min-height:calc(100dvh - var(--shell-tabbar-height))
 }
-.asset-home .card.balances {padding-block:5px}
 .balance-heading {display:flex;align-items:center;gap:10px}
 .balance-heading h2 {margin:0;flex:1;min-width:0}
 .asset-home .balance-heading h2 button {display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;width:100%;min-height:44px;padding:0;border:0;background:transparent;font:inherit;font-weight:620;overflow-wrap:anywhere;text-align:start;white-space:normal}
@@ -164,7 +157,7 @@ dialog input,dialog select {font-size:16px}
 .balance-issues::before {content:"";width:5px;height:5px;border-radius:50%;background:currentColor;flex:none}
 .asset-home .balance-heading .scope-link {max-width:42%;min-height:44px;padding-inline:0;white-space:normal;overflow-wrap:anywhere}
 .balances .balance-list {margin-top:0}
-.asset-home .balance-list button {padding-block:10px;font-size:13px}
+.asset-home .balance-list button {padding:10px 4px;font-size:13px;border-radius:var(--control-radius)}
 .asset-home .balance-list small {font-size:11px;white-space:normal;overflow-wrap:anywhere;text-align:start}
 .asset-home .sub select {height:36px;border-radius:8px}
 .asset-home dialog button:not(.link) {min-height:40px}
@@ -192,7 +185,7 @@ dialog input,dialog select {font-size:16px}
   padding:4px 8px;border:0;background:none;min-height:33px;font-size:13px;line-height:1.35;white-space:normal;overflow-wrap:anywhere
 }
 .asset-home .position-mode button {color:var(--sub);border-radius:5px}
-.asset-home .position-mode button[aria-pressed=true] {background:var(--sheet);box-shadow:0 1px 3px #0001;color:var(--action);font-weight:600}
+.asset-home .position-mode button[aria-pressed=true] {background:var(--sheet);box-shadow:inset 0 0 0 1px var(--hairline);color:var(--action);font-weight:600}
 .asset-home .holding-actions button {padding-inline:0;min-height:37px}
 .categories {display:flex;flex-wrap:wrap;gap:2px;margin-block:6px 10px}
 .asset-home .categories button {display:flex;align-items:center;justify-content:center;gap:3px;background:transparent;min-height:36px;padding:4px clamp(3px,1vw,6px);color:var(--sub);border:none;border-radius:5px;font-size:13px}
@@ -223,11 +216,11 @@ dialog input,dialog select {font-size:16px}
 .performance-tabs,.analysis-bar .switch {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:1;min-width:0}
 .asset-home .workspace .switch {border:none;border-radius:var(--control-radius)}
 .asset-home .workspace .switch button {min-height:34px;padding:4px 7px;white-space:normal;overflow-wrap:anywhere;font-size:13px}
-.asset-home .workspace .switch button.on {background:var(--sheet);box-shadow:0 1px 3px #0001}
+.asset-home .workspace .switch button.on {background:var(--sheet);box-shadow:inset 0 0 0 1px var(--hairline)}
 .asset-home .analysis-card .line {gap:6px}
 .performance-chart .switch {margin-inline-end:auto}
 .asset-home .performance-chart select {min-height:36px;padding-inline:5px}
-.asset-home .analysis-card .summary {margin:0;padding:12px;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;background:var(--ground);border-radius:var(--control-radius)}
+.asset-home .analysis-card .summary {margin:0;padding:12px;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;border-block:1px solid var(--hairline)}
 .analysis-card .summary>div {border:0;padding:0}
 .analysis-card .summary strong {font-size:18px;font-weight:600;line-height:1.35}
 .asset-home .workspace .contribution-heading {display:flex;align-items:baseline;justify-content:space-between;font-size:15px;margin:20px 0 8px}
@@ -252,9 +245,8 @@ dialog input,dialog select {font-size:16px}
   grid-auto-flow:column;
   grid-auto-columns:minmax(0,1fr);
   gap:4px;
-  margin-top:16px;
-  padding-top:8px;
-  border-top:1px solid var(--hairline);
+  padding-block:13px;
+  border-block:1px solid var(--hairline);
 }
 .asset-home .asset-actions button {
   display:flex;
@@ -273,17 +265,19 @@ dialog input,dialog select {font-size:16px}
   overflow-wrap:anywhere;
   text-align:center;
 }
-.asset-actions .van-icon {
-  display:grid;
-  place-items:center;
-  width:36px;
-  height:36px;
-  border-radius:var(--panel-radius);
+.asset-actions .action-icon {
+  display:block;
+  box-sizing:border-box;
+  flex-shrink:0;
+  width:42px;
+  height:42px;
+  padding:9px;
+  border-radius:50%;
   color:var(--action);
-  background:var(--wash);
-  font-size:20px;
+  background:color-mix(in srgb,var(--action) 9%,transparent);
 }
-.asset-actions button:enabled:active .van-icon {opacity:.76}
+.holding-preview .preview-position:last-child { border-bottom:0 }
+.asset-actions button:enabled:active .action-icon {background:color-mix(in srgb,var(--action) 18%,transparent)}
 .asset-home .scope-link {flex-shrink:0;font-size:13px;min-height:40px}
 .asset-home dialog:has(.scope-manager) {width:min(760px,94vw)}
 .scope-manager {display:flex;flex-direction:column;min-height:0}
@@ -297,6 +291,9 @@ dialog input,dialog select {font-size:16px}
 .notice-group {min-width:0;grid-template-columns:minmax(0,1fr);border:1px solid var(--edge);border-radius:10px;padding:10px 12px;display:grid;gap:8px}
 .notice-group h3 {margin:0;font-size:15px;font-weight:600;color:var(--ink)}
 .notice-group small {margin:0;line-height:1.55}
+.report-clock {display:grid;grid-template-columns:minmax(112px,2fr) minmax(0,3fr);gap:8px;align-items:end}
+.report-clock input,.report-clock select {min-width:0;max-width:100%;min-height:42px;box-sizing:border-box}
+.notice-group .next-report {color:var(--action);font-variant-numeric:tabular-nums}
 .daily-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .daily-options label.check {padding:6px 10px;border:1px solid var(--edge);border-radius:7px;min-height:42px;overflow-wrap:anywhere;cursor:pointer}
 .channel-options {grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
@@ -316,57 +313,109 @@ dialog input,dialog select {font-size:16px}
 }
 
 .asset-home .workspace-header {border-bottom:0}
-.portfolio-top {
-  margin-bottom:12px;
-  padding:12px 14px 8px;
-  border:1px solid var(--hairline);
-  border-radius:var(--panel-radius);
-  box-shadow:var(--panel-shadow);
-  background:var(--sheet);
+.asset-home :deep(.workspace-header-title) { container-type:inline-size }
+.brand-wordmark { display:flex; align-items:center; white-space:nowrap; gap:.25em; color:var(--ink); font:800 clamp(14px,4.4vw,22px)/1.2 var(--font-sans); letter-spacing:-.045em }
+.brand-wordmark img { width:1.55em; aspect-ratio:1; object-fit:contain }
+@supports (font-size:1cqi) {
+  .brand-wordmark { font-size:clamp(14px,12cqi,23px) }
+  @container (max-width:115px) {
+    .brand-wordmark { font-size:clamp(12px,15cqi,16px) }
+    .brand-wordmark img { display:none }
+  }
 }
-.portfolio-top .sub {margin:0 0 8px}
-.portfolio-top .sub h2 {font-size:16px;letter-spacing:-.02em}
-.asset-home .portfolio-top .sub select,.portfolio-top .scope-switch {
-  background:var(--ground);
-  border:1px solid var(--hairline);
-  border-radius:var(--control-radius);
+html[data-theme='dark'] .brand-wordmark img { filter:invert(1) }
+.asset-home .scope-switch { padding:0; border:0; background:none }
+.asset-home .scope-switch select { background:var(--ground); border:0; border-radius:10px; min-height:36px; max-width:28vw; padding:4px 7px; color:var(--ink); font-weight:600 }
+.scope-switch select:disabled { opacity:1; appearance:none; -webkit-text-fill-color:currentColor }
+@media(max-width:370px) {
+  .asset-home .scope-switch select { max-width:31vw; font-size:12px; padding-inline:5px }
 }
-.asset-home .portfolio-top .sub select {font-weight:550;padding-inline:6px;font-size:12px;min-height:36px}
-.portfolio-top .sub .scope-tag {border-radius:5px;padding:3px 8px}
-.asset-home .portfolio-top .scope-switch {max-width:100%}
+.worth-label,.today-result,.holding-preview header,.horizons { display:flex; align-items:center; gap:6px }
+.worth-label { color:var(--sub); margin-top:-3px }
+.asset-home .worth-label select { padding:0; font-size:14px; color:inherit; background:none; border:none; min-height:40px }
+.asset-home select option { background:var(--sheet); color:var(--ink) }
+.asset-home .worth-label .icon { min-height:40px; color:var(--sub); padding:4px 8px }
+.asset-home button.total-amount { display:block; padding:0; text-align:left; font-size:clamp(31px,10vw,42px); font-weight:750; letter-spacing:-.045em; white-space:normal; overflow-wrap:anywhere; line-height:1.14; background:none; border:none }
+.today-result { flex-wrap:wrap; justify-content:space-between; margin-top:8px; font-size:15px; gap:4px 10px; line-height:1.5 }
+.today-values { display:inline-flex; align-items:baseline; flex-wrap:wrap; gap:2px 8px }
+.worth-warning { color:var(--warn); font-size:13px; margin-top:5px }
+.curve-change { color:var(--sub); font-size:13px }
+.curve-change strong { color:var(--ink); white-space:nowrap }
+.curve-change strong.plus { color:var(--green) }
+.curve-change strong.minus { color:var(--red) }
+.curve-caption { display:flex; justify-content:space-between; align-items:baseline; gap:6px; padding:0 3px; color:var(--sub); font-size:11px; line-height:1.5; text-align:center }
+.curve-caption span:first-child,.curve-caption span:last-child { white-space:nowrap }
+.history-empty { padding:20px 12px; text-align:center; font-size:13px; color:var(--sub) }
+.horizons,.holding-preview header { justify-content:space-between }
+.horizons { gap:2px; margin:5px 0 12px }
+.asset-home .horizons button { flex:1; padding:5px 1px; min-height:38px; border:0; background:none; color:var(--sub); font-weight:600; font-size:13px; white-space:normal; overflow-wrap:anywhere; border-radius:12px }
+.asset-home .horizons [aria-pressed=true] { background:var(--wash); color:var(--action) }
+.holding-preview { margin:14px 0 0 }
+.holding-preview header { min-height:44px }
+.holding-preview header .link { color:var(--sub); min-height:44px; padding:0 }
+.holding-preview h2 { font-size:20px; font-weight:700; margin:0 }
+.holding-preview h2 small { display:inline; font-size:14px; font-weight:500 }
+.asset-home .preview-position { width:100%; display:grid; --logo-size:clamp(38px,10.6vw,44px); grid-template-columns:var(--logo-size) minmax(0,1fr) 20% minmax(26%,auto); align-items:center; padding:12px 0; min-height:72px; text-align:left; border:0; border-bottom:1px solid var(--hairline); border-radius:0; background:transparent; font-size:16px; gap:9px }
+.preview-position:active { background:var(--wash) }
+.preview-price { text-align:right; font-variant-numeric:tabular-nums }
+.preview-position b,.preview-position small { display:block; overflow:hidden; text-overflow:ellipsis; line-height:1.45 }
+.preview-position small { font-size:12px; margin:2px 0 0 }
+.preview-price small { font-weight:600 }
+.asset-home .preview-price .plus { color:var(--green) }
+.asset-home .preview-price .minus { color:var(--red) }
+@media(max-width:360px) { .asset-home .preview-position { font-size:14px; grid-template-columns:var(--logo-size) minmax(0,1fr) 16% auto; gap:6px } }
 .asset-home .card.summary {
-  gap:14px 10px;
-  background:none;
-  border:0;
-  padding:0;
-  box-shadow:none;
+  gap:14px 12px;
+  padding:6px 4px 20px;
 }
 .asset-home .summary.card>div {display:flex;flex-direction:column}
 .asset-home .summary.card small {display:flex;align-items:center;min-height:32px;margin:0;font-size:13px}
 .asset-home .card.summary strong {display:block;margin-top:auto;font-size:clamp(17px,5vw,22px);font-weight:650;letter-spacing:-.025em;line-height:1.3;overflow-wrap:anywhere}
-.asset-home .card {padding:14px;background:var(--sheet);border:1px solid var(--hairline);border-radius:var(--panel-radius);box-shadow:var(--panel-shadow)}
-.asset-home .grid {gap:12px;margin-top:12px}
 .asset-home .grid .balance-entry {border-color:var(--hairline)}
 .asset-home .balance-entry button {background:transparent}
 .asset-home .balance-entry button.selected {background:var(--wash)}
 .asset-home .balance-entry small.attention {color:var(--v2-orange)}
-.asset-home .grid select,.asset-home .workspace .filters input,.asset-home .workspace .filters select {border-radius:var(--control-radius);background:var(--ground);border-color:var(--hairline)}
-.asset-home .grid select {font-size:12px;min-height:36px}
+.asset-home .workspace .filters input,.asset-home .workspace .filters select {border-radius:var(--control-radius);background:var(--ground);border-color:var(--hairline)}
+.asset-home .grid select {font-size:13px;min-height:38px;background:transparent;border-radius:var(--control-radius);padding-inline:10px;border-color:var(--edge)}
 @media (max-width:380px) {
-  .portfolio-top {padding-inline:11px}
-  .asset-home .portfolio-top .scope-switch button {padding-inline:5px;font-size:12px}
-  .portfolio-top .sub,.portfolio-top .sub .row {gap:6px}
-  .asset-home .grid .card {padding-inline:11px}
-  .asset-home .card.workspace {padding-inline:9px}
+  .today-result {font-size:13px;column-gap:6px}
+  .today-values {column-gap:5px}
+  .curve-change {font-size:12px}
   .asset-home .card.summary strong {font-size:clamp(16px,5vw,19px)}
 }
 @media (max-height:650px) {
-  .portfolio-top {padding-block:8px 5px}
-  .portfolio-top .sub {margin-bottom:9px;padding-bottom:7px}
   .asset-home .card.summary {row-gap:9px}
-  .asset-actions {margin-top:9px;padding-top:5px}
+  .asset-actions {padding-block:8px}
   .asset-home .asset-actions button {gap:5px}
 }
 
 .asset-home .removal-list {max-height:28vh;overflow:auto;overflow-wrap:anywhere;padding-inline-start:20px;margin-block:8px}
 .asset-home .summary .day-change {grid-column:2;margin:4px 0 0;white-space:normal;overflow-wrap:anywhere}
+
+.asset-home .preview-position .asset-logo { --logo-font:12px; width:var(--logo-size); height:var(--logo-size) }
+.asset-home dialog[open] {
+  width:min(100%,520px); max-width:100%; margin:auto auto 0; padding:10px var(--page-gutter) var(--safe-area-bottom,0px);
+  border-radius:22px 22px 0 0; border:0; background:var(--sheet);
+}
+.asset-home dialog[open]::before { content:''; width:36px; height:4px; flex:none; border-radius:4px; margin:0 auto 10px; background:var(--edge) }
+.asset-home dialog::backdrop { background:rgba(0,4,12,.62) }
+.holding-sheet { overflow:auto; overscroll-behavior:contain; padding-bottom:12px; overflow-wrap:anywhere }
+.holding-sheet .line h2 { display:flex; align-items:center; gap:9px; margin:0 }
+.holding-sheet .holding-price { margin-top:16px; font-size:14px }
+.holding-price b { font-size:29px; letter-spacing:-.04em }
+.holding-price span { margin-inline-start:6px; font-weight:600 }
+.holding-sheet dl { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:9px; padding:0 }
+.holding-sheet dt { font-size:13px; color:var(--sub) }
+.holding-sheet dd { margin:6px 0 0; font-size:17px; font-weight:650 }
+.holding-sheet footer { display:flex; gap:12px }
+.holding-sheet footer button { flex:1 }
+
+.asset-home .workspace .detail-heading { display:flex; align-items:center; gap:6px; }
+.asset-home .detail-heading h2 { flex:1; font-size:20px; margin:0; }
+.asset-home .detail-heading button { min-height:44px; min-width:40px; padding:0; background:none; border:0; font-size:20px; }
+.asset-home .detail-heading button:first-child { margin-left:-10px; }
+.asset-home .detail-heading button:last-child { margin-right:-10px; }
+.holding-sheet dl div { padding:12px; border-radius:12px; background:var(--ground); }
+.holding-stories { padding:12px 0; font-size:14px; line-height:1.65; }
+.holding-stories strong { color:var(--action); }
+.holding-stories p { margin:6px 0; }

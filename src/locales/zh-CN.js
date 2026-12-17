@@ -40,6 +40,7 @@ export default {
     open_positions: '{count} 个持仓', no_positions_short: '暂无持仓', unavailable_market: '快速下单目前仅支持加密货币', order: '下单', positions: '持仓', history: '订单',
     order_market: '市价', order_limit: '限价', live_price: '图表最新价', amount: '交易金额', buy_amount: '买入金额', sell_amount: '卖出金额', buy_quantity: '买入数量', sell_quantity: '卖出数量', by_amount: '按金额', by_quantity: '按数量', margin_amount: '保证金', price: '委托价格', leverage: '杠杆', cross: '全仓', isolated: '逐仓',
     notional: '预计名义价值 {amount} USDT', risk_orders: '止盈止损', optional: '可选', take_profit: '止盈触发价', stop_loss: '止损触发价',
+    practice_warning: '当前账户为{environment}。提交前请核对账户、交易方向和金额。',
     live_warning: '这是实盘交易。提交后将使用所选交易账户真实下单，请核对方向、金额、杠杆和止盈止损。',
     complete_order: '请先选择账户并填写有效的下单参数', confirm_title: '确认实盘下单', confirm_quantity: '{account}\n{symbol} · {market}\n{side} · {type}\n数量：{quantity} {unit}\n价格：{price}\n提交后将发送到真实交易账户。',
     confirm_message: '{side} {symbol}\n{type} · {amount} USDT\n提交后将发送到真实交易账户。', confirm_submit: '确认下单', order_success: '订单已提交',
