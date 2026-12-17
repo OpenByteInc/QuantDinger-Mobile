@@ -128,7 +128,10 @@ export default {
   },
   watch: {
     orderType () { this.code = '' },
-    kind () { this.code = ''; this.$emit('strategy', this.kind !== '0') }
+    kind (value) {
+      this.code = ''
+      this.$emit('strategy', String(value) !== '0')
+    }
   },
   methods: {
     refreshAuthorization () { this.authVersion++ },
