@@ -2,326 +2,170 @@
   <a id="top"></a>
   <p><strong>English</strong> · <a href="README_CN.md">简体中文</a></p>
   <a href="https://m.quantdinger.com">
-    <img src="docs/mobile.svg" alt="QuantDinger Mobile" width="100%">
+    <img src="docs/mobile.png" alt="QuantDinger Mobile" width="100%">
   </a>
-  <p><strong>QuantDinger Mobile</strong> · Open Byte Inc.</p>
-  <p>Check your portfolio, follow strategies and read AI research on your phone.</p>
-  <p><strong><a href="https://m.quantdinger.com">Open mobile</a> &nbsp;·&nbsp; <a href="#deploy">Deploy</a> &nbsp;·&nbsp; <a href="#develop">Develop locally</a> &nbsp;·&nbsp; <a href="#build-client">Build</a> &nbsp;·&nbsp; <a href="#help">Troubleshooting</a></strong></p>
+  <p><strong>Track your portfolio, review strategy trades and research markets on your phone.</strong></p>
+  <p><a href="https://m.quantdinger.com">Open the app</a> &nbsp;·&nbsp; <a href="#deploy">Self-host</a> &nbsp;·&nbsp; <a href="#develop">Develop locally</a> &nbsp;·&nbsp; <a href="#build-client">Build the app</a> &nbsp;·&nbsp; <a href="#help">Troubleshoot</a></p>
   <p>
-    <a href="https://github.com/OpenByteInc/QuantDinger-Mobile/releases/latest"><img src="https://img.shields.io/github/v/release/OpenByteInc/QuantDinger-Mobile?style=flat-square&amp;color=2563eb" alt="Latest release"></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square" alt="Apache 2.0"></a>
-    <img src="https://img.shields.io/badge/Vue-3-148468?style=flat-square" alt="Vue 3">
-    <img src="https://img.shields.io/badge/Vite-7-6854ce?style=flat-square" alt="Vite 7">
-    <img src="https://img.shields.io/badge/Capacitor-6-1970c9?style=flat-square" alt="Capacitor 6">
+    <a href="https://github.com/OpenByteInc/QuantDinger-Mobile/releases/latest"><img src="https://img.shields.io/github/v/release/OpenByteInc/QuantDinger-Mobile?style=flat-square&amp;color=303236" alt="Latest release"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-303236?style=flat-square" alt="Apache 2.0"></a>
   </p>
-  <p><a href="https://github.com/OpenByteInc/QuantDinger">Main repository</a> &nbsp;·&nbsp; <a href="https://github.com/OpenByteInc/QuantDinger-Vue">Desktop client</a> &nbsp;·&nbsp; <a href="https://github.com/OpenByteInc/QuantDinger/tree/main/docs">Documentation</a></p>
 </div>
 
-The [QuantDinger](https://github.com/OpenByteInc/QuantDinger) mobile client shares one Vue 3 codebase across H5, Android and iOS. It connects to the same API as the desktop workspace. Serve H5 with Docker or a static host, or package a native app with Capacitor.
-
-| Goal | Where to start |
-| --- | --- |
-| Open the self-hosted site | [Deploy the stack](#deploy) and open port 8889 on the host. |
-| Develop for the browser | [Start Vite](#develop) on port 5173 and [configure the API](#api-config). |
-| Package a native app | Follow the guide for [Android](#android) or [iOS](#ios), then [validate the build](#verify). |
-
-## Product experience
-
-| Area | What it is for |
-|------|----------------|
-| Home | Review portfolio balances, positions, cash movements and your watchlist. |
-| Run | Compare strategies, start live or signal-only runs, and check positions, fills, P&L and runtime health. |
-| AI Research | Select a symbol and ask for an evidence-linked professional report, trend check, news impact, or opportunity and risk review. |
-| Indicators | View multi-market charts and signals, switch symbols and venues, and place reviewed orders through supported connected accounts. |
-| Me | Manage exchange and broker credentials, purchases, credits and membership, notifications, account security, language, display mode and accent themes. |
-
-The interface ships in Simplified Chinese, Traditional Chinese, English, Japanese and Korean. Its layouts are tuned for narrow phone screens and safe areas as well as desktop browser previews.
-
-<details>
-<summary><strong>Preview the mobile interface</strong></summary>
-
 <p align="center">
-  <a href="banner-v6.png" title="Open full Mobile V6 poster"><img src="banner-v6.png" alt="QuantDinger Mobile V6 app preview" width="720" /></a>
+  <a href="docs/screens-en.png"><img src="docs/screens-en.png" width="100%" alt="Home, AI Research and Run in the silver theme, with sample data"></a>
+  <br>
+  <em>Home · AI Research · Run. Screens shown with sample data. Tap to enlarge.</em>
 </p>
 
-</details>
+**QuantDinger Mobile** is the mobile web (H5), Android and iOS client for [QuantDinger](https://github.com/OpenByteInc/QuantDinger) by Open Byte Inc. Sign in to the same deployment you use on [desktop](https://github.com/OpenByteInc/QuantDinger-Vue) to see your accounts and strategies. Use the desktop workspace to write code, design backtests or administer your deployment.
+
+## On your phone
+
+| Tab | What you can do |
+| --- | --- |
+| **Home** | Switch between live and simulated accounts, compare holdings by account or in aggregate, and review returns on a chart or calendar. |
+| **Run** | Switch currencies in the portfolio summary. Open a strategy to inspect its health, positions, fills, fees and logs. Open **AI review** on its own page to ask about the selected period or a specific trade. |
+| **AI Research** | Pick a symbol, check a trend, assess a news event or request a report. Reopen a conversation to ask follow-up questions. |
+| **Indicators** | Explore charts and signals, change venues and open a quick order ticket for a supported account. |
+| **Me** | Manage connected accounts, purchases, credits, notifications, MFA, language and appearance. |
+
+The first visit defaults to **light mode with silver accents**. Saved preferences take precedence. Under **Me → Language & theme**, choose English, Simplified Chinese, Traditional Chinese, Japanese or Korean.
 
 <details>
-<summary><strong>Explore marketplace, trading and account features</strong></summary>
+<summary><strong>Strategies, chart trading and broker authorization</strong></summary>
 
-- **Strategy and indicator marketplace:** search, filter, sort and paginate catalog items; compare performance and pricing; distinguish source-visible and source-protected assets; purchase with credits; review owned items and compatibility.
-- **Strategy launch:** select a saved or purchased strategy, choose a compatible account, run live or signal-only, configure typed parameters with visible units, set deployment-level equity stop-loss/take-profit, choose notifications, and acknowledge live-trading risk at the final submission step.
-- **Strategy operations:** inspect health, delay, pending orders, equity, P&L, positions, exchange orders, fills, AI review and strategy logs; start, stop, edit or delete when the current state permits it.
-- **Chart trading:** 12 price-chart styles, live venue-scoped bars for Binance, OKX, Bitget, Bybit, Gate.io and HTX, crypto spot and perpetual market/limit orders, optional take-profit/stop-loss, positions and order history. Alpaca accounts use a dedicated US-stock share-order flow. Every live order requires confirmation.
-- **Dinger chart:** choose Dinger in the chart-type menu for an estimated volume heatmap, 3D terrain or 3D price cells. Touch controls share the candle time window; landscape full screen links both panes. Price/volume details open in a bottom sheet. WebGL2 is required; unsupported devices can return to candles. The distribution uses loaded OHLCV bars, not actual order-book depth.
-- **AI research:** symbol-aware conversations, professional reports, trend checks, news impact, opportunity and risk analysis, chart attachments, conversation history and memory.
-- **Account and security:** email/password and enabled OAuth login, MFA, login history, profile editing, referrals, exchange/broker credentials, notification channels, credits, membership and configured payment methods.
+- Browse strategies and indicators, compare prices and check whether the source is visible or protected. Select a saved or purchased strategy, a compatible account and live or signal-only mode. Review parameters, risk limits and notifications before starting.
+- **My runs** shows each currency separately. Switching tabs changes the displayed totals without converting balances. AI review is read-only and cannot change a running strategy.
+- Use one of 12 chart styles. Live bars are available for Binance, OKX, Bitget, Bybit, Gate.io and HTX. The Dinger heatmap, 3D terrain and price cells use WebGL2 and estimate volume distribution from OHLCV bars. For order-book depth, consult the venue directly.
+- Quick trading supports crypto spot and perpetual orders, US stocks through Alpaca and US or Hong Kong stocks through Forthright. Complete any required broker unlock and SMS verification, then review the account, side, quantity and order type before confirming a live order.
 
-Some capabilities appear only when the backend enables the related provider, exchange, payment method or notification channel.
+Available markets, order types, payments and notifications depend on your backend configuration and account permissions.
 
 </details>
 
 <a id="ai-research-parity"></a>
 
 <details>
-<summary><strong>AI research and document attachments</strong></summary>
+<summary><strong>AI research, document limits and privacy</strong></summary>
 
-The mobile research conversation supports model selection, usage receipts, report follow-ups, and persistent research task results. Professional analysis starts directly from the composer. Trading execution and the desktop source-code editor are not embedded in this screen.
+Choose a model, attach a chart or document, and review usage after a request. Professional analysis can incur model charges. A large paste becomes an attachment.
 
-Long pasted text becomes an attachment card. Text PDF, DOCX, CSV and XLSX are parsed locally; only selected excerpts are sent with the message. Original files are not uploaded or stored in object storage. PDF pages and spreadsheet coordinates are retained. Scanned PDF OCR, legacy XLS and password-protected documents are not supported. Limits include 10 MB per file, five documents and 20,000 characters per message; large documents default to the first excerpt, not the entire file.
+The client extracts text locally from text-based PDFs, DOCX, CSV and XLSX. The message includes selected excerpts with page or cell references where available. The original document stays on the device. Check the selection before sending, especially for long files where the first excerpt is selected by default.
 
-Thanks to PDF.js (Apache-2.0), ExcelJS, Papa Parse, fflate and fast-xml-parser (MIT), and Lobe Icons (MIT) for the local document and model-brand capabilities. Model marks remain the property of their respective owners; attribution and the icon license are in `src/assets/model-logos/`.
-
-Use the pinned pnpm lockfile for reproducible installs. Native Android/iOS packages require a separate Capacitor build and device verification; an H5 deployment does not update an installed app.
+Each message accepts up to five documents, 10 MB per file and 20,000 selected characters in total. Scanned PDFs requiring OCR, legacy XLS files and password-protected documents are unsupported.
 
 </details>
 
-### Mobile scope
-
-The mobile client focuses on monitoring, research, marketplace discovery, strategy launch and trading operations. Source editing, indicator or strategy development, full backtest authoring and administration remain desktop workflows. Compatibility redirects keep older mobile links working without duplicating those desktop tools.
-
 <a id="deploy"></a>
 
-## Recommended deployment
+## Self-host the mobile site
 
-Most users should deploy mobile together with the main QuantDinger stack. The main repo pulls the published image and wires `/api` to the backend automatically.
+**First deployment.** Follow the [main repository’s deployment guide](https://github.com/OpenByteInc/QuantDinger) for the backend, database and web clients. The default mobile URL is `http://localhost:8889` on the host. The desktop site uses port `8888`. On a phone connected to the same LAN, replace `localhost` with the host’s LAN address, for example `http://192.168.1.10:8889`.
 
-Linux or macOS:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/OpenByteInc/QuantDinger/main/install.sh | bash
-```
-
-Windows PowerShell:
-
-```powershell
-irm https://raw.githubusercontent.com/OpenByteInc/QuantDinger/main/install.ps1 | iex
-```
-
-Default URLs in the full stack:
-
-| Client | URL |
-|--------|-----|
-| Desktop web | `http://localhost:8888` |
-| Mobile H5 | `http://localhost:8889` |
-| Backend API | Proxied by the frontend containers through `/api/` |
-
-When opening from a phone on the same LAN, use the host machine's LAN IP, for example `http://192.168.1.10:8889`.
-
-## GHCR image
-
-The mobile image is published as:
-
-```text
-ghcr.io/openbyteinc/quantdinger-mobile
-```
-
-Common tags are `latest`, semantic versions, and major/minor tags. In the main repo `.env`, use `IMAGE_TAG` to pin the whole stack or `MOBILE_TAG` to pin only the mobile service.
-
-Run the image by itself when the backend already exists:
+**Existing backend.** Join the mobile container to the existing Docker network. In this example, replace `quantdinger` with your network name. The network must resolve `backend:5000` for API requests and `chart-stream:5010` for live charts.
 
 ```bash
 docker run -d --name quantdinger-mobile \
-  -p 8889:80 \
-  -e BACKEND_URL=http://host.docker.internal:5000 \
+  --network quantdinger -p 8889:80 \
+  -e BACKEND_URL=http://backend:5000 \
   ghcr.io/openbyteinc/quantdinger-mobile:latest
 ```
 
-`BACKEND_URL` controls the container's Nginx `/api/` proxy. In the main Compose stack it normally stays as `http://backend:5000`.
+Check `http://localhost:8889/health` for an `OK` response from Nginx. Then sign in and open a live chart to check both upstream services.
 
-<p align="right"><a href="#top">↑ Back to top</a></p>
+**Choosing a version.** Screenshots show the source on `master`. The [release workflow](.github/workflows/release-mobile.yml) publishes a multi-architecture image and a [static H5 bundle](https://github.com/OpenByteInc/QuantDinger-Mobile/releases/latest) on version tags (`v*`). The `latest` image can lag behind `master`. Pin `MOBILE_TAG` in the main stack’s `.env` to select a mobile release independently of `IMAGE_TAG`.
 
 <a id="develop"></a>
 
 ## Local development
 
-### Requirements
-
-| Tool | Version |
-|------|---------|
-| Node.js | Node 22.13+ (required by pnpm 11). |
-| pnpm | pnpm 11, matching the `packageManager` field. Corepack is recommended. |
-| Backend | QuantDinger API reachable at `http://localhost:5000`, unless you override the dev proxy. |
-| Native builds | Android Studio for Android; macOS and Xcode for iOS. |
-
-### Start H5 development
+Use Node.js 22.13 or later and the pnpm version pinned in [package.json](package.json). Install Corepack first if it is unavailable. The development server needs a running QuantDinger API for sign-in and account data.
 
 ```bash
 git clone https://github.com/OpenByteInc/QuantDinger-Mobile.git
 cd QuantDinger-Mobile
 corepack enable
-pnpm install
+pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open:
-
-```text
-http://localhost:5173
-```
-
-The Vite dev server proxies `/api/*` to:
-
-```text
-http://localhost:5000
-```
-
-Override the backend target when needed:
-
-```bash
-VITE_DEV_API_TARGET=http://127.0.0.1:5000 pnpm dev
-```
-
-If DevTools shows `http://localhost:5173/api/...`, that is expected. The browser calls Vite first, then Vite forwards the request to the backend.
+Open `http://localhost:5173`. To test on a phone on the same network, use `http://<host-LAN-IP>:5173`.
 
 <a id="api-config"></a>
 
-## API URL behavior
+### API and live chart connections
 
-Mobile and H5 deployments should usually call the backend through a same-origin `/api/` proxy. This avoids CORS issues and matches the Docker setup.
+The browser calls the site’s own origin by default. [Vite](vite.config.js) and [Docker Nginx](deploy/nginx-mobile.conf) forward requests by path.
 
-| Runtime | Recommended setup |
-|---------|-------------------|
-| Main Docker stack | Change nothing. Mobile is served on `MOBILE_PORT` and `/api/` is proxied to the backend service. |
-| Standalone mobile Docker image | Pass `BACKEND_URL` if the backend is not reachable as `http://backend:5000`. |
-| `pnpm dev` | Set `VITE_DEV_API_TARGET` if the backend is not on `http://localhost:5000`. |
-| Static H5 hosting | Serve `dist/` and configure your web server to proxy `/api/` to the backend. |
-| Included Android remote-H5 shell | Loads `https://m.quantdinger.com` and normally uses that site's same-origin `/api/` proxy. |
-| Self-hosted remote-H5 shell | Point Capacitor `server.url` to your own HTTPS mobile site and proxy `/api/` there. |
-| Bundled native web assets | Build with `VITE_DEFAULT_SERVER_URL=https://api.example.com`; the URL must be reachable from the phone. |
+| Request | Vite development target | Docker target |
+| --- | --- | --- |
+| `/api/indicator/chart-stream` (WebSocket) | `http://127.0.0.1:8889` | `http://chart-stream:5010` |
+| Other `/api/` requests | `http://127.0.0.1:5000` | `BACKEND_URL`, default `http://backend:5000` |
 
-`VITE_DEFAULT_SERVER_URL` belongs to the Vite bundle. The included Android project instead uses the remote site from `capacitor.config.json`, so deploying that site updates normal Vue UI and API behavior without rebuilding the APK. If you distribute a bundled-assets app or a shell for another site, set the values through the build environment or your local `.env.local`; do not commit a private endpoint.
+To change the development targets, copy the defaults below into `.env.local`, edit the URLs and restart `pnpm dev`. For the stream, use a gateway that forwards the WebSocket upgrade. If you already have the full stack on port 8889, that gateway can also proxy the regular API.
 
-For example, create or edit `.env.local` on the build machine:
+```dotenv
+VITE_DEV_API_TARGET=http://127.0.0.1:5000
+VITE_CHART_STREAM_PROXY=http://127.0.0.1:8889
+```
 
-```env
+<a id="build-client"></a>
+
+## Build and distribute
+
+### Mobile web (H5)
+
+Run `pnpm build` to create `dist/` and `pnpm preview` to inspect it locally. Alternatively, download `dist.tar.gz` and verify it against `dist.tar.gz.sha256` from the same release. Serve the extracted files over HTTPS. Configure both proxy routes above before falling back to `index.html` for client-side routes. Forward WebSocket `Upgrade` and `Connection` headers on the chart route.
+
+### Choose what the native app loads
+
+- **Remote site (default).** [capacitor.config.json](capacitor.config.json) sets `server.url` to `https://m.quantdinger.com`. To use your own site, change that value to its HTTPS URL before syncing. The site supplies the UI and proxy configuration. Redeploy it to update the web interface. Changing a local Vite variable alone leaves the site address unchanged.
+- **Bundled files.** Remove `server.url` from the Capacitor configuration. Set the two [public URLs](src/config/index.js) below in `.env.local` and rebuild the app. Use an API origin reachable from the device, without an `/api` suffix. The public web origin is used for invitations and shared links.
+
+```dotenv
 VITE_DEFAULT_SERVER_URL=https://api.example.com
 VITE_PUBLIC_WEB_BASE_URL=https://m.example.com
 ```
 
-Notes:
+Keep secrets out of `VITE_*` variables. Native changes such as permissions, plugins, icons and the remote site address require a new app build.
 
-- The repository does not ship a hard-coded `.env.production`. Prebuilt H5 and Docker images therefore use same-origin `/api/` and continue to honor `BACKEND_URL`.
-- `VITE_DEFAULT_SERVER_URL` must be reachable from the phone, not only from your computer.
-- Use HTTPS for public deployments. Some Android devices or networks may block insecure HTTP requests.
-- Do not use `localhost` or `127.0.0.1` in an APK unless the backend is running on the phone itself.
-- If you test on a LAN, use your computer's LAN IP, for example `http://192.168.1.10:5000`.
-- The app removes the trailing slash automatically, so both `https://api.example.com` and `https://api.example.com/` are acceptable.
+### Android
 
-## Google and GitHub OAuth
+Install Android Studio and configure its JDK. After installing dependencies and choosing the content source, run these commands from the repository root.
 
-H5 and the native shell use the same backend OAuth endpoints, but the native shell opens the provider in the system browser. Configure all three parts of the route:
+```bash
+pnpm build:android
+cd android
+sh gradlew assembleDebug
+```
 
-```env
+On Windows, use `.\gradlew.bat assembleDebug` for the last step. The APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. Keep release keystores and signing properties outside Git.
+
+### iOS
+
+Use macOS and Xcode. Create the local `ios/` project once with `pnpm build` followed by `pnpm exec cap add ios`. For each build, run the following from the repository root and select the signing team and device in Xcode.
+
+```bash
+pnpm build:ios
+pnpm cap:ios
+```
+
+<details>
+<summary><strong>Google and GitHub sign-in for web and native apps</strong></summary>
+
+Configure the backend with your actual origins. Register the exact backend callback URLs with each OAuth provider. The native shell opens the provider in the system browser and uses the app link to return.
+
+```dotenv
 FRONTEND_URL=https://app.example.com,https://m.example.com
 OAUTH_ALLOWED_REDIRECTS=com.quantdinger.mobile://login
 GOOGLE_REDIRECT_URI=https://api.example.com/api/auth/oauth/google/callback
 GITHUB_REDIRECT_URI=https://api.example.com/api/auth/oauth/github/callback
 ```
 
-- Register `GOOGLE_REDIRECT_URI` exactly in Google Cloud Console. The provider callback belongs to the backend API; it is not the mobile homepage.
-- Keep the mobile HTTPS origin in `FRONTEND_URL` so `/api/auth/oauth/google` may retain the correct frontend target.
-- Keep `com.quantdinger.mobile://login` in `OAUTH_ALLOWED_REDIRECTS` so the completed native login can return to the installed app.
-- When `VITE_DEFAULT_SERVER_URL` is unset, the native remote-H5 shell now turns the current `https://m.example.com` origin into an absolute OAuth start URL before calling Capacitor Browser. This is required because the native browser plugin cannot open a relative `/api/...` URL.
-- Android already declares the matching `com.quantdinger.mobile://login` intent filter. Native manifest or plugin changes still require rebuilding the app package.
+Android includes the intent filter for `com.quantdinger.mobile://login`. In Xcode, add the `com.quantdinger.mobile` URL scheme under `CFBundleURLTypes`. Rebuild the shell after native changes.
 
-<a id="build-client"></a>
-
-## Build
-
-### H5 build
-
-```bash
-pnpm build
-pnpm preview
-```
-
-Production assets are written to `dist/`.
-
-For static hosting, configure:
-
-- SPA fallback to `index.html`
-- `/api/` reverse proxy to the QuantDinger backend
-- HTTPS for public deployments
-- OAuth redirect allowlists on the backend when OAuth login is enabled
-
-### Native remote H5 shell
-
-The committed Android shell, and an iOS shell generated from the same Capacitor configuration, load the hosted mobile site directly:
-
-```json
-{
-  "server": {
-    "url": "https://m.quantdinger.com"
-  }
-}
-```
-
-With this mode, most Vue UI, route, copy, theme, and API-call changes go live by deploying `m.quantdinger.com`; users do not need to reinstall the APK. Rebuild the APK/IPA only for native shell changes such as Capacitor plugins, permissions, app icon, splash screen, package metadata, or store-required updates.
-
-### Android
-
-Before building an APK for your own deployment, set the default backend in `.env.production`:
-
-```env
-VITE_DEFAULT_SERVER_URL=https://api.example.com
-VITE_PUBLIC_WEB_BASE_URL=https://m.example.com
-```
-
-Then build:
-
-```bash
-corepack enable
-pnpm install
-pnpm cap:assets
-pnpm build:android
-cd android
-./gradlew assembleDebug
-```
-
-On Windows PowerShell:
-
-```powershell
-$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-$env:Path = "$env:JAVA_HOME\bin;$env:Path"
-pnpm.cmd cap:assets
-pnpm.cmd build:android
-cd android
-.\gradlew.bat assembleDebug
-```
-
-PowerShell one-off example without editing `.env.production`:
-
-```powershell
-$env:VITE_DEFAULT_SERVER_URL = "https://api.example.com"
-$env:VITE_PUBLIC_WEB_BASE_URL = "https://m.example.com"
-pnpm.cmd build
-pnpm.cmd exec cap sync android
-cd android
-.\gradlew.bat assembleDebug
-```
-
-Debug APK output:
-
-```text
-android/app/build/outputs/apk/debug/app-debug.apk
-```
-
-Release signing files are not committed. Keep keystores and signing properties in local secure storage or CI secrets.
-
-### iOS
-
-iOS builds require macOS and Xcode. The generated `ios/` project is intentionally not committed, so create it once before the first build:
-
-```bash
-pnpm install
-pnpm exec cap add ios
-pnpm cap:assets
-pnpm build:ios
-pnpm cap:ios
-```
-
-Before testing native OAuth on iOS, register `com.quantdinger.mobile://login` under `CFBundleURLTypes` in the generated Xcode project.
+</details>
 
 <a id="verify"></a>
 
@@ -333,72 +177,28 @@ pnpm test:unit
 pnpm build
 ```
 
-The unit suite covers locale completeness, trading payloads and guards, strategy parameters and marketplace boundaries, six-exchange WebSocket parsing, all 12 chart types, viewport persistence, theme configuration, AI report handling and native OAuth URL construction.
-
-The i18n check validates the merged runtime catalog for all five languages, interpolation parameters, message syntax, literal key references, and duplicate keys. Unit tests run on Windows, macOS and Linux. See [CONTRIBUTING.md](CONTRIBUTING.md) for source and repository hygiene guidelines.
-
-## Project structure
-
-```text
-QuantDinger-Mobile/
-├── src/
-│   ├── api/                # HTTP client and API modules
-│   ├── assets/             # Images and static assets
-│   ├── components/         # Shared mobile components
-│   ├── config/             # Default server URL, public H5 URL, theme
-│   ├── router/             # Vue Router 4
-│   ├── stores/             # Pinia stores
-│   ├── styles/             # Global styles
-│   ├── utils/              # Utility helpers
-│   └── views/              # Page-level modules
-├── android/                # Capacitor Android project
-├── public/                 # Web manifest and public assets
-├── resources/              # Native icon and splash sources
-├── tests/                  # Unit and browser regression checks
-├── deploy/                 # Nginx template for Docker image
-├── .github/workflows/      # Versioned GHCR and static-bundle release
-├── capacitor.config.json
-├── vite.config.js
-├── package.json
-└── LICENSE
-```
-
-## Tech stack
-
-| Layer | Technology |
-|-------|------------|
-| Framework | Vue 3 |
-| Build | Vite 7 |
-| Native shell | Capacitor 6 |
-| Mobile UI | Vant 4 |
-| State | Pinia |
-| Router | Vue Router 4 |
-| i18n | vue-i18n |
-| HTTP | Axios |
-
-<p align="right"><a href="#top">↑ Back to top</a></p>
+The checks cover all five locales, trading safeguards, strategy parameters, chart streams, themes and research conversations. For native builds, also check sign-in, return from the system browser and live charts on a device.
 
 <a id="help"></a>
 
 ## Troubleshooting
 
-| Symptom | What to check |
-|---------|---------------|
-| Vite says Node 20.19+ or 22.12+ is required | Switch to Node 22 LTS. |
-| H5 route refresh returns 404 | Configure SPA fallback to `index.html`. |
-| API calls fail in H5 | Prefer a same-origin `/api/` proxy, or explicitly allow the H5 origin in backend CORS settings. |
-| Phone cannot reach local backend | Use the computer's LAN IP, not `localhost`, because `localhost` on the phone means the phone itself. |
-| Docker image starts but API fails | Check `BACKEND_URL` from inside the container network. |
-| OAuth fails immediately only in the installed app | Confirm the deployed bundle contains the absolute native OAuth URL fix and that the mobile site's same-origin `/api/` proxy is reachable. Capacitor Browser cannot open a relative `/api/...` URL. |
-| OAuth opens the provider but returns to the wrong place | Update backend `FRONTEND_URL` and `OAUTH_ALLOWED_REDIRECTS`, then restart or redeploy the backend. |
+| Symptom | Check |
+| --- | --- |
+| Refreshing a page returns 404 | Enable the `index.html` fallback for browser routes. |
+| The site loads but sign-in fails | Check `/api/` in the browser and verify that the proxy can reach `BACKEND_URL` from the container network. During development, check `VITE_DEV_API_TARGET`. |
+| Prices load once but stop updating | Look for a WebSocket handshake on `/api/indicator/chart-stream`. Check `VITE_CHART_STREAM_PROXY` in development or `chart-stream:5010` in Docker. |
+| A phone cannot reach the service | Use the host’s LAN address or a reachable HTTPS origin. On a phone, `localhost` refers to the phone. |
+| The installed app opens the wrong site | Check `server.url`, sync Capacitor and rebuild the native package. |
+| OAuth returns to the wrong page | Check the provider callback, `FRONTEND_URL`, `OAUTH_ALLOWED_REDIRECTS` and the app’s URL scheme. Restart the backend after configuration changes. |
 
-## Related repositories
+## Development resources
 
-| Repository | Role |
-|------------|------|
-| [QuantDinger](https://github.com/OpenByteInc/QuantDinger) | Backend API, Docker Compose, database services, deployment docs |
-| [QuantDinger-Vue](https://github.com/OpenByteInc/QuantDinger-Vue) | Desktop web frontend |
-| **QuantDinger-Mobile** | This repository: mobile and H5 frontend |
+[Platform documentation](https://github.com/OpenByteInc/QuantDinger/tree/main/docs) · [Contributing](CONTRIBUTING.md) · [Tests](tests/) · [Build scripts](package.json)
+
+Vue 3 and Vant 4 power the [screens](src/views/) and [shared components](src/components/). See the [router](src/router/), [Pinia stores](src/stores/) and [Axios API modules](src/api/) for navigation, state and requests. Vite 7 builds the site and Capacitor 6 packages the native apps.
+
+Document parsing uses PDF.js (Apache-2.0), ExcelJS, Papa Parse, fflate and fast-xml-parser (MIT). Model icons come from [Lobe Icons](src/assets/model-logos/README.md) ([MIT](src/assets/model-logos/LICENSE)). Model marks belong to their respective owners.
 
 ## License
 
