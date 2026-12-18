@@ -101,7 +101,7 @@
 .review-composer textarea::placeholder { color: var(--text-3); }
 .review-composer-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 8px 7px; }
 .review-composer-tools > :first-child { min-width: 0; }
-.review-send { display: grid; flex-shrink: 0; place-items: center; width: 42px; height: 42px; border: 0; border-radius: 9px; color: var(--text-on-accent); background: var(--accent); font-size: 20px; border: 0; }
+.review-send { display: grid; flex-shrink: 0; place-items: center; width: 42px; height: 42px; border: 0; border-radius: 9px; color: var(--text-on-accent); background: var(--accent); font-size: 20px; }
 .strategy-review button:disabled { opacity: .45; cursor: default; }
 .strategy-review button:focus-visible, .strategy-review summary:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 .review-history-sheet { max-height: min(78dvh, 680px); padding: 0 16px calc(16px + env(safe-area-inset-bottom)); overflow-y: auto; background: var(--bg-elevated); color: var(--text); }
