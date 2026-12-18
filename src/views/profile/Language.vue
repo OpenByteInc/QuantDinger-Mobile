@@ -23,7 +23,7 @@
           :aria-pressed="accent === item.color"
           @click="onAccentSelect(item.color)"
         >
-          <span class="theme-swatch" :style="{ '--swatch': item.color }" aria-hidden="true">
+          <span class="theme-swatch" :style="{ '--swatch': item.color, color: item.foreground }" aria-hidden="true">
             <van-icon v-if="accent === item.color" name="success" />
           </span>
           <span>{{ item.label }}</span>
@@ -54,7 +54,7 @@
 <script>
 import { showToast } from 'vant'
 import { useSettingsStore } from '@/stores'
-import { THEME_COLORS } from '@/utils/themeColors'
+import { accentForeground, THEME_COLORS } from '@/utils/themeColors'
 
 export default {
   name: 'LanguageSetting',
@@ -74,6 +74,7 @@ export default {
     themeOptions() {
       return THEME_COLORS.map((item) => ({
         ...item,
+        foreground: accentForeground(item.color),
         label: this.$t(`home_design.${item.key}`)
       }))
     }
@@ -130,6 +131,8 @@ export default {
   color: var(--accent-ink);
   font-weight: 600;
 }
+.theme-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.theme-option { padding: 8px; gap: 8px; font-size: 14px; }
 .theme-swatch {
   display: grid;
   place-items: center;
@@ -138,10 +141,13 @@ export default {
   height: 22px;
   border-radius: 50%;
   background: var(--swatch);
-  color: var(--v2-on-brand);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%);
 }
-.theme-option[aria-pressed=true] { font-weight: 600; }
-.theme-option[aria-pressed=true] .theme-swatch { outline: 2px solid var(--swatch); outline-offset: 2px; }
+.theme-option[aria-pressed=true] { font-weight: 600; background: var(--v2-surface-2); }
+.theme-option[aria-pressed=true] .theme-swatch { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+@media (max-width: 355px) {
+  .theme-option { flex-direction: column; gap: 6px; padding-inline: 2px; }
+}
 .theme-option:active { background: var(--v2-surface-2); }
 .language-section :deep(.van-cell-group--inset) { margin: 0; border-radius: 0; }
 .language-section :deep(.van-cell) {

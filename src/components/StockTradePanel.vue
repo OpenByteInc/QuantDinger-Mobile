@@ -1,15 +1,16 @@
 <template>
   <section class="stock-terminal">
     <header>
-      <div><strong>{{ $t('broker_mobile.stockOrder') }}</strong><small>{{ displaySymbol }} · {{ currency }}</small></div>
+      <strong>{{ $t('broker_mobile.stockOrder') }}</strong>
       <button type="button" :disabled="busy || brokerBusy" :aria-label="$t('chart_trade.select_account')" @click="pickerOpen=true">
         <ExchangeLogo :exchange="selectedCredential?.exchange_id || ''" :size="24" />
         <span class="account-name">{{ selectedCredential ? accountLabel(selectedCredential) : $t('chart_trade.select_account') }}</span>
         <van-icon name="arrow" />
       </button>
+      <small>{{ displaySymbol }} · {{ currency }}</small>
+      <AccountSyncStatus v-if="selectedCredential && selectedCredential.exchange_id!=='alpaca'" :updated-at="positionSyncedAt" :loading="refreshing" :failed="Boolean(error)" />
     </header>
 
-    <AccountSyncStatus v-if="selectedCredential && selectedCredential.exchange_id!=='alpaca'" :updated-at="positionSyncedAt" :loading="refreshing" :failed="Boolean(error)" />
     <p v-if="error" class="stock-error" role="alert">{{ error }}</p>
     <div v-if="!credentials.length" class="stock-empty">
       <span>{{ $t('broker_mobile.noStockAccount') }}</span>
@@ -39,8 +40,16 @@
           <span v-if="lotSize && Number(form.quantity) > 0"> · {{ $t('tradingUnits.totalShares', {lots: Number(form.quantity), shares: draftOrder.quantity}) }}</span>
         </p>
         <label v-if="form.orderType==='limit'"><span>{{ $t('chart_trade.price') }} ({{ currency }})</span><input v-model="form.price" type="number" min="0" step="any" inputmode="decimal" :disabled="busy" /></label>
-        <div class="ticket-estimate"><span>{{ $t('account_ui.estimated') }}</span>
-          <button v-if="selectedCredential?.exchange_id === 'forthright'" type="button" class="fee-check" :disabled="!draftValid" @click="submit(activeOrderSide, true)">{{ $t('brokerAccounts.forthright.preview') }}</button><strong>{{ amount(estimated) }} {{ currency }}</strong></div>
+        <div class="ticket-estimate">
+          <div>
+            <span>{{ $t('account_ui.estimated') }}</span>
+            <strong>{{ amount(estimated) }} <small>{{ currency }}</small></strong>
+          </div>
+          <button v-if="selectedCredential?.exchange_id === 'forthright'" type="button" class="fee-check"
+            :disabled="!draftValid" @click="submit(activeOrderSide, true)">
+            {{ $t('brokerAccounts.forthright.preview') }}<van-icon name="arrow" />
+          </button>
+        </div>
         <p v-if="!isHKStock && form.inputMode==='amount'">{{ $t('account_ui.amountConversion', {quantity: quantity(draftOrder.quantity)}) }}</p>
         <template v-if="protectionCapabilities.fixed">
           <van-checkbox v-model="form.riskEnabled" :disabled="busy">{{ $t('chart_trade.risk_orders') }} · {{ $t('chart_trade.buy') }}</van-checkbox>
@@ -52,7 +61,7 @@
           </template>
         </template>
         <ForthrightTicket v-if="selectedCredential?.exchange_id === 'forthright'" :key="tradeContext" ref="forthrightTicket" @blocked="updateAuthorization" @strategy="strategyOrder=$event" :order-type="form.orderType" :credential-id="selectedCredential.id" :market="market" :disabled="busy" />
-        <div class="order-actions">
+        <div class="order-actions" :class="{ docked: !forthrightBlocked }">
           <button v-show="activeOrderSide==='buy'" class="buy" :disabled="!canSubmit" @click="submit('buy')"><template v-if="selectedCredential?.exchange_id !== 'forthright' || strategyOrder">{{ $t('account_ui.preview') }} · </template>{{ $t('chart_trade.buy') }}</button>
           <button v-show="activeOrderSide==='sell'" class="sell" :disabled="!canSubmit" @click="submit('sell')"><template v-if="selectedCredential?.exchange_id !== 'forthright' || strategyOrder">{{ $t('account_ui.preview') }} · </template>{{ $t('chart_trade.sell') }}</button>
         </div>
@@ -369,31 +378,74 @@ export default {
 </style>
 
 <style scoped>
-.stock-terminal { grid-template-columns: minmax(0,1fr); gap: 10px; padding-top: 8px; font-family: var(--font-sans); }
-.stock-terminal > header { min-width: 0; flex-wrap: nowrap; align-items: center; gap: 12px; }
-.stock-terminal > header > div { flex: 0 0 auto; min-width: 72px; }
+.stock-terminal { grid-template-columns: minmax(0,1fr); gap: 8px; padding-top: 0; font-family: var(--font-sans); }
+.stock-terminal > header { position: relative; display: grid; grid-template-columns: fit-content(42%) minmax(0, 1fr); align-items: center; gap: 2px 10px; min-height: 44px; overflow-wrap: anywhere; }
 .stock-terminal > header strong { font-size: 14px; font-weight: 600; }
-.stock-terminal > header button { flex: 1; justify-content: flex-end; max-width: none; font-size: 11px; }
+.stock-terminal > header small { font-size: 11px; }
+.stock-terminal > header button { justify-content: flex-end; max-width: none; min-height: 24px; font-size: 12px; }
+.stock-terminal > header button::after { content: ''; position: absolute; inset: 0; }
 .stock-terminal > header .account-name { flex: 0 1 auto; min-width: 0; }
-.account-strip { gap: 8px 16px; padding: 10px 12px; border: 0; border-radius: 8px; background: var(--v2-surface-2); }
+.stock-terminal > header .account-sync-status { justify-content: flex-end; padding: 0; text-align: end; }
+.stock-terminal > .fd-depth { margin: 0; }
+.account-strip { gap: 6px 12px; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--v2-surface-2); }
 .account-strip div { padding: 0; }
-.account-strip span { font-size: 10px; }
-.account-strip strong { margin-top: 4px; font-size: 12px; font-weight: 500; }
-.account-strip div:last-child:nth-child(odd) { padding-top: 6px; border-top: 1px solid var(--v2-line); }
-.account-strip div:last-child:nth-child(odd) strong { font-size: 11px; }
-.stock-ticket { min-width: 0; grid-template-columns: minmax(0,1fr); gap: 10px; padding: 0; border: 0; background: transparent; outline: none; }
-.order-kinds { gap: 2px; padding: 2px; border-radius: 7px; background: var(--v2-surface-2); }
-.order-kinds button { min-width: 0; min-height: 36px; padding: 4px 2px; border: 0; border-radius: 5px; background: transparent; font-size: 11px; }
-.order-kinds button.active { color: var(--accent-ink); background: var(--accent-soft); }
-.stock-ticket label { font-size: 12px; }
-.stock-ticket input { min-height: 42px; padding: 8px 10px; border-radius: 7px; background: var(--v2-surface-2); font-size: 16px; }
-.ticket-estimate { padding: 2px 0; font-size: 11px; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
-.ticket-estimate strong { font-weight: 500; }
-.ticket-estimate .fee-check { color: var(--accent); background: transparent; border: 0; padding: 6px; font-size: 12px; }
-.ticket-estimate .fee-check:disabled { color: var(--text-2); }
-.stock-ticket .order-actions { grid-template-columns: 1fr; }
-.stock-ticket .order-actions button { font-size: 13px; font-weight: 600; }
-.stock-ticket .direction-tabs button { min-height: 36px; font-size: 13px; }
+.account-strip span { color: var(--v2-muted); font-size: 11px; }
+.account-strip strong { margin-top: 3px; font-size: 13px; font-weight: 600; }
+.account-strip div:last-child:nth-child(odd) { gap: 10px; padding-top: 6px; border-top: 1px solid var(--v2-line); }
+.account-strip div:last-child:nth-child(odd) strong { font-size: 12px; text-align: end; }
+.stock-ticket { min-width: 0; grid-template-columns: minmax(0,1fr); gap: 8px; padding: 0; border: 0; background: transparent; outline: none; }
+.order-kinds { gap: 2px; padding: 3px; border-radius: 10px; background: var(--v2-surface-2); }
+.order-kinds button { min-width: 0; min-height: 38px; padding: 4px 2px; border: 0; border-radius: 8px; background: transparent; font-size: 14px; font-weight: 600; }
+.stock-ticket > label {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  padding-inline: 12px;
+  background: var(--v2-surface-2);
+  border: 1px solid var(--v2-line);
+  border-radius: 9px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.stock-ticket > label:focus-within { border-color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
+.stock-ticket > label > input {
+  min-height: 42px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  appearance: textfield;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.stock-ticket > label > input:focus-visible { outline: none; }
+.stock-ticket > label > input::-webkit-inner-spin-button,
+.stock-ticket > label > input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.stock-ticket :deep(.trade-option-trigger) { min-height: 42px; border-radius: 9px; font-size: 13px; }
+.ticket-estimate { align-items: center; gap: 12px; margin-block: -3px; min-height: 36px; font-size: 12px; overflow-wrap: anywhere; }
+.ticket-estimate > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
+.ticket-estimate strong { font-size: 15px; font-weight: 600; }
+.ticket-estimate small { font-size: 11px; font-weight: 500; color: var(--v2-muted); }
+.ticket-estimate .fee-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  max-width: 44%;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 10px;
+  min-height: 38px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.ticket-estimate .fee-check:disabled { color: var(--v2-muted); background: var(--v2-surface-2); }
+.ticket-estimate .van-icon { font-size: 11px; }
+.stock-ticket .order-actions { grid-template-columns: minmax(0, 1fr); background: var(--v2-surface); }
+.stock-ticket .order-actions.docked { position: sticky; bottom: 0; z-index: 1; padding-block: 8px; margin-top: -8px; }
+.stock-ticket .order-actions button { min-height: 46px; font-size: 15px; font-weight: 600; border-radius: 10px; }
+.stock-ticket :deep(input), .stock-ticket :deep(select) { scroll-margin-block: 60px 70px; }
 .stock-ticket .direction-tabs .buy.active, .order-actions .buy { background: #087e68; border-color: #087e68; color: #fff; }
 .stock-ticket .direction-tabs .sell.active, .order-actions .sell { background: #b82435; border-color: #b82435; color: #fff; }
 .stock-terminal nav { gap: 12px; border-bottom: 1px solid var(--v2-line); }

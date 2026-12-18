@@ -31,6 +31,34 @@ function page(getGridRestingOrders) {
 }
 const response = (summary = {}, orders = []) => ({ code: 1, data: { summary, orders } })
 
+test('review keeps the selected tab and paging state without background strategy polling', async () => {
+  const { instance, options, timers, api } = page()
+  const routes = []
+  instance.strategy = { id: 7, status: 'running' }
+  instance.tradePage = 3
+  instance.$router = { push: route => routes.push(route) }
+  instance.scheduleRuntimeCheck()
+  assert.equal(timers.size, 1)
+  instance.openReview({ created_at: 1797521423, symbol: 'INTC', type: 'open_long', price: 57.1, quantity: 13.87841858 })
+  assert.equal(instance.reviewTrade.timestamp, 1797521423000)
+  assert.equal(instance.reviewTrade.quantity, '13.87841858')
+  assert.deepEqual(JSON.parse(JSON.stringify(routes)), [{ name: 'StrategyReview', params: { id: 7 } }])
+  instance.reviewOpen = true
+  options.watch.reviewOpen.call(instance, true)
+  let reads = 0
+  api.getDetail = async () => { reads++; return { data: instance.strategy } }
+  await instance.checkRuntime()
+  assert.equal(reads, 0)
+  assert.equal(instance.canPollGridOrders(), false)
+  assert.equal(timers.size, 0)
+  instance.reviewOpen = false
+  options.watch.reviewOpen.call(instance, false)
+  assert.equal(reads, 1)
+  assert.equal(instance.canPollGridOrders(), true)
+  assert.equal(instance.tradePage, 3)
+  assert.equal(instance.reviewTrade, null)
+})
+
 test('a remote lifecycle change refreshes the full detail once and ordinary heartbeats stay lightweight', async () => {
   const { instance, timers, api, options } = page()
   instance.strategy = { id: 7, status: 'running', desired_runtime_epoch: 1 }

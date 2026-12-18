@@ -1,4 +1,8 @@
+export const SILVER = '#E6E6E6'
+const GRAPHITE = '#303030'
+
 export const THEME_COLORS = [
+  { key: 'silver', color: SILVER },
   { key: 'dust', color: '#F5222D' },
   { key: 'volcano', color: '#FA541C' },
   { key: 'sunset', color: '#FAAD14' },
@@ -10,11 +14,10 @@ export const THEME_COLORS = [
 ]
 
 export const THEME_COLOR_STORAGE_KEY = 'qd-ui-primary-color'
-const DEFAULT_COLOR = THEME_COLORS.find(option => option.key === 'daybreak').color
 
 export function normalizeThemeColor(value) {
   const color = String(value || '').trim().toUpperCase()
-  return THEME_COLORS.some(option => option.color === color) ? color : DEFAULT_COLOR
+  return THEME_COLORS.some(option => option.color === color) ? color : SILVER
 }
 
 export function accentForeground(color) {
@@ -50,9 +53,17 @@ function readableShade(color, background, toward, minimum = 4.5) {
   return toward === 0 ? '#000000' : '#FFFFFF'
 }
 
-export function themeContrastColors(value) {
+export function themeContrastColors(value, mode = 'light') {
   const color = normalizeThemeColor(value)
+  if (color === SILVER) {
+    const light = mode === 'light'
+    const accent = light ? GRAPHITE : SILVER
+    const onAccent = light ? '#FFFFFF' : '#0D0D0D'
+    return { accent, onAccent, action: accent, onAction: onAccent, inkLight: GRAPHITE, inkDark: SILVER }
+  }
   return {
+    accent: color,
+    onAccent: accentForeground(color),
     action: readableShade(color, '#FFFFFF', 0),
     onAction: '#FFFFFF',
     inkLight: readableShade(color, '#F7F9FC', 0, 5),

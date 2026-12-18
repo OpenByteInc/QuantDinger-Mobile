@@ -45,6 +45,18 @@ export const translateStrategyRuntimeMessage = (message, translate, exchangeErro
   }
 
   if (text === 'live_price_stale') return localize('live_detail.staleQuote') || text
+  if (text.startsWith('Equity strategy execution paused (equity_market_closed);')) {
+    return localize('live_detail.marketClosed') || text
+  }
+  const unprotected = text.match(/^strategyV2\.noRuntimeProtection count=(\d+) legs=(.+)$/)
+  if (unprotected) return localize('live_detail.noRuntimeProtection', { count: unprotected[1], legs: unprotected[2] }) || text
+
+  const brokerStatus = text.match(/^Broker order status: exchange=([^,]+), symbol=([^,]+), status=([^,]+), filled=([^,]+)/)
+  if (brokerStatus) {
+    const [, exchange, symbol, status, filled] = brokerStatus
+    const label = localize(`gridAudit.status.${status}`) || status
+    return localize('live_detail.brokerStatus', { exchange, symbol, status: label, filled }) || text
+  }
   const marketData = text.match(/^marketData\.([a-z_]+)$/)
   if (marketData) return localize(`live_detail.marketData.${marketData[1]}`) || text
 

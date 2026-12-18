@@ -2,11 +2,11 @@
   <section class="returns">
     <div class="month-bar">
       <div class="month-buttons">
-        <button :aria-label="tr('previousMonth')" :disabled="offset<=-12" @click="offset--">‹</button>
-        <strong>{{ monthName }}</strong>
-        <button :aria-label="tr('nextMonth')" :disabled="offset>=0" @click="offset++">›</button>
-        <button v-if="offset" @click="offset=0">{{ tr('thisMonth') }}</button>
+        <button type="button" :aria-label="tr('previousMonth')" :disabled="offset<=-12" @click="offset--"><van-icon name="arrow-left" aria-hidden="true" /></button>
+        <strong aria-live="polite">{{ monthName }}</strong>
+        <button type="button" :aria-label="tr('nextMonth')" :disabled="offset>=0" @click="offset++"><van-icon name="arrow" aria-hidden="true" /></button>
       </div>
+      <button v-if="offset" type="button" class="this-month" @click="offset=0">{{ tr('thisMonth') }}</button>
       <div class="result">
         {{ tr('coveredGain') }} · USD
         <b :class="tone(month.gain)">{{ amount(month.gain) }}</b>
@@ -70,17 +70,17 @@ export default {
 </script>
 
 <style scoped>
-.month-bar,.month-buttons,.totals,.result {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.month-bar {margin:10px 0}
-.month-buttons {width:100%;justify-content:center;gap:6px}
-.result {width:100%;justify-content:space-between;overflow-wrap:anywhere}
-.month-buttons strong {min-width:104px;text-align:center;font-size:16px}
-.month-buttons button {border:1px solid var(--edge);border-radius:6px;background:var(--sheet);color:var(--ink);min-width:40px;height:40px;cursor:pointer}
+.month-bar {display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:8px;margin:14px 0}
+.month-buttons {display:grid;grid-template-columns:40px minmax(0,max-content) 40px;align-items:center;justify-content:center;gap:10px;width:100%}
+.month-buttons strong {min-width:108px;text-align:center;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+.month-buttons button {display:grid;place-items:center;padding:0;border:0;border-radius:var(--control-radius);background:var(--ground);color:var(--ink);height:40px;font-size:16px;cursor:pointer}
+.this-month {padding:4px 12px;min-height:36px;border:0;background:none;color:var(--action);cursor:pointer}
+.result {display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%;justify-content:space-between;overflow-wrap:anywhere}
 .month-buttons button:disabled {opacity:.4;cursor:default}
 .month-buttons button:enabled:hover {border-color:var(--brand);color:var(--action)}
 .totals,.result,.weekday {color:var(--sub);font-size:13px}
 .result b {font-size:18px}
-.totals {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:12px;text-align:center;overflow-wrap:anywhere}
+.totals {display:grid;align-items:center;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:12px;text-align:center;overflow-wrap:anywhere}
 .totals b {display:block;margin-top:2px;color:var(--ink);font-size:14px}
 .dates {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:14px 0}
 .weekday {font-size:12px;text-align:center;padding-bottom:4px}

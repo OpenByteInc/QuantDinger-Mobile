@@ -160,15 +160,25 @@ test('the portfolio scope switch keeps summaries, balances, holdings and activit
   const vm = {
     movements: marketMovements([{ market: 'USStock', symbol: 'ABC', price: 15, changePercent: 2 }]),
     ...options.methods, accountLabel: a => a.id, paper: false, filter: '0', category: 'USStock', portfolio: 'one', search: 'XYZ',
-    state: { config: { accounts }, snapshot: { accounts, cash: 11, paper: { cash: 22 } },
+    tr: key => key,
+    state: { config: { accounts }, credentials: accounts.map(a => ({ id: a.credential, exchange_id: 'broker' })),
+      snapshot: { accounts, cash: 11, paper: { cash: 22 } },
       strategies: accounts.map(a => ({ credential: a.credential, symbol: 'ABC', quantity: 1 })),
       events: accounts.map(a => ({ op: 'save', paper: a.paper, after: { account: a.id } })) }
   }
   for (const [key, get] of Object.entries(options.computed)) Object.defineProperty(vm, key, { get })
-  for (const paper of [true, false]) {
+  assert.deepEqual(vm.scopeOptions, [
+    { value: false, label: 'live', count: 1 },
+    { value: true, label: 'signal', count: 2 }
+  ])
+  for (const { value: paper } of vm.scopeOptions.reverse()) {
     vm.switchScope(paper)
     vm.selectScope()
     const ids = paper ? ['1', '2'] : ['0']
+    assert.equal(vm.filter, '')
+    assert.deepEqual(vm.accountOptions.map(option => option.value), ['', ...ids])
+    assert.equal(vm.accountOptions[0].label, 'allAccounts')
+    assert.equal(vm.accountOptions[1].exchange, 'broker')
     assert.deepEqual(vm.counts, [1, 2])
     assert.equal(vm.summary.cash, paper ? 22 : 11)
     assert.equal(vm.category, '')
@@ -184,6 +194,7 @@ test('the portfolio scope switch keeps summaries, balances, holdings and activit
   vm.selectScope()
   assert.equal(vm.paper, true)
   assert.equal(vm.mixed, false)
+  assert.deepEqual(vm.scopeOptions, [{ value: true, label: 'signal', count: 2 }])
 })
 
 test('cash entry becomes visible before a slow refresh, late responses cannot replace newer changes', async () => {

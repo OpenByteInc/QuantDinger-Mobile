@@ -1,123 +1,254 @@
 <template>
-  <div class="page running-detail-page">
-    <van-nav-bar fixed placeholder safe-area-inset-top :title="$t('live_detail.title')" left-arrow @click-left="$router.back()">
-      <template #right><button type="button" class="nav-action" :aria-label="$t('live_detail.refresh')" :disabled="loading" @click="load"><van-icon name="replay" /></button></template>
+  <router-view v-if="reviewOpen" :strategy-id="strategyId" :strategy-name="strategy?.strategy_name || strategy?.name"
+    :trade="reviewTrade" @back="closeReview" />
+  <div v-show="!reviewOpen" class="page running-detail-page">
+    <van-nav-bar safe-area-inset-top :title="$t('live_detail.title')" left-arrow @click-left="$router.back()">
+      <template #right>
+        <button v-if="strategy" type="button" class="review-link" @click="openReview()">
+          <van-icon name="chat-o" />{{ $t('live_detail.tabReview') }}
+        </button>
+        <button type="button" class="nav-action" :aria-label="$t('live_detail.refresh')" :disabled="loading" @click="load"><van-icon name="replay" /></button>
+      </template>
     </van-nav-bar>
-    <van-loading v-if="loading && !strategy" class="loading" vertical>{{ $t('common.loading') }}</van-loading>
-    <template v-else-if="strategy">
-      <section class="hero-card">
-        <div class="hero-title-row"><div class="hero-copy"><h1>{{ strategy.strategy_name || strategy.name }}</h1><div class="hero-tags"><span>{{ strategySymbol }}</span><span :class="['status-pill', statusTone]">{{ statusText }}</span><span class="mode-pill">{{ executionModeText }}</span><span v-if="exchangeName" class="exchange-pill">{{ exchangeName }}</span></div></div></div>
-        <div class="hero-time"><span>{{ $t('live_detail.startedAt') }} · {{ time(runtimeHealth.started_at || strategy.started_at || strategy.created_at) || '-' }}</span><span>{{ $t('live_detail.heartbeat') }} · {{ time(lastActivity) || '-' }}</span></div>
-        <div class="runtime-strip"><div><span>{{ $t('live_detail.runtimeHealth') }}</span><strong :class="healthTone">{{ healthText }}</strong></div><div><span>{{ $t('live_detail.latency') }}</span><strong>{{ runtimeLatency }} ms</strong></div><div><span>{{ pendingLabel }}</span><strong>{{ pendingCount }}</strong></div></div>
-        <div class="control-bar">
-          <van-button v-if="isStopping" disabled loading :loading-text="$t('trading.stopping')" />
-          <template v-else-if="isRunning"><van-button plain :loading="actionLoading" @click="confirmStop(false)">{{ $t('live_detail.pauseOnly') }}</van-button><van-button plain type="danger" :loading="actionLoading" @click="confirmStop(true)">{{ $t('live_detail.stopAndClose') }}</van-button></template>
-          <template v-else><van-button v-if="hasRetainedLivePosition" plain type="danger" :loading="actionLoading" @click="confirmCloseRetained">{{ $t('live_detail.closeRetainedPosition') }}</van-button><van-button v-if="hasRetainedVirtualPosition" plain type="danger" :loading="actionLoading" @click="confirmStop(true)">{{ $t('live_detail.settleVirtual') }}</van-button><van-button type="primary" :loading="actionLoading" :disabled="!exposureReady" @click="start">{{ $t('live_detail.start') }}</van-button><van-button plain @click="edit">{{ $t('live_detail.edit') }}</van-button><van-button plain type="danger" :disabled="hasOpenExposure || !exposureReady" @click="remove">{{ $t('live_detail.delete') }}</van-button></template>
-        </div>
-      </section>
+    <div ref="detailScroll" class="detail-scroll">
+      <van-loading v-if="loading && !strategy" class="loading" vertical>{{ $t('common.loading') }}</van-loading>
+      <template v-else-if="strategy">
+        <header class="strategy-identity">
+          <h1>{{ strategy.strategy_name || strategy.name }}</h1>
+          <div class="hero-tags">
+            <strong>{{ strategySymbol }}</strong>
+            <span :class="['status-pill', statusTone]">{{ statusText }}</span>
+            <span>{{ executionModeText }}</span>
+            <span v-if="exchangeName" class="exchange-pill">{{ exchangeName }}</span>
+          </div>
+        </header>
 
-      <button v-if="runtimeErrorText" type="button" class="risk-card" @click="activeTab = 'logs'"><van-icon name="warning-o" /><span><strong>{{ $t('trading.strategy_run_error') }}</strong><small>{{ runtimeErrorText }}</small></span><van-icon name="arrow" /></button>
-      <button v-else-if="hasOwnershipDrift" type="button" class="risk-card" @click="openOwnershipRepair"><van-icon name="warning-o" /><span><strong>{{ $t('trading.position_ownership_drift_title') }}</strong><small>{{ $t('trading.position_ownership_drift_desc') }}</small></span><van-icon name="arrow" /></button>
-      <button v-else-if="hasUnmanagedPosition" type="button" class="risk-card" @click="activeTab = 'overview'"><van-icon name="warning-o" /><span><strong>{{ $t('trading.stopped_with_positions', { count: positions.length }) }}</strong><small>{{ $t('trading.stopped_with_positions_desc') }}</small></span><van-icon name="arrow" /></button>
+        <button v-if="runtimeErrorText" type="button" class="risk-card" @click="activeTab = 'logs'"><van-icon name="warning-o" /><span><strong>{{ $t('trading.strategy_run_error') }}</strong><small>{{ runtimeErrorText }}</small></span><van-icon name="arrow" /></button>
+        <button v-else-if="hasOwnershipDrift" type="button" class="risk-card" @click="openOwnershipRepair"><van-icon name="warning-o" /><span><strong>{{ $t('trading.position_ownership_drift_title') }}</strong><small>{{ $t('trading.position_ownership_drift_desc') }}</small></span><van-icon name="arrow" /></button>
+        <button v-else-if="hasUnmanagedPosition" type="button" class="risk-card" @click="activeTab = 'overview'"><van-icon name="warning-o" /><span><strong>{{ $t('trading.stopped_with_positions', { count: positions.length }) }}</strong><small>{{ $t('trading.stopped_with_positions_desc') }}</small></span><van-icon name="arrow" /></button>
 
-      <section class="metric-section"><header><h2>{{ $t('live_detail.financialOverview') }}</h2><span>{{ financialContext }}</span></header><div class="metric-grid">
-        <article><span>{{ $t('live_detail.strategyCapital') }}</span><strong>{{ money(performanceSummary.capital) }}</strong><small>{{ financialSuffix }}</small></article>
-        <article class="primary-metric"><span>{{ $t('live_detail.currentEquity') }}</span><strong>{{ money(performanceSummary.latestEquity) }}</strong><small>{{ financialSuffix }}</small></article>
-        <article><span>{{ $t('live_detail.cumulativeNetPnl') }}</span><strong :class="pnlClass(performanceSummary.netPnl)">{{ signedMoney(performanceSummary.netPnl) }}</strong><small>{{ financialSuffix }}</small></article>
-        <article><span>{{ $t('live_detail.currentExposure') }}</span><strong>{{ money(performanceSummary.grossExposure) }}</strong><small>{{ financialSuffix }}</small></article>
-        <article><span>{{ $t('live_detail.leverage') }}</span><strong>{{ leverage }}×</strong><small>{{ marketTypeText }}</small></article>
-      </div></section>
+        <van-button v-if="detailFailed || runtimeCheckFailed" class="partial-failure" block plain @click="load">{{ $t('audit.loadFailed') }}</van-button>
 
-      <section class="metric-section"><header><h2>{{ $t('live_detail.performanceOverview') }}</h2><span>{{ $t('live_detail.realtimeData') }}</span></header><div class="metric-grid">
-        <article><span>{{ $t('live_detail.todayPnl') }}</span><strong :class="pnlClass(todayPnl)">{{ signedMoney(todayPnl) }}</strong></article>
-        <article><span>{{ $t('live_detail.totalReturn') }}</span><strong :class="pnlClass(performanceSummary.totalReturnPct)">{{ signedPercent(performanceSummary.totalReturnPct) }}</strong></article>
-        <article><span>{{ $t('live_detail.maxDrawdown') }}</span><strong class="warning-value">{{ percent(Math.abs(performanceSummary.maxDrawdownPct)) }}</strong></article>
-        <article>
-          <span>{{ $t('live_detail.winRate') }}</span>
-          <strong>{{ performanceSummary.completedTrades > 0 ? percent(performanceSummary.winRate) : '—' }}</strong>
-          <small v-if="performanceSummary.completedTrades > 0">{{ $t('live_detail.winRateSample', { wins: performanceSummary.wins, total: performanceSummary.completedTrades }) }}</small>
-        </article>
-        <article><span>{{ $t('live_detail.completedTrades') }}</span><strong>{{ performanceSummary.completedTrades ?? '—' }}</strong></article>
-      </div></section>
+        <van-tabs v-model:active="activeTab" swipe-threshold="4" @change="revealTabStart">
+          <van-tab v-if="isGridStrategy" :title="$t(isLiveStrategy ? 'live_detail.tabGridOrders' : 'live_detail.tabVirtualOrders')" name="grid-orders">
+            <section class="tab-panel grid-orders-panel">
+              <div class="section-title-row"><div><h3>{{ $t(isLiveStrategy ? 'live_detail.tabGridOrders' : 'live_detail.tabVirtualOrders') }}</h3><p>{{ $t(isLiveStrategy ? 'trading.grid_orders_hint' : 'gridAudit.virtualHint') }}</p></div><van-button size="small" plain :loading="gridOrdersLoading" @click="loadGridOrders(true)">{{ $t(isLiveStrategy ? 'trading.grid_orders_sync' : 'live_detail.refresh') }}</van-button></div>
+              <p v-if="gridOrdersFailed" class="inline-warning" role="status">{{ $t('gridAudit.loadFailed') }}</p>
+              <p v-else-if="gridOrderSummary.sync_pending" class="grid-audit-info" role="status">{{ $t('gridAudit.queued') }}</p>
+              <p v-else-if="isLiveStrategy && gridOrderSummary.sync_ok === false" class="inline-warning" role="status">{{ gridAuditWarning }}</p>
+              <div class="mini-kpis"><div><span>{{ $t('gridAudit.total') }}</span><strong>{{ gridOrderSummary.total ?? gridOrders.length }}</strong></div><template v-if="isLiveStrategy"><div><span>{{ $t('trading.grid_orders_verified') }}</span><strong>{{ gridOrderSummary.verified_exchange_orders || 0 }}</strong></div><div :class="{ loss: Number(gridOrderSummary.unverified_orders || 0) > 0 }"><span>{{ $t('trading.grid_orders_unverified') }}</span><strong>{{ gridOrderSummary.unverified_orders || 0 }}</strong></div></template></div>
+              <p v-if="isLiveStrategy" class="grid-audit-time">{{ $t('gridAudit.lastChecked') }} · {{ time(gridOrderSummary.last_reconciled_at) || '—' }}</p>
+              <div v-if="gridOrders.length" class="record-list">
+                <article v-for="order in gridOrders" :key="order.id" class="record-card">
+                  <div class="record-head"><strong>#{{ order.cell_index }} · {{ order.purpose_label || order.purpose }}</strong></div>
+                  <dl>
+                    <div><dt>{{ $t('gridAudit.localStatus') }}</dt><dd>{{ gridStatusLabel(order.status) }}</dd></div>
+                    <div v-if="isLiveStrategy"><dt>{{ $t('gridAudit.exchangeStatus') }}</dt><dd>{{ gridStatusLabel(order.exchange_status) }}</dd></div>
+                    <div><dt>{{ $t('trading.grid_orders_side') }}</dt><dd>{{ order.side }}</dd></div><div><dt>{{ $t('trading.grid_orders_price') }}</dt><dd>{{ number(order.price) }}</dd></div>
+                    <div><dt>{{ $t('trading.grid_orders_quantity') }}</dt><dd>{{ number(order.quantity) }}</dd></div>
+                    <div><dt>{{ $t(isLiveStrategy ? 'gridAudit.exchangeFilled' : 'gridAudit.virtualFilled') }}</dt><dd>{{ number(isLiveStrategy ? order.exchange_filled_quantity : order.filled_quantity) }}</dd></div>
+                    <div class="grid-order-id"><dt>{{ $t(isLiveStrategy ? 'live_detail.executionId' : 'gridAudit.virtualId') }}</dt><dd class="mono">{{ order.exchange_order_id || '-' }}</dd></div>
+                  </dl>
+                  <p v-if="isLiveStrategy && order.reconciliation_pending" class="inline-warning">{{ $t('gridAudit.reconciliationPending') }}</p>
+                  <time>{{ time(order.updated_at) }}</time>
+                </article>
+              </div>
+              <van-loading v-else-if="gridOrdersLoading" class="section-loading" vertical>{{ $t('common.loading') }}</van-loading>
+              <van-empty v-else-if="!gridOrdersFailed" :description="$t(isLiveStrategy ? 'trading.grid_orders_empty' : 'gridAudit.virtualEmpty')" />
+            </section>
+          </van-tab>
 
-      <van-button v-if="detailFailed || runtimeCheckFailed" class="partial-failure" block plain @click="load">{{ $t('audit.loadFailed') }}</van-button>
-
-      <van-tabs ref="detailTabs" v-model:active="activeTab" sticky :offset-top="46" swipe-threshold="4" @change="revealTabStart">
-        <van-tab v-if="isGridStrategy" :title="$t(isLiveStrategy ? 'live_detail.tabGridOrders' : 'live_detail.tabVirtualOrders')" name="grid-orders">
-          <section class="tab-panel grid-orders-panel">
-            <div class="section-title-row"><div><h3>{{ $t(isLiveStrategy ? 'live_detail.tabGridOrders' : 'live_detail.tabVirtualOrders') }}</h3><p>{{ $t(isLiveStrategy ? 'trading.grid_orders_hint' : 'gridAudit.virtualHint') }}</p></div><van-button size="small" plain :loading="gridOrdersLoading" @click="loadGridOrders(true)">{{ $t(isLiveStrategy ? 'trading.grid_orders_sync' : 'live_detail.refresh') }}</van-button></div>
-            <p v-if="gridOrdersFailed" class="inline-warning" role="status">{{ $t('gridAudit.loadFailed') }}</p>
-            <p v-else-if="gridOrderSummary.sync_pending" class="grid-audit-info" role="status">{{ $t('gridAudit.queued') }}</p>
-            <p v-else-if="isLiveStrategy && gridOrderSummary.sync_ok === false" class="inline-warning" role="status">{{ gridAuditWarning }}</p>
-            <div class="mini-kpis"><div><span>{{ $t('gridAudit.total') }}</span><strong>{{ gridOrderSummary.total ?? gridOrders.length }}</strong></div><template v-if="isLiveStrategy"><div><span>{{ $t('trading.grid_orders_verified') }}</span><strong>{{ gridOrderSummary.verified_exchange_orders || 0 }}</strong></div><div :class="{ loss: Number(gridOrderSummary.unverified_orders || 0) > 0 }"><span>{{ $t('trading.grid_orders_unverified') }}</span><strong>{{ gridOrderSummary.unverified_orders || 0 }}</strong></div></template></div>
-            <p v-if="isLiveStrategy" class="grid-audit-time">{{ $t('gridAudit.lastChecked') }} · {{ time(gridOrderSummary.last_reconciled_at) || '—' }}</p>
-            <div v-if="gridOrders.length" class="record-list">
-              <article v-for="order in gridOrders" :key="order.id" class="record-card">
-                <div class="record-head"><strong>#{{ order.cell_index }} · {{ order.purpose_label || order.purpose }}</strong></div>
-                <dl>
-                  <div><dt>{{ $t('gridAudit.localStatus') }}</dt><dd>{{ gridStatusLabel(order.status) }}</dd></div>
-                  <div v-if="isLiveStrategy"><dt>{{ $t('gridAudit.exchangeStatus') }}</dt><dd>{{ gridStatusLabel(order.exchange_status) }}</dd></div>
-                  <div><dt>{{ $t('trading.grid_orders_side') }}</dt><dd>{{ order.side }}</dd></div><div><dt>{{ $t('trading.grid_orders_price') }}</dt><dd>{{ number(order.price) }}</dd></div>
-                  <div><dt>{{ $t('trading.grid_orders_quantity') }}</dt><dd>{{ number(order.quantity) }}</dd></div>
-                  <div><dt>{{ $t(isLiveStrategy ? 'gridAudit.exchangeFilled' : 'gridAudit.virtualFilled') }}</dt><dd>{{ number(isLiveStrategy ? order.exchange_filled_quantity : order.filled_quantity) }}</dd></div>
-                  <div class="grid-order-id"><dt>{{ $t(isLiveStrategy ? 'live_detail.executionId' : 'gridAudit.virtualId') }}</dt><dd class="mono">{{ order.exchange_order_id || '-' }}</dd></div>
-                </dl>
-                <p v-if="isLiveStrategy && order.reconciliation_pending" class="inline-warning">{{ $t('gridAudit.reconciliationPending') }}</p>
-                <time>{{ time(order.updated_at) }}</time>
+          <van-tab :title="$t('live_detail.tabOverview')" name="overview">
+            <section class="tab-panel stacked-panels">
+              <section class="runtime-section">
+                <details class="runtime-info">
+                  <summary>
+                    <span>{{ $t('live_detail.runtimeHealth') }} <strong :class="healthTone">{{ healthText }}</strong></span>
+                    <span>{{ $t('live_detail.latency') }} <strong>{{ runtimeLatency }} ms</strong></span>
+                    <span>{{ pendingLabel }} <strong>{{ pendingCount }}</strong></span>
+                    <van-icon name="arrow-down" />
+                  </summary>
+                  <div class="hero-time">
+                    <span v-if="strategy.created_at || strategy.createdAt">{{ $t('v2.live.createdAt') }} <time>{{ time(strategy.created_at || strategy.createdAt) }}</time></span>
+                    <span>{{ $t('live_detail.startedAt') }} <time>{{ time(runtimeHealth.started_at || strategy.started_at) || '—' }}</time></span>
+                    <span>{{ $t('live_detail.heartbeat') }} <time>{{ time(lastActivity) || '—' }}</time></span>
+                  </div>
+                </details>
+                <div class="control-bar">
+                  <van-button v-if="isStopping" disabled loading :loading-text="$t('trading.stopping')" />
+                  <template v-else-if="isRunning"><van-button plain :loading="actionLoading" @click="confirmStop(false)">{{ $t('live_detail.pauseOnly') }}</van-button><van-button plain type="danger" :loading="actionLoading" @click="confirmStop(true)">{{ $t('live_detail.stopAndClose') }}</van-button></template>
+                  <template v-else><van-button v-if="hasRetainedLivePosition" plain type="danger" :loading="actionLoading" @click="confirmCloseRetained">{{ $t('live_detail.closeRetainedPosition') }}</van-button><van-button v-if="hasRetainedVirtualPosition" plain type="danger" :loading="actionLoading" @click="confirmStop(true)">{{ $t('live_detail.settleVirtual') }}</van-button><van-button type="primary" :loading="actionLoading" :disabled="!exposureReady" @click="start">{{ $t('live_detail.start') }}</van-button><van-button plain @click="edit">{{ $t('live_detail.edit') }}</van-button><van-button plain type="danger" :disabled="hasOpenExposure || !exposureReady" @click="remove">{{ $t('live_detail.delete') }}</van-button></template>
+                </div>
+              </section>
+              <section class="metric-section">
+                <header>
+                  <h2>{{ $t('live_detail.financialOverview') }} <small>{{ financialSuffix }}</small></h2>
+                  <span>{{ financialContext }}</span>
+                </header>
+                <div class="metric-grid">
+                  <article><span>{{ $t('live_detail.currentEquity') }}</span><strong>{{ money(performanceSummary.latestEquity) }}</strong></article>
+                  <article><span>{{ $t('live_detail.cumulativeNetPnl') }}</span><strong :class="pnlClass(performanceSummary.netPnl)">{{ signedMoney(performanceSummary.netPnl) }}</strong></article>
+                  <article><span>{{ $t('live_detail.strategyCapital') }}</span><strong>{{ money(performanceSummary.capital) }}</strong></article>
+                  <article><span>{{ $t('live_detail.currentExposure') }}</span><strong>{{ money(performanceSummary.grossExposure) }}</strong></article>
+                  <article><span>{{ $t('live_detail.leverage') }}</span><strong>{{ leverage }}× <small>{{ marketTypeText }}</small></strong></article>
+                  <article><span>{{ $t('live_detail.todayPnl') }}</span><strong :class="pnlClass(todayPnl)">{{ signedMoney(todayPnl) }}</strong></article>
+                  <article><span>{{ $t('live_detail.totalReturn') }}</span><strong :class="pnlClass(performanceSummary.totalReturnPct)">{{ signedPercent(performanceSummary.totalReturnPct) }}</strong></article>
+                  <article><span>{{ $t('live_detail.maxDrawdown') }}</span><strong class="warning-value">{{ percent(Math.abs(performanceSummary.maxDrawdownPct)) }}</strong></article>
+                </div>
+                <div class="win-summary">
+                  <span>{{ $t('live_detail.winRate') }} <strong>{{ performanceSummary.completedTrades > 0 ? percent(performanceSummary.winRate) : '—' }}</strong></span>
+                  <span v-if="performanceSummary.completedTrades > 0">{{ $t('live_detail.winRateSample', { wins: performanceSummary.wins, total: performanceSummary.completedTrades }) }}</span>
+                  <span v-else>{{ $t('live_detail.completedTrades') }} {{ performanceSummary.completedTrades ?? '—' }}</span>
+                </div>
+              </section>
+              <article class="content-card">
+                <div class="section-title-row compact">
+                  <h3>{{ $t('live_detail.currentPositions') }} <small>{{ positions.length }}</small></h3>
+                  <button v-if="isLiveStrategy" type="button" :class="['ownership-entry', { danger: hasOwnershipDrift || ownershipFailed }]" @click="openOwnershipRepair">
+                    {{ $t('trading.position_ownership_title') }}
+                    <van-icon v-if="hasOwnershipDrift || ownershipFailed" name="warning-o" />
+                    <van-icon name="arrow" />
+                  </button>
+                </div>
+                <div v-if="positions.length" class="record-list">
+                  <article v-for="(item, index) in positions" :key="item.id || item.symbol || index" class="record-card">
+                    <div class="record-head">
+                      <div class="record-instrument">
+                        <strong>{{ item.symbol || strategySymbol }}</strong>
+                        <small v-if="item.symbol_name" class="record-company">{{ item.symbol_name }}</small>
+                      </div>
+                      <span>{{ sideText(item.side) }} · {{ positionLeverage(item) }}×</span>
+                    </div>
+                    <dl>
+                      <div><dt>{{ $t('live_detail.quantity') }}</dt><dd>{{ number(item.quantity) }}</dd></div>
+                      <div><dt>{{ $t('live_detail.positionCostValue') }}</dt><dd>{{ money(positionCost(item)) }} / {{ money(positionValue(item)) }}</dd></div>
+                      <div><dt>{{ $t('live_detail.averageCurrentPrice') }}</dt><dd>{{ number(item.entry_price) }} / {{ number(item.current_price) }}</dd></div>
+                      <div><dt>{{ $t('live_detail.unrealizedRoi') }}</dt><dd :class="pnlClass(item.unrealized_pnl)">{{ signedMoney(item.unrealized_pnl) }} / {{ signedPercent(positionRoi(item)) }}</dd></div>
+                    </dl>
+                  </article>
+                </div>
+                <p v-else class="empty-line">{{ $t('trading.no_positions') }}</p>
               </article>
-            </div>
-            <van-loading v-else-if="gridOrdersLoading" class="section-loading" vertical>{{ $t('common.loading') }}</van-loading>
-            <van-empty v-else-if="!gridOrdersFailed" :description="$t(isLiveStrategy ? 'trading.grid_orders_empty' : 'gridAudit.virtualEmpty')" />
-          </section>
-        </van-tab>
-
-        <van-tab :title="$t('live_detail.tabOverview')" name="overview">
-          <section class="tab-panel stacked-panels">
-            <article class="content-card"><div class="section-title-row compact"><h3>{{ $t('live_detail.currentPositions') }}</h3><span>{{ $t('live_detail.positionCount', { count: positions.length }) }}</span></div>
-              <button v-if="isLiveStrategy" type="button" :class="['ownership-entry', { danger: hasOwnershipDrift }]" @click="openOwnershipRepair"><span><strong>{{ $t('trading.position_ownership_title') }}</strong><small>{{ hasOwnershipDrift ? $t('trading.position_ownership_drift_desc') : $t('trading.position_ownership_summary') }}</small></span><em :class="{ danger: hasOwnershipDrift }">{{ $t(hasOwnershipDrift ? 'trading.position_ownership_blocked' : 'trading.position_ownership_normal') }}</em><van-icon name="arrow" /></button>
-              <div v-if="positions.length" class="record-list"><article v-for="(item, index) in positions" :key="item.id || item.symbol || index" class="record-card"><div class="record-head"><div class="record-instrument"><strong>{{ item.symbol || strategySymbol }}</strong><small v-if="item.symbol_name" class="record-company">{{ item.symbol_name }}</small></div><span>{{ sideText(item.side) }} · {{ positionLeverage(item) }}×</span></div><dl><div><dt>{{ $t('live_detail.quantity') }}</dt><dd>{{ number(item.quantity) }}</dd></div><div><dt>{{ $t('live_detail.positionCostValue') }}</dt><dd>{{ money(positionCost(item)) }} / {{ money(positionValue(item)) }}</dd></div><div><dt>{{ $t('live_detail.averageCurrentPrice') }}</dt><dd>{{ number(item.entry_price) }} / {{ number(item.current_price) }}</dd></div><div><dt>{{ $t('live_detail.unrealizedRoi') }}</dt><dd :class="pnlClass(item.unrealized_pnl)">{{ signedMoney(item.unrealized_pnl) }} / {{ signedPercent(positionRoi(item)) }}</dd></div></dl></article></div><van-empty v-else :description="$t('trading.no_positions')" />
-            </article>
-            <article class="content-card equity-card"><div class="section-title-row compact"><h3>{{ $t('live_detail.equityCurve') }}</h3><span>{{ $t('live_detail.realtimeData') }}</span></div><div v-if="equityPoints.length >= 2" class="equity-chart"><div class="chart-value-row"><strong>{{ money(performanceSummary.latestEquity) }} {{ currency }}</strong><span :class="pnlClass(performanceSummary.netPnl)">{{ signedMoney(performanceSummary.netPnl) }}</span></div><svg viewBox="0 0 320 132" preserveAspectRatio="none" role="img" :aria-label="$t('live_detail.equityCurve')"><line v-for="y in [18, 50, 82, 114]" :key="y" x1="0" :y1="y" x2="320" :y2="y" class="chart-grid-line" /><polygon :points="equityAreaPoints" class="equity-area" /><polyline :points="equityPolyline" class="equity-line" /></svg><div class="chart-axis"><span>{{ curveStartLabel }}</span><span>{{ curveEndLabel }}</span></div></div><van-empty v-else :description="$t('live_detail.noEquity')" /></article>
-          </section>
-        </van-tab>
-
-        <van-tab :title="$t('live_detail.tabTrades')" name="trades"><section class="tab-panel">
-          <article class="content-card">
-            <div class="section-title-row"><div><h3>{{ $t('live_detail.tradeSettlement') }}</h3><p>{{ $t('live_detail.settlementHint') }}</p></div><span>{{ $t('live_detail.recordCount', { count: trades.length }) }}</span></div>
-            <div class="settlement-grid"><article v-for="item in settlementItems" :key="item.key"><span>{{ item.label }}</span><strong :class="item.tone">{{ item.value }}</strong><small v-if="item.hint">{{ item.hint }}</small></article></div>
-            <div v-if="Number(costSummary.pnl_pending_count || 0)" class="inline-warning"><van-icon name="warning-o" />{{ $t('live_detail.settlementPending', { count: costSummary.pnl_pending_count }) }}</div>
-          </article>
-          <div v-if="trades.length" class="record-list trade-list"><article v-for="(item, index) in pagedTrades" :key="item.id || index" class="record-card"><div class="record-head"><div><strong>{{ tradeTypeText(item) }}</strong><small v-if="!isAccountAdjustment(item)">{{ item.symbol || strategySymbol }}</small><small v-if="!isAccountAdjustment(item) && item.symbol_name" class="record-company">{{ item.symbol_name }}</small></div><time>{{ time(item.created_at) }}</time></div><template v-if="isAccountAdjustment(item)"><p class="account-adjustment-hint">{{ $t('live_detail.accountAdjustmentHint') }}</p><dl><div><dt>{{ $t('live_detail.accountAdjustment') }}</dt><dd>{{ signedMoney(tradePnl(item)) }}</dd></div></dl></template><dl v-else><div><dt>{{ $t('live_detail.referencePrice') }}</dt><dd>{{ number(item.reference_price) }}</dd></div><div><dt>{{ $t('live_detail.executionPrice') }}</dt><dd>{{ number(item.trade_price ?? item.price) }}</dd></div><div><dt>{{ $t('live_detail.deviation') }}</dt><dd>{{ signedPercent(item.price_deviation_pct) }}</dd></div><div><dt>{{ $t('live_detail.quantity') }}</dt><dd>{{ number(item.quantity ?? item.amount) }}</dd></div><div><dt>{{ $t('live_detail.amount') }}</dt><dd>{{ money(item.value) }}</dd></div><div><dt>{{ $t('live_detail.exchangePnl') }}</dt><dd :class="pnlClass(exchangePnl(item))">{{ signedMoney(exchangePnl(item)) }}</dd></div><div><dt>{{ $t('live_detail.systemPnl') }}</dt><dd :class="pnlClass(tradePnl(item))">{{ signedMoney(tradePnl(item)) }}</dd></div><div><dt>{{ $t('live_detail.commission') }}</dt><dd>{{ tradeFeeText(item) }}</dd></div><div v-if="tradeReasonText(item)" class="trade-reason"><dt>{{ $t('live_detail.exitReason') }}</dt><dd>{{ tradeReasonText(item) }}</dd></div></dl><div v-if="item.exchange_order_id" class="record-foot"><span>{{ $t('live_detail.executionId') }}</span><code>{{ item.exchange_order_id }}</code></div>
-            <details v-if="item.children && item.children.length > 1" class="fill-details">
-              <summary>{{ $t('live_detail.fillCount', { count: item.children.length }) }}</summary>
-              <article v-for="fill in item.children" :key="fill.id" class="fill-record">
-                <div class="record-head"><strong>{{ $t('live_detail.partialFill') }}</strong><time>{{ time(fill.created_at) }}</time></div>
-                <dl>
-                  <div><dt>{{ $t('live_detail.quantity') }}</dt><dd>{{ number(fill.quantity) }}</dd></div>
-                  <div><dt>{{ $t('live_detail.executionPrice') }}</dt><dd>{{ number(fill.trade_price) }}</dd></div>
-                  <div><dt>{{ $t('live_detail.amount') }}</dt><dd>{{ money(fill.value) }}</dd></div>
-                  <div><dt>{{ $t('live_detail.commission') }}</dt><dd>{{ tradeFeeText(fill) }}</dd></div>
-                  <div><dt>{{ $t('live_detail.systemPnl') }}</dt><dd :class="pnlClass(tradePnl(fill))">{{ signedMoney(tradePnl(fill)) }}</dd></div>
-                </dl>
+              <article class="content-card equity-card">
+                <div class="section-title-row compact">
+                  <h3>{{ $t('live_detail.equityCurve') }}</h3>
+                  <strong v-if="equityPoints.length >= 2">{{ money(performanceSummary.latestEquity) }} {{ currency }}</strong>
+                </div>
+                <div v-if="equityPoints.length >= 2" class="equity-chart">
+                  <svg viewBox="0 0 320 132" preserveAspectRatio="none" role="img" :aria-label="$t('live_detail.equityCurve')">
+                    <line v-for="y in [18, 50, 82, 114]" :key="y" x1="0" :y1="y" x2="320" :y2="y" class="chart-grid-line" />
+                    <polygon :points="equityAreaPoints" class="equity-area" />
+                    <polyline :points="equityPolyline" class="equity-line" />
+                  </svg>
+                  <div class="chart-axis"><span>{{ curveStartLabel }}</span><span>{{ curveEndLabel }}</span></div>
+                </div>
+                <p v-else class="empty-line">{{ $t('live_detail.noEquity') }}</p>
               </article>
-            </details>
-          </article></div><van-empty v-else :description="$t('trading.no_trades')" />
-          <AppPagination v-if="tradePageCount > 1" v-model="tradePage" class="record-pagination" @change="revealTabStart" :total-items="trades.length" :items-per-page="pageSize" :show-page-size="3" force-ellipses />
-        </section></van-tab>
+            </section>
+          </van-tab>
 
-        <van-tab v-if="aiDecisionEnabled" :title="$t('live_detail.tabAiDecisions')" name="ai-decisions"><section class="tab-panel"><div v-if="aiDecisions.length" class="record-list"><article v-for="(item, index) in aiDecisions" :key="item.decision_uid || index" class="record-card decision-card"><div class="record-head"><div><span :class="['decision-pill', decisionTone(item)]">{{ decisionText(item) }}</span><strong>{{ tradeActionLabel(item.action) }} · {{ item.symbol || strategySymbol }}</strong></div><time>{{ time(item.created_at) }}</time></div><div class="decision-meta"><span>{{ $t('live_detail.provider') }} · {{ item.provider || '-' }}</span><span v-if="item.model">{{ $t('live_detail.model') }} · {{ item.model }}</span><span>{{ $t('live_detail.confidence') }} · {{ percent(Number(item.confidence || 0) * 100) }}</span><span>{{ Number(item.latency_ms || 0) }} ms</span></div><p>{{ item.reason || '-' }}</p></article></div><van-empty v-else :description="$t('live_detail.noAiDecisions')" /></section></van-tab>
+          <van-tab :title="$t('live_detail.tabTrades')" name="trades">
+            <section class="tab-panel">
+              <details class="settlement">
+                <summary>
+                  <span class="section-title-row">
+                    <strong>{{ $t('live_detail.tradeSettlement') }} · {{ currency }}</strong>
+                    <span>{{ $t('live_detail.recordCount', { count: trades.length }) }} <van-icon name="arrow-down" /></span>
+                  </span>
+                  <span class="settlement-totals">
+                    <span v-for="item in settlementTotals" :key="item.key">{{ item.label }}<strong :class="item.tone">{{ item.value }}</strong></span>
+                  </span>
+                </summary>
+                <p>{{ $t('live_detail.settlementHint') }}</p>
+                <dl class="settlement-grid">
+                  <div v-for="item in settlementBreakdown" :key="item.key">
+                    <dt>{{ item.label }}</dt><dd :class="item.tone">{{ item.value }}</dd>
+                    <small v-if="item.hint">{{ item.hint }}</small>
+                  </div>
+                </dl>
+              </details>
+              <div v-if="Number(costSummary.pnl_pending_count || 0)" class="inline-warning"><van-icon name="warning-o" />{{ $t('live_detail.settlementPending', { count: costSummary.pnl_pending_count }) }}</div>
+              <div v-if="trades.length" class="trade-list">
+                <details v-for="(item, index) in pagedTrades" :key="item.id || item.exchange_order_id || `${tradePage}:${index}`" class="record-card trade-row">
+                  <summary>
+                    <span class="trade-head">
+                      <strong>{{ tradeTypeText(item) }} <span v-if="!isAccountAdjustment(item)">{{ item.symbol || strategySymbol }}</span></strong>
+                      <time>{{ time(item.created_at) }}</time>
+                      <van-icon name="arrow-down" />
+                    </span>
+                    <span v-if="isAccountAdjustment(item)" class="adjustment-value">{{ $t('live_detail.accountAdjustment') }} {{ signedMoney(tradePnl(item)) }}</span>
+                    <span v-else class="trade-values">
+                      <span>{{ $t('live_detail.executionPrice') }}<b>{{ number(item.trade_price ?? item.price) }}</b></span>
+                      <span>{{ $t('live_detail.quantity') }}<b>{{ number(item.quantity ?? item.amount) }}</b></span>
+                      <span>{{ $t('live_detail.systemPnl') }}<b :class="pnlClass(tradePnl(item))">{{ signedMoney(tradePnl(item)) }}</b></span>
+                    </span>
+                  </summary>
+                  <p v-if="isAccountAdjustment(item)" class="account-adjustment-hint">{{ $t('live_detail.accountAdjustmentHint') }}</p>
+                  <template v-else>
+                    <small v-if="item.symbol_name" class="record-company">{{ item.symbol_name }}</small>
+                    <dl>
+                      <div><dt>{{ $t('live_detail.referencePrice') }}</dt><dd>{{ number(item.reference_price) }}</dd></div>
+                      <div><dt>{{ $t('live_detail.deviation') }}</dt><dd>{{ signedPercent(item.price_deviation_pct) }}</dd></div>
+                      <div><dt>{{ $t('live_detail.amount') }}</dt><dd>{{ money(item.value) }}</dd></div>
+                      <div><dt>{{ $t('live_detail.exchangePnl') }}</dt><dd :class="pnlClass(exchangePnl(item))">{{ signedMoney(exchangePnl(item)) }}</dd></div>
+                      <div><dt>{{ $t('live_detail.commission') }}</dt><dd>{{ tradeFeeText(item) }}</dd></div>
+                      <div v-if="tradeReasonText(item)"><dt>{{ $t('live_detail.exitReason') }}</dt><dd>{{ tradeReasonText(item) }}</dd></div>
+                    </dl>
+                  </template>
+                  <div v-if="item.exchange_order_id" class="record-foot"><span>{{ $t('live_detail.executionId') }}</span><code>{{ item.exchange_order_id }}</code></div>
+                  <details v-if="item.children && item.children.length > 1" class="fill-details">
+                    <summary>{{ $t('live_detail.fillCount', { count: item.children.length }) }} <van-icon name="arrow-down" /></summary>
+                    <article v-for="fill in item.children" :key="fill.id" class="fill-record">
+                      <div class="record-head"><strong>{{ $t('live_detail.partialFill') }}</strong><time>{{ time(fill.created_at) }}</time></div>
+                      <dl>
+                        <div><dt>{{ $t('live_detail.quantity') }}</dt><dd>{{ number(fill.quantity) }}</dd></div>
+                        <div><dt>{{ $t('live_detail.executionPrice') }}</dt><dd>{{ number(fill.trade_price) }}</dd></div>
+                        <div><dt>{{ $t('live_detail.amount') }}</dt><dd>{{ money(fill.value) }}</dd></div>
+                        <div><dt>{{ $t('live_detail.commission') }}</dt><dd>{{ tradeFeeText(fill) }}</dd></div>
+                        <div><dt>{{ $t('live_detail.systemPnl') }}</dt><dd :class="pnlClass(tradePnl(fill))">{{ signedMoney(tradePnl(fill)) }}</dd></div>
+                      </dl>
+                    </article>
+                  </details>
+                  <button v-if="!isAccountAdjustment(item)" type="button" class="review-link" @click="openReview(item)">
+                    <van-icon name="chat-o" />{{ $t('live_detail.reviewTrade') }}
+                  </button>
+                </details>
+              </div>
+              <van-empty v-else :description="$t('trading.no_trades')" />
+              <AppPagination v-if="tradePageCount > 1" v-model="tradePage" class="record-pagination" @change="revealTabStart" :total-items="trades.length" :items-per-page="pageSize" :show-page-size="3" force-ellipses />
+            </section>
+          </van-tab>
 
-        <van-tab :title="$t('live_detail.tabReview')" name="review">
-          <StrategyReviewAssistant :key="strategyId" :strategy-id="strategyId" :strategy-name="strategy.strategy_name || strategy.name" />
-        </van-tab>
+          <van-tab v-if="aiDecisionEnabled" :title="$t('live_detail.tabAiDecisions')" name="ai-decisions"><section class="tab-panel"><div v-if="aiDecisions.length" class="record-list"><article v-for="(item, index) in aiDecisions" :key="item.decision_uid || index" class="record-card decision-card"><div class="record-head"><div><span :class="['decision-pill', decisionTone(item)]">{{ decisionText(item) }}</span><strong>{{ tradeActionLabel(item.action) }} · {{ item.symbol || strategySymbol }}</strong></div><time>{{ time(item.created_at) }}</time></div><div class="decision-meta"><span>{{ $t('live_detail.provider') }} · {{ item.provider || '-' }}</span><span v-if="item.model">{{ $t('live_detail.model') }} · {{ item.model }}</span><span>{{ $t('live_detail.confidence') }} · {{ percent(Number(item.confidence || 0) * 100) }}</span><span>{{ Number(item.latency_ms || 0) }} ms</span></div><p>{{ item.reason || '-' }}</p></article></div><van-empty v-else :description="$t('live_detail.noAiDecisions')" /></section></van-tab>
 
-        <van-tab :title="$t('live_detail.tabLogs')" name="logs"><section class="tab-panel"><div v-if="logs.length" class="log-filter-tabs"><button v-for="item in logFilterOptions" :key="item.value" type="button" :class="['log-filter-tab', `level-${item.value}`, { active: logFilter === item.value }]" :aria-pressed="logFilter === item.value" @click="logFilter = item.value"><span>{{ item.label }}</span><em>{{ item.count > 99 ? '99+' : item.count }}</em></button></div><div v-if="filteredLogs.length" class="log-list"><article v-for="(item, index) in pagedLogs" :key="item.id || index" :class="['log-card', `level-${normalizeLogLevel(item)}`]"><div class="log-meta"><time>{{ time(item.created_at || item.timestamp) }}</time><span :class="['log-level', `level-${normalizeLogLevel(item)}`]">{{ logLevelText(item) }}</span></div><p>{{ logSummary(item) }}</p><details v-if="rawLogText(item) !== logSummary(item)"><summary>{{ $t('live_detail.technicalDetails') }}</summary><code>{{ rawLogText(item) }}</code></details></article></div><van-empty v-else :description="$t(logs.length ? 'live_detail.noFilteredLogs' : 'trading.no_logs')" />
-          <AppPagination v-if="logPageCount > 1" v-model="logPage" class="record-pagination" @change="revealTabStart" :total-items="filteredLogs.length" :items-per-page="pageSize" :show-page-size="3" force-ellipses />
-        </section></van-tab>
-      </van-tabs>
-    </template>
+          <van-tab :title="$t('live_detail.tabLogs')" name="logs">
+            <section class="tab-panel">
+              <div v-if="logs.length" class="log-filter-tabs">
+                <button v-for="item in logFilterOptions" :key="item.value" type="button" :class="['log-filter-tab', `level-${item.value}`, { active: logFilter === item.value }]"
+                  :aria-pressed="logFilter === item.value" @click="logFilter = item.value"><span>{{ item.label }}</span><em>{{ item.count > 99 ? '99+' : item.count }}</em></button>
+              </div>
+              <div v-if="filteredLogs.length" class="log-list">
+                <component v-for="(item, index) in pagedLogs" :key="item.id || `${logFilter}:${logPage}:${index}`" :is="item.details ? 'details' : 'article'" class="log-card">
+                  <component :is="item.details ? 'summary' : 'div'">
+                    <span class="log-meta">
+                      <span :class="['log-level', `level-${item.level}`]">{{ item.label }}</span>
+                      <time>{{ item.time }}</time>
+                      <span v-if="item.details" class="log-toggle">{{ $t('live_detail.technicalDetails') }} <van-icon name="arrow-down" /></span>
+                    </span>
+                    <span class="log-text">{{ item.summary }}</span>
+                  </component>
+                  <code v-if="item.details">{{ item.details }}</code>
+                </component>
+              </div>
+              <van-empty v-else :description="$t(logs.length ? 'live_detail.noFilteredLogs' : 'trading.no_logs')" />
+              <AppPagination v-if="logPageCount > 1" v-model="logPage" class="record-pagination" @change="revealTabStart" :total-items="filteredLogs.length" :items-per-page="pageSize" :show-page-size="3" force-ellipses />
+            </section>
+          </van-tab>
+        </van-tabs>
+      </template>
 
-    <van-empty v-else :description="$t('audit.loadFailed')"><van-button @click="load">{{ $t('common.retry') }}</van-button></van-empty>
+      <van-empty v-else :description="$t('audit.loadFailed')"><van-button @click="load">{{ $t('common.retry') }}</van-button></van-empty>
+    </div>
     <van-popup v-model:show="showOwnershipRepair" position="bottom" round teleport="body" class="ownership-sheet">
       <div class="sheet-head"><div><strong>{{ $t('trading.position_ownership_title') }}</strong><small>{{ $t('trading.position_ownership_risk_title') }}</small></div><button type="button" :aria-label="$t('common.close')" @click="showOwnershipRepair = false"><van-icon name="cross" /></button></div><div class="sheet-warning"><van-icon name="warning-o" /><span>{{ $t('trading.position_ownership_risk_desc') }}</span></div><van-loading v-if="ownershipLoading" class="section-loading" vertical>{{ $t('common.loading') }}</van-loading>
       <van-empty v-else-if="ownershipFailed" :description="$t('trading.position_ownership_load_failed')"><van-button type="primary" @click="loadOwnership()">{{ $t('common.retry') }}</van-button></van-empty>
@@ -128,7 +259,6 @@
 
 <script>
 import AppPagination from '@/components/AppPagination.vue'
-import StrategyReviewAssistant from '@/components/StrategyReviewAssistant.vue'
 import { showConfirmDialog, showToast } from 'vant'
 import { strategyApi } from '@/api'
 import { strategyStopPending, waitForStrategyCommand } from '@/utils/strategyCommandPolling'
@@ -139,7 +269,7 @@ import { translateStrategyRuntimeMessage } from '@/utils/strategyLogs'
 const EXIT_TYPES = ['close_long', 'close_short', 'reduce_long', 'reduce_short', 'sell', 'close', 'liquidation']
 
 export default {
-  components: { AppPagination, StrategyReviewAssistant },
+  components: { AppPagination },
   name: 'StrategyDetail',
   data() {
     return {
@@ -161,6 +291,7 @@ export default {
       gridOrderSummary: {},
       ownership: { items: [], status: 'ok', advanced_coexistence_available: false },
       activeTab: 'overview',
+      reviewTrade: null,
       loading: false,
       detailFailed: false,
       exposureReady: false,
@@ -188,6 +319,7 @@ export default {
       return this.$t('trading.grid_orders_sync_failed')
     },
     strategyId() { return Number(this.$route.params.id) },
+    reviewOpen() { return this.$route.name === 'StrategyReview' },
     runtimeHealth() { return this.strategy?.runtime_health && typeof this.strategy.runtime_health === 'object' ? this.strategy.runtime_health : {} },
     isRunning() { return String(this.strategy?.status || '').toLowerCase() === 'running' },
     isStopping() {
@@ -250,12 +382,34 @@ export default {
     tradePageCount() { return Math.max(1, Math.ceil(this.trades.length / this.pageSize)) },
     pagedTrades() { const start = (this.tradePage - 1) * this.pageSize; return this.trades.slice(start, start + this.pageSize) },
     logPageCount() { return Math.max(1, Math.ceil(this.filteredLogs.length / this.pageSize)) },
-    pagedLogs() { const start = (this.logPage - 1) * this.pageSize; return this.filteredLogs.slice(start, start + this.pageSize) },
+    pagedLogs() {
+      const start = (this.logPage - 1) * this.pageSize
+      return this.filteredLogs.slice(start, start + this.pageSize).map(item => {
+        const raw = this.rawLogText(item)
+        const summary = this.logSummary(item)
+        return {
+          id: item?.id, time: this.time(item?.created_at || item?.timestamp),
+          level: this.normalizeLogLevel(item), label: this.logLevelText(item),
+          summary, details: summary !== raw ? raw : ''
+        }
+      })
+    },
     ownershipRows() { return Array.isArray(this.ownership?.items) ? this.ownership.items : [] }, hasOwnershipDrift() { return this.ownership?.status === 'drift_blocked' || this.ownershipRows.some(row => row.status === 'drift_blocked') },
     settlementItems() { const s = this.costSummary || {}; const items = [{ key: 'gross', label: this.$t('live_detail.grossRealized'), value: this.signedMoney(s.gross_realized_pnl), tone: this.pnlClass(s.gross_realized_pnl) }, { key: 'open', label: this.$t('live_detail.openingCommission'), value: this.expense(s.opening_commission), tone: this.pnlClass(-Number(s.opening_commission || 0)) }, { key: 'close', label: this.$t('live_detail.closingCommission'), value: this.expense(s.closing_commission), tone: this.pnlClass(-Number(s.closing_commission || 0)) }]; const broker = [{ key: 'regulatory', label: this.$t('live_detail.regulatoryFees'), raw: s.regulatory_payment }, { key: 'adr', label: this.$t('live_detail.adrFees'), raw: s.adr_payment }, { key: 'marginInterest', label: this.$t('live_detail.marginInterest'), raw: s.margin_interest_payment }, { key: 'brokerOther', label: this.$t('live_detail.otherBrokerFees'), raw: s.other_broker_payment }]; if (s.broker_activity_applicable || broker.some(item => Math.abs(Number(item.raw || 0)) > 0)) broker.forEach(item => items.push({ ...item, value: this.signedMoney(item.raw), tone: this.pnlClass(item.raw) })); if (s.slippage_cost != null) items.push({ key: 'slippage', label: this.$t('live_detail.slippageCost'), value: this.expense(s.slippage_cost), tone: this.pnlClass(-Number(s.slippage_cost || 0)) }); items.push({ key: 'funding', label: this.$t('live_detail.fundingPayment'), value: this.signedMoney(s.funding_payment), tone: this.pnlClass(s.funding_payment) }, ...(this.finite(s.account_adjustment) != null && Number(s.account_adjustment) !== 0 ? [{ key: 'adjustment', label: this.$t('live_detail.accountAdjustment'), value: this.signedMoney(s.account_adjustment), tone: '', hint: this.$t('live_detail.accountAdjustmentHint') }] : []), { key: 'net', label: this.$t('live_detail.netRealized'), value: this.signedMoney(s.net_realized_pnl), tone: this.pnlClass(s.net_realized_pnl) }); return items },
-
+    settlementTotals() { return this.settlementItems.filter(item => ['gross', 'net'].includes(item.key)) },
+    settlementBreakdown() { return this.settlementItems.filter(item => !['gross', 'net'].includes(item.key)) }
   },
   watch: {
+    reviewOpen(open) {
+      if (open) {
+        clearTimeout(this.runtimeTimer)
+        this.stopGridOrderPolling()
+      } else {
+        this.reviewTrade = null
+        if (!this.strategy) this.load()
+        else this.syncVisibility()
+      }
+    },
     activeTab() { return this.syncGridOrderPolling() },
     strategyId() { this.stopGridOrderPolling(); this.gridOrders = []; this.gridOrderSummary = {}; this.gridOrdersFailed = false; return this.syncGridOrderPolling() },
     logFilter() { this.logPage = 1 }
@@ -263,7 +417,7 @@ export default {
   mounted() {
     this.componentActive = true
     document.addEventListener('visibilitychange', this.syncVisibility)
-    this.load()
+    if (!this.reviewOpen) this.load()
   },
   beforeUnmount() {
     this.componentActive = false
@@ -273,6 +427,21 @@ export default {
     this.stopCommandTrackers.clear()
   },
   methods: {
+    openReview(item) {
+      this.reviewTrade = item ? {
+        timestamp: this.timestamp(item.created_at),
+        time: this.time(item.created_at), symbol: item.symbol || this.strategySymbol,
+        action: this.tradeTypeText(item), price: this.number(item.trade_price ?? item.price),
+        quantity: this.number(item.quantity ?? item.amount)
+      } : null
+      this.$router.push({ name: 'StrategyReview', params: { id: this.strategyId } })
+    },
+    closeReview() {
+      const back = this.$router.options.history.state.back
+      const detail = { name: 'StrategyDetail', params: { id: this.strategyId } }
+      if (back && this.$router.resolve(back).path === this.$router.resolve(detail).path) this.$router.back()
+      else this.$router.replace(detail)
+    },
     syncVisibility() {
       void this.syncGridOrderPolling()
       clearTimeout(this.runtimeTimer)
@@ -280,15 +449,15 @@ export default {
     },
     scheduleRuntimeCheck() {
       clearTimeout(this.runtimeTimer)
-      if (this.componentActive && !document.hidden && this.strategy) {
+      if (this.componentActive && !this.reviewOpen && !document.hidden && this.strategy) {
         this.runtimeTimer = setTimeout(() => this.checkRuntime(), 15000)
       }
     },
     async checkRuntime() {
-      if (this.runtimeChecking || !this.componentActive || document.hidden) return
+      if (this.runtimeChecking || this.reviewOpen || !this.componentActive || document.hidden) return
       const id = this.strategyId
       const previous = this.strategy
-      const current = () => this.componentActive && !document.hidden && this.strategyId === id &&
+      const current = () => this.componentActive && !this.reviewOpen && !document.hidden && this.strategyId === id &&
         this.strategy === previous && !this.actionLoading && !this.loading &&
         !this.stopReleasePending && !this.stopCommandTrackers.size
       this.runtimeChecking = true
@@ -313,10 +482,7 @@ export default {
     },
     async revealTabStart() {
       await this.$nextTick()
-      const tabs = this.$refs.detailTabs?.$el
-      if (tabs && tabs.getBoundingClientRect().top < 46) {
-        tabs.scrollIntoView({ block: 'start', behavior: 'instant' })
-      }
+      this.$refs.detailScroll?.scrollTo({ top: 0 })
     },
     settlementCounts() {
       if (this.ledgerFailed) return { completedTrades: null, wins: null }
@@ -410,7 +576,7 @@ export default {
         this.ownershipLoading = false
       }
     },
-    canPollGridOrders() { return this.componentActive && this.isGridStrategy && this.activeTab === 'grid-orders' && !document.hidden },
+    canPollGridOrders() { return this.componentActive && !this.reviewOpen && this.isGridStrategy && this.activeTab === 'grid-orders' && !document.hidden },
     stopGridOrderPolling() {
       clearTimeout(this.gridOrdersTimer)
       this.gridOrdersTimer = null
@@ -481,8 +647,28 @@ export default {
         this.ownershipRepairKey = ''
       }
     },
-    finite(value) { if (value == null || value === '' || !Number.isFinite(Number(value))) return null; return Number(value) }, number(value, digits = 8) { const amount = this.finite(value); return amount == null ? '-' : amount.toLocaleString(undefined, { maximumFractionDigits: digits }) }, money(value) { const amount = this.finite(value); return amount == null ? '—' : amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }, signedMoney(value) { const amount = this.finite(value); return amount == null ? '—' : `${amount > 0 ? '+' : ''}${this.money(amount)}` }, expense(value) { const amount = this.finite(value); return amount == null ? '—' : this.signedMoney(-Math.abs(amount)) }, percent(value) { const amount = this.finite(value); return amount == null ? '—' : `${Math.abs(amount).toFixed(2)}%` }, signedPercent(value) { const amount = this.finite(value); return amount == null ? '—' : `${amount > 0 ? '+' : ''}${amount.toFixed(2)}%` }, pnlClass(value) { const amount = Number(value || 0); return amount > 0 ? 'profit' : amount < 0 ? 'loss' : '' },
-    time(value) { if (!value) return ''; const numeric = /^\d+(?:\.\d+)?$/.test(String(value)) ? Number(value) : null; const date = new Date(numeric != null ? numeric * (numeric < 1e12 ? 1000 : 1) : value); return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString() }, shortTime(value) { if (!value) return ''; const numeric = /^\d+(?:\.\d+)?$/.test(String(value)) ? Number(value) : null; const date = new Date(numeric != null ? numeric * (numeric < 1e12 ? 1000 : 1) : value); return Number.isNaN(date.getTime()) ? '' : date.toLocaleString(undefined, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) },
+    finite(value) { if (value == null || value === '' || !Number.isFinite(Number(value))) return null; return Number(value) },
+    number(value, digits = 8) { const amount = this.finite(value); return amount == null ? '-' : amount.toLocaleString(undefined, { maximumFractionDigits: digits }) },
+    money(value) { const amount = this.finite(value); return amount == null ? '—' : amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
+    signedMoney(value) { const amount = this.finite(value); return amount == null ? '—' : `${amount > 0 ? '+' : ''}${this.money(amount)}` },
+    expense(value) { const amount = this.finite(value); return amount == null ? '—' : this.signedMoney(amount === 0 ? 0 : -Math.abs(amount)) },
+    percent(value) { const amount = this.finite(value); return amount == null ? '—' : `${Math.abs(amount).toFixed(2)}%` },
+    signedPercent(value) { const amount = this.finite(value); return amount == null ? '—' : `${amount > 0 ? '+' : ''}${amount.toFixed(2)}%` },
+    pnlClass(value) { const amount = Number(value || 0); return amount > 0 ? 'profit' : amount < 0 ? 'loss' : '' },
+    timestamp(value) {
+      if (!value) return null
+      const numeric = /^\d+(?:\.\d+)?$/.test(String(value)) ? Number(value) : null
+      const timestamp = new Date(numeric != null ? numeric * (numeric < 1e12 ? 1000 : 1) : value).getTime()
+      return Number.isFinite(timestamp) ? timestamp : null
+    },
+    time(value) {
+      const timestamp = this.timestamp(value)
+      return timestamp == null ? String(value || '') : new Date(timestamp).toLocaleString()
+    },
+    shortTime(value) {
+      const timestamp = this.timestamp(value)
+      return timestamp == null ? '' : new Date(timestamp).toLocaleString(undefined, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+    },
     positionLeverage(item) { const value = this.finite(item?.leverage); return value != null && value > 0 ? value : this.leverage }, positionCost(item) { return Math.abs((this.finite(item?.entry_price) || 0) * (this.finite(item?.quantity) || 0)) }, positionValue(item) { return Math.abs((this.finite(item?.current_price) || 0) * (this.finite(item?.quantity) || 0)) }, positionRoi(item) { const direct = this.finite(item?.profit_pct_on_margin ?? item?.roi ?? item?.unrealized_pnl_percentage); if (direct != null) return direct; const margin = this.positionCost(item) / this.positionLeverage(item); return margin ? Number(item?.unrealized_pnl || 0) / margin * 100 : 0 },
     sideText(value) { const side = String(value || '').toLowerCase(); if (side === 'long' || side === 'buy') return this.$t('trading.side_long'); if (side === 'short' || side === 'sell') return this.$t('trading.side_short'); return value || '-' }, isExitTrade(item) { const type = String(item?.type || item?.side || '').toLowerCase(); return EXIT_TYPES.some(value => type === value || type.startsWith(`${value}_`)) }, tradePnl(item) { return this.finite(item?.net_pnl ?? item?.pnl ?? item?.profit ?? item?.realized_pnl) }, tradeFeeText(item) {
       if (item?.commission_ccy === 'MIXED') return '—'

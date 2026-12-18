@@ -2,10 +2,10 @@ import { priceMovement } from '../../src/views/asset-overview/homeSeries.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { compile, computed, createSSRApp, ref, watch } from 'vue'
+import { compile, computed, createSSRApp, nextTick, reactive, ref, watch } from 'vue'
 import { renderToString } from 'vue/server-renderer'
+import { homePortfolioGroups, recordRunTrends } from '../../src/utils/homePortfolio.js'
 import { holdingSections, markets } from '../../src/views/asset-overview/analytics.mjs'
-import { marketQuotes, quoteDate } from '../../src/views/asset-overview/marketQuotes.mjs'
 import { assetLabels } from '../../src/locales/asset-overview.js'
 
 function setup (view, fields, mocks) {
@@ -22,70 +22,15 @@ function setup (view, fields, mocks) {
   return new Function(...Object.keys(env), script + '\nreturn { ' + fields + ' }')(...Object.values(env))
 }
 
-function marketPulse (getOverview, cached = null) {
-  return setup('v2/MarketPulse', 'loadGlobalIndices, group, groups, quotes, updated, failed, locale', {
-    marketQuotes, quoteDate,
-    sessionStorage: { getItem: () => JSON.stringify(cached), setItem () {} },
-    globalMarketApi: { getOverview }
-  })
-}
-
-test('market pulse switches between four PC categories with local prices and no extra fetch', async () => {
-  const data = {
-    indices: Array.from({ length: 7 }, (_, i) => ({ symbol: 'i' + i, name_cn: '指数' + i, price: 7066.17 })),
-    forex: [{ symbol: 'EUR/USD', price: 1.12345, change_percent: -0.12 }],
-    commodities: [{ name_en: 'Gold', price: 3520, unit: 'USD/oz' }],
-    crypto: [{ symbol: 'BTC', price: 47958.25, change_24h: 0.46 }]
-  }
-  let calls = 0
-  const vm = marketPulse(async () => { calls++; return { data } })
-  await vm.loadGlobalIndices()
-  assert.deepEqual(Object.keys(vm.groups), Object.keys(data))
-  assert.equal(vm.group.value, 'indices')
-  assert.deepEqual(vm.quotes.value.map(q => q.key), ['i0','i1','i2','i3','i4','i5'])
-  assert.equal(vm.quotes.value[0].price, '7,066.17')
-  vm.locale.value = 'zh-CN'
-  assert.equal(vm.quotes.value[0].label, data.indices[0].name_cn)
-  vm.group.value = 'forex'
-  assert.equal(vm.quotes.value[0].price, '1.12345')
-  assert.equal(vm.quotes.value[0].tone, 'down')
-  vm.group.value = 'commodities'
-  assert.equal(vm.quotes.value[0].unit, 'USD/oz')
-  assert.equal(vm.quotes.value[0].price, '3,520.00')
-  assert.equal(vm.quotes.value[0].change, '—')
-  vm.group.value = 'crypto'
-  assert.equal(vm.quotes.value[0].price, '$47,958.25')
-  assert.equal(vm.quotes.value[0].change, '+0.46%')
-  assert.equal(calls, 1)
-})
-
-test('market pulse drops placeholders, preserves real zero changes and labels cached quotes on outages', async () => {
-  const empty = { symbol: 'A', price: null, change_percent: 0 }
-  const flat = { symbol: 'B', price: 100, change_percent: 0 }
-  let data = { indices: [empty, { symbol: 'C', price: 'NaN' }], timestamp: 100 }
-  const vm = marketPulse(async () => ({ data }), { indices: [empty] })
-  await vm.loadGlobalIndices()
-  assert.equal(vm.quotes.value.length, 0)
-  assert.equal(vm.failed.value, true)
-  data.indices.push(flat)
-  await vm.loadGlobalIndices()
-  assert.equal(vm.quotes.value.length, 1)
-  assert.equal(vm.quotes.value[0].change, '0.00%')
-  data = { indices: [], timestamp: 200 }
-  await vm.loadGlobalIndices()
-  assert.equal(vm.failed.value, true)
-  assert.equal(vm.updated.value.getTime(), 100000)
-  assert.equal(vm.quotes.value.length, 1)
-  vm.group.value = 'forex'
-  assert.equal(vm.quotes.value.length, 0)
-})
-
-test('market pulse reads server seconds and cached dates', () => {
-  const date = new Date(1790000000000)
-  for (const timestamp of [1790000000, '1790000000', date.getTime(), date.toISOString()]) {
-    assert.deepEqual(marketPulse(null, { timestamp }).updated.value, date)
-  }
-  assert.equal(marketPulse(null, { timestamp: 'invalid' }).updated.value, null)
+test('home refresh works without global markets and still updates the watchlist and account snapshot', async () => {
+  const { refreshHome } = dashboardOptions().methods
+  const calls = []
+  const vm = { $refs: {}, run: async op => { calls.push(op); return 'done' } }
+  assert.equal(await refreshHome.call(vm), 'done')
+  vm.state = {}
+  vm.$refs.watchlist = { refresh: () => calls.push('watchlist') }
+  assert.equal(await refreshHome.call(vm), 'done')
+  assert.deepEqual(calls, [undefined, 'watchlist', 'refresh'])
 })
 
 test('watchlist heading counts all matches across pages and updates with the search', async () => {
@@ -130,6 +75,39 @@ test('leaving watchlist cancels streaming and prevents late responses from reope
   assert.equal(starts, 1)
 })
 
+test('strategy list keeps distinguishing suffixes, symbols, and outstanding orders when compact', async () => {
+  const rows = [
+    { id: 1, name: 'QA-20261214-1400-CTA-NoOrders', symbol: 'BTC/USDT' },
+    { id: 2, name: 'QA-20261214-1400-CTA-Virtual', symbol: 'ETH/USDT', market: 'crypto', runtime_health: { pending_orders: 2 } }
+  ]
+  const vm = setup('v2/LiveOverview', 'section, statusFilter, filteredStrategies, keyword, strategyNameParts, strategyAsset, pendingCount, filtersOpen, searchInput, focusSearch, amountsHidden, money, pnlClass', {
+    nextTick,
+    useStrategyStore: () => ({ strategies: rows }),
+    useNotificationStore: () => ({}),
+    useRoute: () => ({ query: { section: 'mine' } })
+  })
+  vm.section.value = 'mine'
+  vm.statusFilter.value = 'all'
+  for (const row of rows) {
+    assert.equal(vm.strategyNameParts(row).join(''), row.name)
+    assert.equal(vm.strategyAsset(row).market, 'Crypto')
+  }
+  assert.equal(vm.strategyNameParts(rows[0]).at(-1), 'NoOrders')
+  assert.deepEqual(vm.strategyNameParts({ name: 'Simple' }), ['Simple'])
+  assert.equal(vm.strategyAsset({ symbol: 'BTC', market: 'USStock' }).market, 'USStock')
+  let focused = false
+  vm.searchInput.value = { focus: () => { focused = vm.filtersOpen.value } }
+  await vm.focusSearch()
+  assert.equal(focused, true)
+  vm.keyword.value = 'virtual'
+  assert.deepEqual(vm.filteredStrategies.value.map(item => item.id), [2])
+  assert.equal(vm.pendingCount(vm.filteredStrategies.value[0]), 2)
+  assert.equal(vm.money(null), '—')
+  vm.amountsHidden.value = true
+  assert.equal(vm.money(-10), '••••')
+  assert.equal(vm.pnlClass(-10), '')
+})
+
 test('run defaults to active strategies, separates attention, and resets filters for history', async () => {
   const rows = [
     { id: 1, execution_mode: 'live', status: 'stopped', error_message: 'offline' },
@@ -166,6 +144,44 @@ test('run defaults to active strategies, separates attention, and resets filters
   vm.selectSection('runs')
   assert.deepEqual(ids(), [2])
 })
+
+test('run summary displays one currency, preserves selection on refresh and falls back when a group disappears', async () => {
+  const rows = ['HKD', 'USD', 'USDT'].map((currency, id) => ({
+    currency, id, execution_mode: 'live', status: 'running', initial_capital: 1000, total_pnl: [-12, 50, 200][id]
+  }))
+  const props = reactive({ strategies: rows, refreshedAt: new Date(100000) })
+  const vm = setup('v2/RunSummary',
+    't, portfolioGroups, runningLiveCount, group, selectedKey, hidden, points, formatPortfolioValue, formatPortfolioPercent, valueTone, periodLabel',
+    { defineProps: () => props, homePortfolioGroups, recordRunTrends, localStorage: { getItem: () => null } })
+  const source = readFileSync(new URL('../../src/views/v2/RunSummary.vue', import.meta.url), 'utf8')
+  const render = compile(source.split('<template>')[1].split('\n</template>')[0])
+  const html = () => renderToString(createSSRApp({ setup: () => vm, render })
+    .component('ValueTrend', { props: ['currency'], template: '<i>{{ currency }}</i>' }))
+  const first = await html()
+  assert.equal((first.match(/class="portfolio-group"/g) || []).length, 1)
+  assert.equal((first.match(/aria-pressed=/g) || []).length, 3)
+  assert.match(first, /-12\.00/)
+  assert.doesNotMatch(first, /<details|1,050\.00|1,200\.00/)
+  vm.selectedKey.value = 'USD'
+  props.strategies = [rows[2], rows[0], { ...rows[1], total_pnl: 75 }]
+  props.refreshedAt = new Date(130000)
+  await nextTick()
+  assert.equal(vm.group.value.currency, 'USD')
+  assert.deepEqual(vm.points.value, [[100, 50], [130, 75]])
+  const second = await html()
+  assert.match(second, /1,075\.00/)
+  assert.match(second, /\+7\.5%/)
+  vm.hidden.value = true
+  assert.doesNotMatch(await html(), /1,075\.00|7\.5%|75\.00/)
+  props.strategies = [rows[2]]
+  await nextTick()
+  assert.equal(vm.group.value.currency, 'USDT')
+  assert.doesNotMatch(await html(), /currency-tabs/)
+  props.strategies = []
+  await nextTick()
+  assert.doesNotMatch(await html(), /portfolio-section/)
+})
+
 test('delayed marketplace availability cannot move or override the selected strategy tab', async () => {
   let activate, resolveMarket
   const available = new Promise(resolve => { resolveMarket = resolve })
@@ -347,7 +363,7 @@ test('combined holdings keep simulations separate and do not expose single-lot a
   const html = await renderHoldings([row, { ...row, id: 2, account: 'b' }, { ...row, id: 3, paper: true }], true)
   assert.equal(html.match(/<summary/g).length, 2)
   assert.match(html, /Accounts × 2[\s\S]+200.00[\s\S]+\+40.00/)
-  assert.match(html, /Simulation/)
+  assert.match(html, /class="badge paper"[^>]*>Paper<\/span>/)
   assert.doesNotMatch(html, /<button/)
 })
 
@@ -418,6 +434,8 @@ test('mobile portfolio keeps returns and moves diagnosis above the four tabs', (
   for (const lang of ['en-US', 'zh-CN', 'zh-TW', 'ja-JP', 'ko-KR']) {
     const labels = assetLabels(lang)
     assert.deepEqual(Object.keys(labels.shortTabs), tabs)
-    for (const key of ['trend', 'calendar', 'scenario', 'ai', 'prevPage', 'nextPage', 'marketOverview', 'indexDay', 'fxDay', 'commoditiesDay', 'cryptoDay', 'noQuotes']) assert.ok(labels[key])
+    for (const key of ['trend', 'calendar', 'scenario', 'ai', 'prevPage', 'nextPage', 'positionCount', 'profit', 'cash', 'exposure', 'byAccount', 'balanceIssues', 'manageAccounts']) assert.ok(labels[key])
+    assert.equal(labels.allocation, undefined)
+    assert.equal(labels.marketOverview, undefined)
   }
 })

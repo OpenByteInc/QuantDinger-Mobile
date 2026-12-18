@@ -4,7 +4,7 @@
       <router-view v-slot="{ Component }">
         <component v-if="route.meta.public" :is="Component" />
         <keep-alive v-else-if="userStore.isLoggedIn" :key="userStore.sessionRevision" :include="['LiveOverviewV2', 'AiResearchV2', 'ProfileV2', 'IndicatorChart']">
-          <component :is="Component" :key="route.name === 'StrategyDetail' ? route.path : undefined" />
+          <component :is="Component" :key="route.matched[0]?.name === 'StrategyDetail' ? route.params.id : undefined" />
         </keep-alive>
       </router-view>
     </main>
@@ -259,6 +259,20 @@ const goTab = (item) => {
 
 .app-container.ivory-shell .shell-tab.active .tab-icon {
   color: inherit;
+}
+
+html[data-accent='silver'] .app-container.ivory-shell .shell-tab.active .tab-icon {
+  color: var(--text-on-action);
+  isolation: isolate;
+}
+
+html[data-accent='silver'] .shell-tab.active .tab-icon::before {
+  content: '';
+  position: absolute;
+  inset: -2px -9px;
+  z-index: -1;
+  border-radius: 14px;
+  background: var(--action-color);
 }
 
 .shell-tab { font-size: 11px; gap: 4px; }

@@ -1,7 +1,7 @@
 import { createPinia, defineStore } from 'pinia'
 import { DEFAULT_THEME } from '@/config'
 import { initialLocale, setLocale as applyLocale } from '@/locales'
-import { accentForeground, normalizeThemeColor, themeContrastColors, THEME_COLOR_STORAGE_KEY } from '@/utils/themeColors'
+import { normalizeThemeColor, themeContrastColors, THEME_COLOR_STORAGE_KEY, SILVER } from '@/utils/themeColors'
 
 export const pinia = createPinia()
 
@@ -20,6 +20,8 @@ const applyTheme = (theme) => {
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.theme = nextTheme
     document.documentElement.style.colorScheme = nextTheme
+    const themeColor = document.querySelector('meta[name="theme-color"]')
+    if (themeColor) themeColor.content = nextTheme === 'dark' ? '#0b0b0b' : '#ffffff'
   }
   if (typeof window !== 'undefined') {
     try {
@@ -37,6 +39,20 @@ function readInitialAccent() {
   } catch {
     return normalizeThemeColor()
   }
+}
+
+function applyAccent(value, mode) {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  const palette = themeContrastColors(value, mode)
+  if (value === SILVER) root.dataset.accent = 'silver'
+  else delete root.dataset.accent
+  root.style.setProperty('--pc-accent', palette.accent)
+  root.style.setProperty('--pc-accent-text', palette.onAccent)
+  root.style.setProperty('--pc-action', palette.action)
+  root.style.setProperty('--pc-action-text', palette.onAction)
+  root.style.setProperty('--pc-accent-ink-light', palette.inkLight)
+  root.style.setProperty('--pc-accent-ink-dark', palette.inkDark)
 }
 
 const CRYPTO_EXCHANGE_IDS = new Set([
@@ -213,20 +229,12 @@ export const useSettingsStore = defineStore('settings', {
 
     setTheme(theme) {
       this.theme = applyTheme(theme)
+      applyAccent(this.accent, this.theme)
     },
 
     setAccent(value) {
       this.accent = normalizeThemeColor(value)
-      if (typeof document !== 'undefined') {
-        const root = document.documentElement
-        root.style.setProperty('--pc-accent', this.accent)
-        root.style.setProperty('--pc-accent-text', accentForeground(this.accent))
-        const contrast = themeContrastColors(this.accent)
-        root.style.setProperty('--pc-action', contrast.action)
-        root.style.setProperty('--pc-action-text', contrast.onAction)
-        root.style.setProperty('--pc-accent-ink-light', contrast.inkLight)
-        root.style.setProperty('--pc-accent-ink-dark', contrast.inkDark)
-      }
+      applyAccent(this.accent, this.theme)
       if (typeof window !== 'undefined') {
         try {
           window.localStorage.setItem(THEME_COLOR_STORAGE_KEY, JSON.stringify(this.accent))

@@ -28,22 +28,20 @@ test('watchlist picker distinguishes the runtime selection from watchlist member
   assert.doesNotMatch(api, /\/api\/market\/symbols\/search/)
 })
 
-test('mobile home reads quotes and assets independently, with discovery and live metrics in Run', () => {
+test('mobile home focuses on portfolio data, with discovery and live metrics in Run', () => {
   const router = read('../../src/router/index.js')
   const home = read('../../src/views/asset-overview/index.vue')
-  const source = read('../../src/views/v2/MarketPulse.vue')
+  const source = read('../../src/views/asset-overview/dashboard.js')
   const run = read('../../src/views/v2/LiveOverview.vue')
   assert.match(router, /path: '\/market',\s+name: 'Market',\s+component: .*asset-overview\/index.vue/)
   assert.match(router, /path: '\/portfolio',\s+name: 'Portfolio',\s+redirect: '\/market'/)
   assert.match(home, /<\/WorkspaceHeader>[\s\S]+class="net-worth"[\s\S]+class="holding-preview"[\s\S]+class="asset-actions"[\s\S]+class="summary card"/)
-  assert.match(home, /<MarketPulse ref="markets" \/>/)
+  assert.doesNotMatch(home + source, /MarketPulse|globalMarketApi|loadGlobalIndices|\$refs\.markets/)
+  assert.match(source, /op: 'researchQuotes'/)
   assert.doesNotMatch(home + source, /StrategyHub|strategyApi\.getList|portfolio-link/)
   assert.match(run, /<StrategyHub v-if="section === 'discover'"/)
   assert.match(run, /<RunSummary v-if="section === 'runs'"/)
   assert.match(read('../../src/views/v2/StrategyHub.vue'), /loadStrategies\(\)/)
-  assert.match(source, /loadGlobalIndices\(\)/)
-  assert.match(source, /qd-mobile-global-indices/)
-  assert.match(read('../../src/api/index.js'), /\/api\/global-market\/overview/)
 })
 
 test('market home paginates the complete watchlist instead of truncating it', () => {

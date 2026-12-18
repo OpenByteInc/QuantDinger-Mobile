@@ -36,20 +36,294 @@ const enUS = {
   strategy: {
     title: 'Strategies', subtitle: 'Choose a strategy and invest more simply', featured: 'Featured', mine: 'My strategies', preferenceTitle: 'What matters most?', stable: 'Steadier', stableDesc: 'Control drawdown', balanced: 'Balanced', balancedDesc: 'Growth and risk', active: 'More active', activeDesc: 'Higher return', recommended: 'For you', spot: 'Spot', riskLow: 'Low risk', riskMedium: 'Medium risk', riskHigh: 'High risk', return: 'Return', yearReturn: '1Y return', drawdown: 'Drawdown', users: '{count} users', simulate: 'Try simulation', details: 'Details', viewAll: 'View all', cost: 'Cost', free: 'Free', moreTitle: 'More for beginners', emptyTitle: 'No matching strategies', emptyDesc: 'Try another preference or check again later.', mineEmptyTitle: 'No strategies yet', mineEmptyDesc: 'Start from a template without writing code.', mineAction: 'Browse strategies', runNow: 'Connect live', statusRunning: 'Running', statusStopped: 'Stopped', statusError: 'Needs attention', fallbackName: 'BTC Trend Follower', fallbackDesc: 'Built for trends after volatile ranges', secondName: 'ETH Low-Frequency Grid', secondDesc: 'Buys low and sells high in ranges', thirdName: 'Multi-coin Rotation', thirdDesc: 'Diversifies across major coins', marketTitle: 'Strategy Market', search: 'Search strategies', welcomeEyebrow: 'QuantDinger Strategy Market', welcomeTitle: 'Evidence before execution', welcomeSubtitle: 'Compare return, drawdown and risk before you run a strategy.', riskPreference: 'Choose your risk preference', stableRanking: 'Ranked by lowest maximum drawdown', balancedRanking: 'Ranked by return-to-drawdown ratio and market interest', activeRanking: 'Ranked by historical return and market interest', popularRanking: 'Popular strategy ranking', viewMore: 'View more', statisticsPeriod: 'Period', backtestSamples: 'Backtest samples', returnDrawdownRatio: 'Return / drawdown', winRate: 'Win rate', sharpeRatio: 'Sharpe ratio', profitLossRatio: 'Payoff ratio', updated: 'Updated', performanceNotice: 'Past performance does not guarantee future returns', watchlistTitle: 'My watchlist', watchlistSubtitle: 'Latest quotes for the assets you follow', manageWatchlist: 'Manage', watchlistAsset: 'Asset', watchlistPrice: 'Last price', watchlistChange: '24h change', watchlistEmpty: 'Your watchlist is empty', watchlistEmptyDesc: 'Add assets you follow to see their latest moves here.', addWatchlist: 'Add assets', dataRiskTitle: 'Data & risk controls', unifiedBacktest: 'Consistent backtests', unifiedBacktestDesc: 'Comparable results', riskComplete: 'Complete risk metrics', riskCompleteDesc: 'Return and drawdown', tradeConfirm: 'Confirm before live', tradeConfirmDesc: 'Review account and inputs', myRuntime: 'My runs', runningCount: 'running', attentionCount: 'to review', unnamed: 'Unnamed strategy', marketUnknown: 'Market details pending', brandName: 'QuantDinger', marketOpen: 'Market Open', aiAdvisor: 'AI investment advisor', globalGreeting: 'Good morning', globalSubtitle: 'AI quant strategies for global markets.', portfolioIntelligence: 'Portfolio intelligence', marketOpportunity: 'Market opportunity', simulatedPortfolio: 'Strategy portfolio (simulated)', ytdReturn: 'YTD return', vsBenchmark: 'vs. benchmark', aiStrategySpotlight: 'AI Strategy Spotlight', spotlightThesis: 'Capture trend continuation with dual technical confirmation and a stronger risk-adjusted return.', annualizedReturn: 'Annualized return', chooseMandate: 'Choose your mandate', exploreStrategy: 'Explore strategy', fullReport: 'Full report', recommendedForYou: 'Recommended for you'
   },
-  live: { title: 'Strategy runs', subtitle: 'Monitor strategy status, P&L, and runtime health.', console: 'Run center', attention: '{count} issue needs attention', attentionDesc: 'A strategy or account has an issue. Review it soon.', attentionShort: 'ETH grid account balance is low', view: 'Review now', todayPnl: "Today's P&L", totalPnl: 'Net P&L', running: 'Running', strategyUnit: 'strategies', drawdown: 'Drawdown', balanceLow: 'Available balance is below the safety line', handle: 'Handle', long: 'Long', readyCount: '{count} ready to start', total: 'All', positions: 'Positions', sectionRunning: 'Running', sectionAttention: 'Attention', sectionStopped: 'Stopped', noRunning: 'No running strategies', noRunningDesc: 'Choose a strategy and configure how it should run.', chooseStrategy: 'Choose strategy', updated: 'Updated just now', accountIssue: 'Reconnect the trading account', viewDetails: 'View details', profit: 'P&L', capital: 'Strategy capital', status: 'Status', start: 'Start', pause: 'Pause', systemHealthy: 'Runtime data is current', systemDegraded: 'Some data could not be loaded', strategyCount: '{count} strategies', requiresReview: 'Review', allClear: 'All clear', modeFilter: 'Execution mode', statusFilter: 'Runtime status', searchPlaceholder: 'Search strategy, symbol, or exchange', clearSearch: 'Clear search', noMatches: 'No matching strategies', updatedAt: 'Updated {time}', health_degraded: 'Degraded', health_stale: 'Delayed', health_offline: 'Offline', health_attention: 'Attention', spotMarket: 'Spot', swapMarket: 'Perpetual', strategyRuntime: 'Strategy', pendingOrders: '{count} pending orders', lastActive: 'Active {time}', noRuntimeData: 'No runtime record' },
+  live: { title: 'Strategy runs', subtitle: 'Monitor strategy status, P&L, and runtime health.', console: 'Run center', attention: '{count} issue needs attention', attentionDesc: 'A strategy or account has an issue. Review it soon.', attentionShort: 'ETH grid account balance is low', view: 'Review now', todayPnl: "Today's P&L", totalPnl: 'Net P&L', running: 'Running', strategyUnit: 'strategies', drawdown: 'Drawdown', balanceLow: 'Available balance is below the safety line', handle: 'Handle', long: 'Long', readyCount: '{count} ready to start', total: 'All', positions: 'Positions', sectionRunning: 'Running', sectionAttention: 'Attention', sectionStopped: 'Stopped', noRunning: 'No running strategies', noRunningDesc: 'Choose a strategy and configure how it should run.', chooseStrategy: 'Choose strategy', updated: 'Updated just now', accountIssue: 'Reconnect the trading account', viewDetails: 'View details', profit: 'P&L', capital: 'Strategy capital', status: 'Status', start: 'Start', pause: 'Pause', systemHealthy: 'Runtime data is current', systemDegraded: 'Some data could not be loaded', strategyCount: '{count} strategy | {count} strategies', requiresReview: 'Review', allClear: 'All clear', modeFilter: 'Execution mode', statusFilter: 'Runtime status', searchPlaceholder: 'Search strategy, symbol, or exchange', clearSearch: 'Clear search', noMatches: 'No matching strategies', updatedAt: 'Updated {time}', health_degraded: 'Degraded', health_stale: 'Delayed', health_offline: 'Offline', health_attention: 'Attention', spotMarket: 'Spot', swapMarket: 'Perpetual', strategyRuntime: 'Strategy', pendingOrders: '{count} pending orders', lastActive: 'Active {time}', noRuntimeData: 'No runtime record' },
   research: { title: 'AI Research', subtitle: 'Research assets through conversation', subtitleShort: 'Ask the market. Ask for evidence.', history: 'History', newChat: 'New chat', selectSymbol: 'Select symbol', assistantName: 'QuantDinger Research', welcome: 'Tell me the asset and question. I will return a conclusion, evidence, and risks.', sampleUser: 'Analyze the recent BTC/USDT trend. Is it worth watching now?', sampleUserShort: 'Is BTC worth watching now?', sampleAnswer: 'The short-term structure remains constructive, but price is close to prior resistance. Waiting for a pullback offers a better risk profile than chasing.', sampleAnswerShort: 'Short-term direction is unclear and chasing carries elevated risk. Wait for confirmation.', judgement: 'Current view: volatile range', trend: 'Trend', neutral: 'Neutral', trendDesc: 'Direction is unclear and price is range-bound.', risk: 'Risk', high: 'High', riskDesc: 'Volatility is elevated and chasing is risky.', sentiment: 'Sentiment', cautious: 'Cautious', sentimentDesc: 'Market participants remain cautious.', sourceFull: 'Based on price, volume, sentiment, and macro calendar · {time} {date}', continueHint: 'Continue with support levels, recent news, or suitable strategies.', promptPrice: 'Key levels', promptNews: 'Analyze news', promptStrategy: 'Suitable strategy', placeholderShort: 'Continue asking about BTC…', conclusion: 'Conclusion', evidence: 'Key evidence', evidenceOne: '4-hour averages remain positively aligned', evidenceTwo: 'Volume expands moderately on advances', evidenceThree: 'Prior highs still show visible selling pressure', source: 'Data as of {time} · 4H', fullReport: 'Full report', openIndicator: 'Open indicator chart', suggestions: 'Try asking', promptOne: 'Where is key support?', promptTwo: 'What risks matter most?', promptThree: 'Compare it with ETH', placeholder: 'Ask a research question…', send: 'Send', sending: 'Analyzing…', failed: 'Analysis failed. Try again.', emptyHistory: 'No previous chats', disclaimer: 'AI research is for reference only and is not investment advice.' },
   indicator: { previewName: 'EMA Trend', signalSummary: 'Indicator signal', bullish: 'Bullish', confidence: 'Signal strength', previewOrder: 'Preview order', mainChart: 'Main', subChart: 'Sub', signalText: 'EMA20 is above EMA60. Trend is firm.', aiExplain: 'AI insight', all: 'All', previewBuy: 'Preview buy order', previewAccount: 'Binance Main', m1: '1m', m5: '5m', m15: '15m', h1: '1h', h4: '4h', day: '1D' },
   profile: { title: 'Me', subtitle: 'Accounts, trading connections, and settings', credits: 'Credits', purchases: 'Purchased', broker: 'Trading account', brokerDesc: 'Connect an exchange or broker for strategies and quick trade', accountSecurity: 'Account security', notification: 'Notifications', language: 'Language', appearance: 'Appearance', dark: 'Dark', light: 'Light', about: 'About QuantDinger', logout: 'Sign out', vip: 'Member', normal: 'Standard', edit: 'Edit profile', invite: 'Invite friends', previewName: 'Mr. Lin', points: 'Points', boughtStrategies: 'Strategies', boughtIndicators: 'Indicators', mainAccount: 'Main account', connected: 'Connected', notConnected: 'Not connected', synced: 'Synced 2 minutes ago', assetsServices: 'Assets & services', myPurchases: 'My purchases', pointsMember: 'Points & membership', rechargeOrders: 'Top-up & orders', security: 'Security', mfa: 'MFA', enabled: 'Enabled', loginLog: 'Login history', preferenceSupport: 'Preferences & support', languageTheme: 'Language & theme', helpFeedback: 'Help & feedback' }
 }
 
-const zhTW = JSON.parse(JSON.stringify(zhCN))
-Object.assign(zhTW.nav, { strategy: '首頁', live: '運行', research: 'AI投研', indicator: '指標', profile: '我的' })
-Object.assign(zhTW.common, { createStrategy: '運行策略' })
-Object.assign(zhTW.strategy, { subtitle: '選一個適合你的策略，連接帳戶後即可運行', featured: '精選', mine: '我的策略', simulate: '先模擬體驗', details: '查看詳情', runNow: '連接實盤', marketTitle: '策略市場', search: '搜尋策略', riskPreference: '風險取向', stableRanking: '按最大回撤由低至高排序', balancedRanking: '按收益回撤比與市場熱度綜合排序', activeRanking: '按歷史收益與市場熱度綜合排序', popularRanking: '熱門策略排名', viewMore: '查看更多', statisticsPeriod: '統計週期', backtestSamples: '回測樣本', winRate: '勝率', updated: '更新於', performanceNotice: '歷史表現不代表未來收益', dataRiskTitle: '資料與風控', unifiedBacktest: '統一回測口徑', unifiedBacktestDesc: '便於橫向比較', riskComplete: '風險指標完整', riskCompleteDesc: '收益與回撤同看', tradeConfirm: '實盤前二次確認', tradeConfirmDesc: '核對帳戶與參數', myRuntime: '我的運行', runningCount: '運行中', attentionCount: '待處理', unnamed: '未命名策略', marketUnknown: '市場資料待補充' })
-Object.assign(zhTW.strategy, { welcomeEyebrow: 'QuantDinger 策略市場', riskLow: '低風險', riskMedium: '中風險', riskHigh: '高風險', returnDrawdownRatio: '收益回撤比', sharpeRatio: '夏普比率', profitLossRatio: '盈虧比', welcomeTitle: '執行之前，先看證據', welcomeSubtitle: '比較收益、回撤與風險，再決定是否執行策略。', riskPreference: '選擇適合你的風險偏好', watchlistTitle: '我的自選', watchlistSubtitle: '關注標的的最新行情', manageWatchlist: '管理自選', watchlistAsset: '標的', watchlistPrice: '最新價', watchlistChange: '24 小時漲跌', watchlistEmpty: '還沒有自選標的', watchlistEmptyDesc: '加入常看的標的，隨時掌握行情變化。', addWatchlist: '加入自選' })
-Object.assign(zhTW.strategy, { marketOpen: '市場交易中', aiAdvisor: 'AI 投資顧問', globalGreeting: '早安', globalSubtitle: '面向全球市場的 AI 量化策略', portfolioIntelligence: '投資組合情報', marketOpportunity: '市場機會', simulatedPortfolio: '策略組合（模擬）', ytdReturn: '年初至今回報', vsBenchmark: '較基準', aiStrategySpotlight: 'AI 策略焦點', spotlightThesis: '雙重技術訊號確認趨勢延續，力求提升風險調整後收益。', annualizedReturn: '年化收益', chooseMandate: '選擇風險委託', exploreStrategy: '探索策略', fullReport: '完整報告', recommendedForYou: '為你推薦' })
-Object.assign(zhTW.live, { title: '策略運行', subtitle: '統一查看策略狀態、盈虧和運行健康。', console: '運行中心', sectionRunning: '正在運行', sectionAttention: '需要處理', sectionStopped: '已停止', systemHealthy: '運行資料正常', systemDegraded: '部分資料載入失敗', strategyCount: '{count} 個策略', requiresReview: '待檢查', allClear: '狀態正常', modeFilter: '執行模式', statusFilter: '運行狀態', searchPlaceholder: '搜尋策略、標的或交易所', clearSearch: '清除搜尋', noMatches: '沒有符合條件的策略', updatedAt: '{time} 更新', health_degraded: '運行異常', health_stale: '資料延遲', health_offline: '已離線', health_attention: '需處理', spotMarket: '現貨', swapMarket: '永續', strategyRuntime: '策略運行', pendingOrders: '{count} 個待處理訂單', lastActive: '{time} 活躍', noRuntimeData: '暫無運行記錄' })
-Object.assign(zhTW.profile, { broker: '交易帳戶', brokerDesc: '連接交易所或券商，用於策略和閃電交易', language: '語言', languageTheme: '語言與主題', appearance: '外觀', dark: '深色', light: '淺色' })
+const zhTW = {
+  nav: {
+    strategy: '首頁',
+    live: '運行',
+    research: 'AI投研',
+    indicator: '指標',
+    profile: '我的'
+  },
+  common: {
+    notifications: '通知',
+    createStrategy: '運行策略',
+    retry: '重新載入',
+    loading: '載入中',
+    more: '查看更多',
+    today: '今日',
+    cumulative: '累計',
+    account: '帳戶',
+    settings: '設定'
+  },
+  strategy: {
+    title: '策略',
+    subtitle: '選一個適合你的策略，連接帳戶後即可運行',
+    featured: '精選',
+    mine: '我的策略',
+    preferenceTitle: '你更重視什麼？',
+    stable: '穩健',
+    stableDesc: '追求穩健，控制回撤',
+    balanced: '均衡',
+    balancedDesc: '攻守兼顧',
+    active: '更積極',
+    activeDesc: '追求更高收益',
+    recommended: '新手首選',
+    spot: '現貨',
+    riskLow: '低風險',
+    riskMedium: '中風險',
+    riskHigh: '高風險',
+    return: '歷史收益',
+    drawdown: '最大回撤',
+    users: '{count} 人正在使用',
+    simulate: '先模擬體驗',
+    details: '查看詳情',
+    moreTitle: '更多適合新手的策略',
+    emptyTitle: '暫時沒有符合條件的策略',
+    emptyDesc: '換個偏好，或稍後再來看看。',
+    mineEmptyTitle: '還沒有自己的策略',
+    mineEmptyDesc: '從精選範本開始，不必撰寫程式碼。',
+    mineAction: '選擇策略',
+    runNow: '連接實盤',
+    statusRunning: '運行中',
+    statusStopped: '已停止',
+    statusError: '需處理',
+    fallbackName: 'BTC 趨勢跟隨',
+    fallbackDesc: '適合盤整後出現趨勢的行情',
+    secondName: 'ETH 低頻網格',
+    secondDesc: '在震盪行情中自動低買高賣',
+    thirdName: '多幣種穩健輪動',
+    thirdDesc: '在主流幣之間分散配置',
+    yearReturn: '近 1 年收益',
+    viewAll: '查看全部策略',
+    cost: '費用',
+    free: '免費',
+    marketTitle: '策略市場',
+    search: '搜尋策略',
+    welcomeEyebrow: 'QuantDinger 策略市場',
+    welcomeTitle: '執行之前，先看證據',
+    welcomeSubtitle: '比較收益、回撤與風險，再決定是否執行策略。',
+    riskPreference: '選擇適合你的風險偏好',
+    stableRanking: '按最大回撤由低至高排序',
+    balancedRanking: '按收益回撤比與市場熱度綜合排序',
+    activeRanking: '按歷史收益與市場熱度綜合排序',
+    popularRanking: '熱門策略排名',
+    viewMore: '查看更多',
+    statisticsPeriod: '統計週期',
+    backtestSamples: '回測樣本',
+    returnDrawdownRatio: '收益回撤比',
+    winRate: '勝率',
+    sharpeRatio: '夏普比率',
+    profitLossRatio: '盈虧比',
+    updated: '更新於',
+    performanceNotice: '歷史表現不代表未來收益',
+    watchlistTitle: '我的自選',
+    watchlistSubtitle: '關注標的的最新行情',
+    manageWatchlist: '管理自選',
+    watchlistAsset: '標的',
+    watchlistPrice: '最新價',
+    watchlistChange: '24 小時漲跌',
+    watchlistEmpty: '還沒有自選標的',
+    watchlistEmptyDesc: '加入常看的標的，隨時掌握行情變化。',
+    addWatchlist: '加入自選',
+    dataRiskTitle: '資料與風控',
+    unifiedBacktest: '統一回測口徑',
+    unifiedBacktestDesc: '便於橫向比較',
+    riskComplete: '風險指標完整',
+    riskCompleteDesc: '收益與回撤同看',
+    tradeConfirm: '實盤前二次確認',
+    tradeConfirmDesc: '核對帳戶與參數',
+    myRuntime: '我的運行',
+    runningCount: '運行中',
+    attentionCount: '待處理',
+    unnamed: '未命名策略',
+    marketUnknown: '市場資料待補充',
+    brandName: 'QuantDinger',
+    marketOpen: '市場交易中',
+    aiAdvisor: 'AI 投資顧問',
+    globalGreeting: '早安',
+    globalSubtitle: '面向全球市場的 AI 量化策略',
+    portfolioIntelligence: '投資組合情報',
+    marketOpportunity: '市場機會',
+    simulatedPortfolio: '策略組合（模擬）',
+    ytdReturn: '年初至今回報',
+    vsBenchmark: '較基準',
+    aiStrategySpotlight: 'AI 策略焦點',
+    spotlightThesis: '雙重技術訊號確認趨勢延續，力求提升風險調整後收益。',
+    annualizedReturn: '年化收益',
+    chooseMandate: '選擇風險委託',
+    exploreStrategy: '探索策略',
+    fullReport: '完整報告',
+    recommendedForYou: '為你推薦'
+  },
+  live: {
+    title: '策略運行',
+    subtitle: '統一查看策略狀態、盈虧和運行健康。',
+    console: '運行中心',
+    attention: '有 {count} 個問題需要處理',
+    attentionDesc: '策略或帳戶狀態異常，請儘快確認。',
+    view: '立即處理',
+    todayPnl: '今日盈虧',
+    totalPnl: '累計盈虧',
+    running: '運行中',
+    total: '全部策略',
+    positions: '持倉',
+    sectionRunning: '正在運行',
+    sectionAttention: '需要處理',
+    sectionStopped: '已停止',
+    noRunning: '暫無運行中的策略',
+    noRunningDesc: '從策略頁選擇範本並連接交易帳戶。',
+    chooseStrategy: '選擇策略',
+    updated: '剛剛更新',
+    accountIssue: '交易帳戶需要重新連接',
+    viewDetails: '查看運行詳情',
+    profit: '浮動盈虧',
+    capital: '策略資金',
+    status: '狀態',
+    start: '啟動',
+    pause: '暫停',
+    attentionShort: 'ETH 網格帳戶餘額不足',
+    strategyUnit: '個策略',
+    drawdown: '目前回撤',
+    balanceLow: '可用餘額低於安全線',
+    handle: '處理',
+    long: '多倉',
+    readyCount: '準備啟動 {count}',
+    systemHealthy: '運行資料正常',
+    systemDegraded: '部分資料載入失敗',
+    strategyCount: '{count} 個策略',
+    requiresReview: '待檢查',
+    allClear: '狀態正常',
+    modeFilter: '執行模式',
+    statusFilter: '運行狀態',
+    searchPlaceholder: '搜尋策略、標的或交易所',
+    clearSearch: '清除搜尋',
+    noMatches: '沒有符合條件的策略',
+    updatedAt: '{time} 更新',
+    health_degraded: '運行異常',
+    health_stale: '資料延遲',
+    health_offline: '已離線',
+    health_attention: '需處理',
+    spotMarket: '現貨',
+    swapMarket: '永續',
+    strategyRuntime: '策略運行',
+    pendingOrders: '{count} 個待處理訂單',
+    lastActive: '{time} 活躍',
+    noRuntimeData: '暫無運行記錄'
+  },
+  research: {
+    title: 'AI投研',
+    subtitle: '像與研究員對話一樣分析標的',
+    history: '歷史',
+    newChat: '新對話',
+    selectSymbol: '選擇標的',
+    assistantName: 'QuantDinger 研究助手',
+    welcome: '告訴我想研究的標的和問題，我會提供結論、依據和風險。',
+    sampleUser: '分析一下 BTC/USDT 最近的趨勢，現在適合關注嗎？',
+    sampleAnswer: '短期仍呈上升趨勢，但價格接近前高，追漲的風險高於等待回測支撐。可留意成交量和 4 小時線的支撐位。',
+    conclusion: '結論',
+    evidence: '關鍵依據',
+    evidenceOne: '4 小時均線維持多頭排列',
+    evidenceTwo: '上漲時成交量溫和放大',
+    evidenceThree: '前高附近有明顯賣壓',
+    source: '資料截至 {time} · 4 小時週期',
+    fullReport: '查看完整報告',
+    openIndicator: '開啟指標圖表',
+    suggestions: '你還可以問',
+    promptOne: '關鍵支撐位在哪裡？',
+    promptTwo: '有哪些風險需要注意？',
+    promptThree: '與 ETH 比較一下',
+    placeholder: '輸入想研究的問題…',
+    send: '傳送',
+    sending: '分析中…',
+    failed: '分析失敗，請稍後再試',
+    emptyHistory: '還沒有歷史對話',
+    disclaimer: 'AI 結論僅供研究參考，不構成投資建議。',
+    subtitleShort: '詢問市場，也查證依據',
+    sampleUserShort: '幫我分析一下 BTC 現在適不適合關注？',
+    sampleAnswerShort: '短期方向不明，追漲風險較高，可等待趨勢確認。',
+    judgement: '目前判斷為高波動震盪',
+    trend: '趨勢',
+    neutral: '中性',
+    trendDesc: '短期方向不明，以區間波動為主。',
+    risk: '風險',
+    high: '偏高',
+    riskDesc: '市場波動較大，追漲風險較高。',
+    sentiment: '情緒',
+    cautious: '謹慎',
+    sentimentDesc: '市場情緒偏謹慎，觀望氣氛濃厚。',
+    sourceFull: '依據價格、成交量、市場情緒及總經日曆 · 更新於 {date} {time}',
+    continueHint: '還可以詢問關鍵支撐位、近期新聞或適合的策略。',
+    promptPrice: '關鍵價位',
+    promptNews: '分析新聞',
+    promptStrategy: '適合什麼策略',
+    placeholderShort: '繼續詢問 BTC…'
+  },
+  indicator: {
+    previewName: 'EMA 趨勢',
+    signalSummary: '指標訊號',
+    bullish: '偏多',
+    confidence: '訊號強度',
+    previewOrder: '預覽訂單',
+    mainChart: '主圖',
+    subChart: '副圖',
+    signalText: 'EMA20 位於 EMA60 上方，趨勢偏強',
+    aiExplain: 'AI 解讀',
+    all: '全部',
+    previewBuy: '預覽買入訂單',
+    previewAccount: 'Binance 主帳戶',
+    m1: '1分',
+    m5: '5分',
+    m15: '15分',
+    h1: '1時',
+    h4: '4時',
+    day: '日線'
+  },
+  profile: {
+    title: '我的',
+    subtitle: '帳戶、交易連接與應用程式設定',
+    credits: '積分餘額',
+    purchases: '已購策略',
+    broker: '交易帳戶',
+    brokerDesc: '連接交易所或券商，用於策略和閃電交易',
+    accountSecurity: '帳戶安全',
+    notification: '通知設定',
+    language: '語言',
+    appearance: '外觀',
+    dark: '深色',
+    light: '淺色',
+    about: '關於 QuantDinger',
+    logout: '登出',
+    vip: '會員',
+    normal: '一般使用者',
+    edit: '編輯個人資料',
+    invite: '邀請好友',
+    previewName: '林先生',
+    points: '積分',
+    boughtStrategies: '已購策略',
+    boughtIndicators: '已購指標',
+    mainAccount: '主帳戶',
+    connected: '連接正常',
+    notConnected: '未連接',
+    synced: '上次同步於 2 分鐘前',
+    assetsServices: '資產與服務',
+    myPurchases: '我的購買',
+    pointsMember: '積分與會員',
+    rechargeOrders: '儲值與訂單',
+    security: '安全',
+    mfa: 'MFA 雙重驗證',
+    enabled: '已啟用',
+    loginLog: '登入紀錄',
+    preferenceSupport: '偏好與支援',
+    languageTheme: '語言與主題',
+    helpFeedback: '說明與意見回饋'
+  }
+}
 
 const jaJP = JSON.parse(JSON.stringify(enUS))
 Object.assign(jaJP.nav, { strategy: 'ホーム', live: '運用', research: 'AIリサーチ', indicator: '指標', profile: 'マイページ' })
@@ -89,27 +363,16 @@ Object.assign(zhTW.strategy, { strategyPortfolio: '策略組合', cumulativeRetu
 Object.assign(jaJP.strategy, { strategyPortfolio: '戦略ポートフォリオ', cumulativeReturn: '累積リターン', totalEquity: 'ポートフォリオ資産', noPortfolioHistory: '運用履歴はまだありません' })
 Object.assign(koKR.strategy, { strategyPortfolio: '전략 포트폴리오', cumulativeReturn: '누적 수익률', totalEquity: '포트폴리오 자산', noPortfolioHistory: '포트폴리오 이력이 없습니다' })
 
-Object.assign(zhCN.strategy, { globalIndices: '全球市场', globalIndicesSubtitle: '主要指数实时概览', marketDataDelayed: '市场数据暂时不可用', indexUpdated: '{time} 更新' })
-Object.assign(enUS.strategy, { globalIndices: 'Global markets', globalIndicesSubtitle: 'Live overview of major indices', marketDataDelayed: 'Market data is temporarily unavailable', indexUpdated: 'Updated {time}' })
-Object.assign(zhTW.strategy, { globalIndices: '全球市場', globalIndicesSubtitle: '主要指數即時概覽', marketDataDelayed: '市場數據暫時不可用', indexUpdated: '{time} 更新' })
-Object.assign(jaJP.strategy, { globalIndices: 'グローバル市場', globalIndicesSubtitle: '主要指数のリアルタイム概況', marketDataDelayed: '市場データを取得できません', indexUpdated: '{time} 更新' })
-Object.assign(koKR.strategy, { globalIndices: '글로벌 시장', globalIndicesSubtitle: '주요 지수 실시간 개요', marketDataDelayed: '시장 데이터를 불러올 수 없습니다', indexUpdated: '{time} 업데이트' })
-
-Object.assign(zhCN.strategy, { indices: '全球指数', cryptoBenchmarks: '加密基准', cryptoBenchmarksSubtitle: 'BTC、ETH 等主流资产实时行情', marketCategory: '市场类别', portfolioScopeAll: '全部策略口径 · {count} 个运行中' })
-Object.assign(enUS.strategy, { indices: 'Global indices', cryptoBenchmarks: 'Crypto benchmarks', cryptoBenchmarksSubtitle: 'Live prices for BTC, ETH, and other major assets', marketCategory: 'Market category', portfolioScopeAll: 'All strategies · {count} running' })
-Object.assign(zhTW.strategy, { indices: '全球指數', cryptoBenchmarks: '加密基準', cryptoBenchmarksSubtitle: 'BTC、ETH 等主流資產即時行情', marketCategory: '市場類別', portfolioScopeAll: '全部策略口徑 · {count} 個運行中' })
-Object.assign(jaJP.strategy, { indices: 'グローバル指数', cryptoBenchmarks: '暗号資産ベンチマーク', cryptoBenchmarksSubtitle: 'BTC・ETHなど主要資産のリアルタイム価格', marketCategory: '市場カテゴリー', portfolioScopeAll: '全戦略ベース · 稼働中 {count}件' })
-Object.assign(koKR.strategy, { indices: '글로벌 지수', cryptoBenchmarks: '가상자산 벤치마크', cryptoBenchmarksSubtitle: 'BTC, ETH 등 주요 자산 실시간 시세', marketCategory: '시장 분류', portfolioScopeAll: '전체 전략 기준 · {count}개 실행 중' })
 Object.assign(zhCN.strategy, { runningLiveScope: '运行中实盘 · {count} 个策略', livePortfolioEquity: '实盘组合权益' })
 Object.assign(enUS.strategy, { runningLiveScope: 'Running live · {count} strategies', livePortfolioEquity: 'Live portfolio equity' })
 Object.assign(zhTW.strategy, { runningLiveScope: '運行中實盤 · {count} 個策略', livePortfolioEquity: '實盤組合權益' })
 Object.assign(jaJP.strategy, { runningLiveScope: '稼働中のライブ · {count}件', livePortfolioEquity: 'ライブ運用資産' })
 Object.assign(koKR.strategy, { runningLiveScope: '실거래 실행 중 · {count}개 전략', livePortfolioEquity: '실거래 포트폴리오 자산' })
 
-Object.assign(zhCN.live, { allModes: '全部模式', leverageTag: '{value}× 杠杆', createdAt: '创建 {date}' })
-Object.assign(enUS.live, { allModes: 'All modes', leverageTag: '{value}× leverage', createdAt: 'Created {date}' })
-Object.assign(zhTW.live, { allModes: '全部模式', leverageTag: '{value}× 槓桿', createdAt: '建立 {date}' })
-Object.assign(jaJP.live, { allModes: 'すべてのモード', leverageTag: 'レバレッジ {value}×', createdAt: '作成 {date}' })
-Object.assign(koKR.live, { allModes: '모든 모드', leverageTag: '{value}× 레버리지', createdAt: '{date} 생성' })
+Object.assign(zhCN.live, { allModes: '全部模式', leverageTag: '{value}× 杠杆', createdAt: '创建时间', capitalCurrency: '资金 · {currency}' })
+Object.assign(enUS.live, { allModes: 'All modes', leverageTag: '{value}× leverage', createdAt: 'Created', capitalCurrency: 'Capital · {currency}' })
+Object.assign(zhTW.live, { allModes: '全部模式', leverageTag: '{value}× 槓桿', createdAt: '建立時間', capitalCurrency: '資金 · {currency}' })
+Object.assign(jaJP.live, { allModes: 'すべてのモード', leverageTag: 'レバレッジ {value}×', createdAt: '作成日時', capitalCurrency: '資金 · {currency}' })
+Object.assign(koKR.live, { allModes: '모든 모드', leverageTag: '{value}× 레버리지', createdAt: '생성 시간', capitalCurrency: '자금 · {currency}' })
 
 export default { 'zh-CN': zhCN, 'zh-TW': zhTW, 'en-US': enUS, 'ja-JP': jaJP, 'ko-KR': koKR }

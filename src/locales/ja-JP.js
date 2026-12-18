@@ -1178,6 +1178,7 @@ export default {
     hide_password: 'パスワードを隠す',
     title: 'ログイン',
     subtitle: 'ログインして戦略・資産・相場データにアクセス',
+    welcome: 'おかえりなさい',
     tab_login: 'ログイン',
     tab_register: '登録',
     tab_forgot: 'パスワードを忘れた',

@@ -39,18 +39,22 @@ function textColor (h, s, light, backgroundColor = light ? '#ffffff' : '#141414'
 export function dingerPalette (primaryColor, light) {
   const accent = /^#[0-9a-f]{6}$/i.test(primaryColor || '') ? primaryColor.toLowerCase() : '#13c2c2'
   const h = hue(accent)
+  const neutral = /^#([0-9a-f]{2})\1\1$/.test(accent)
   // Warm accents belong to the downward side; cool accents to the upward side.
   // The opposite side stays distinct, including under red and orange themes.
   const warm = h < 0.19 || h > 0.88
-  const upHue = warm ? 0.46 : h
+  const upHue = warm || neutral ? 0.46 : h
   const downHue = warm ? h : 0.015
-  const fill = hsl(h, 0.44, light ? 0.95 : 0.16)
-  const ink = textColor(h, 0.72, light, fill)
+  const fill = hsl(h, neutral ? 0 : 0.44, light ? 0.95 : 0.16)
+  const ink = textColor(h, neutral ? 0 : 0.72, light, fill)
   const upText = textColor(upHue, 0.72, light)
   const downText = textColor(downHue, 0.72, light)
-  const path = light ? textColor(h, 0.62, true) : hsl(h, 0.62, 0.81)
+  const path = neutral ? (light ? '#303030' : accent) : light ? textColor(h, 0.62, true) : hsl(h, 0.62, 0.81)
   const center = light ? '#98651c' : '#e9bc66'
-  const heat = (light ? [0.96, 0.86, 0.71, 0.54, 0.38, 0.25] : [0.12, 0.22, 0.34, 0.47, 0.64, 0.8]).map((l, i) => hsl(h, light ? 0.36 + i * 0.075 : 0.36 + Math.min(i, 4) * 0.09, l))
+  const heat = (light ? [0.96, 0.86, 0.71, 0.54, 0.38, 0.25] : [0.12, 0.22, 0.34, 0.47, 0.64, 0.8]).map((l, i) => {
+    const saturation = light ? 0.36 + i * 0.075 : 0.36 + Math.min(i, 4) * 0.09
+    return hsl(h, neutral ? 0 : saturation, l)
+  })
   return {
     surface: {
       up: hsl(upHue, 0.76, light ? 0.43 : 0.53),
@@ -69,7 +73,7 @@ export function dingerPalette (primaryColor, light) {
       '--dg-down': downText,
       '--dg-path': path,
       '--dg-center': center,
-      '--dg-path-border': hsl(h, 0.33, light ? 0.8 : 0.3),
+      '--dg-path-border': hsl(h, neutral ? 0 : 0.33, light ? 0.8 : 0.3),
       '--dg-heatmap': `linear-gradient(90deg, ${heat.join(', ')})`
     }
   }

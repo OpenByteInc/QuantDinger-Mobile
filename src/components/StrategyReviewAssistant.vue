@@ -1,7 +1,8 @@
 <template>
-  <section class="strategy-review" :aria-label="$t('reviewChat.title')">
+  <section class="strategy-review" :aria-label="$t('reviewChat.title')" :style="viewportHeight ? { height: viewportHeight + 'px' } : undefined">
     <header class="review-heading">
-      <div><h3>{{ $t('reviewChat.title') }}</h3><p>{{ strategyName }}</p></div>
+      <button type="button" :aria-label="$t('common.back')" @click="$emit('back')"><van-icon name="arrow-left" /></button>
+      <div><h1>{{ $t('reviewChat.title') }}</h1><p>{{ strategyName || loadedName || '#' + strategyId }}</p></div>
       <button type="button" :disabled="busy" :aria-label="$t('reviewChat.history')" @click="openHistory"><van-icon name="clock-o" /></button>
       <button type="button" :disabled="busy" :aria-label="$t('reviewChat.new')" @click="newConversation"><van-icon name="plus" /></button>
     </header>
@@ -9,12 +10,18 @@
       <TradeOptionPicker v-model="lookbackDays" :label="$t('reviewChat.scope')" :options="rangeOptions" :disabled="busy" />
       <span>{{ $t('reviewChat.readOnly') }}</span>
     </div>
-    <details class="review-disclosure"><summary>{{ $t('reviewChat.evidence') }}</summary><p>{{ $t('reviewChat.contextHelp') }}</p></details>
-    <div class="review-messages" :aria-busy="busy">
+    <div ref="thread" class="review-messages" :aria-busy="busy">
+      <details class="review-disclosure"><summary>{{ $t('reviewChat.evidence') }}</summary><p>{{ $t('reviewChat.contextHelp') }}</p></details>
       <van-loading v-if="historyLoading" class="review-loading" vertical>{{ $t('common.loading') }}</van-loading>
+      <div v-else-if="!messages.length && selectedTrade" class="review-welcome">
+        <h2>{{ $t('live_detail.reviewTrade') }}</h2>
+        <p>{{ selectedTrade.action }} · {{ selectedTrade.symbol }} · {{ selectedTrade.time }}</p>
+        <p>{{ $t('live_detail.executionPrice') }} {{ selectedTrade.price }} · {{ $t('live_detail.quantity') }} {{ selectedTrade.quantity }}</p>
+        <p v-if="tradeOutsideWindow" class="review-notice" role="status">{{ $t('live_detail.outsideReviewWindow') }}</p>
+      </div>
       <div v-else-if="!messages.length" class="review-welcome">
         <van-icon name="chat-o" />
-        <h4>{{ $t('reviewChat.welcome') }}</h4><p>{{ $t('reviewChat.welcomeHint') }}</p>
+        <h2>{{ $t('reviewChat.welcome') }}</h2><p>{{ $t('reviewChat.welcomeHint') }}</p>
         <div class="review-prompts"><button v-for="key in prompts" :key="key" type="button" @click="usePrompt(key)">{{ $t('reviewChat.prompt.' + key) }}<van-icon name="arrow" /></button></div>
       </div>
       <article v-for="(message, index) in messages" :key="index" :class="['review-message', message.role]">
@@ -53,12 +60,11 @@
         </template>
       </article>
       <p v-if="loading" class="review-progress" role="status"><van-loading size="16" />{{ $t('reviewChat.working') }}</p>
-      <div v-if="error" class="review-notice" role="alert"><p>{{ $t(error) }}</p><button v-if="error === 'reviewChat.historyFailed'" type="button" :disabled="busy" @click="loadHistory(!messages.length)">{{ $t('ai_parity.retry') }}</button></div>
+      <div v-if="error" class="review-notice" role="alert"><p>{{ $t(error) }}</p><button v-if="error === 'reviewChat.historyFailed'" type="button" :disabled="busy" @click="loadHistory(!messages.length && !selectedTrade)">{{ $t('ai_parity.retry') }}</button></div>
       <AiUsageReceipt :usage="failedUsage" />
-      <div ref="end" />
     </div>
     <div class="review-composer">
-      <textarea ref="input" v-model="draft" rows="3" maxlength="6000" :disabled="busy || unsaved" :placeholder="$t('reviewChat.placeholder')" :aria-label="$t('reviewChat.placeholder')" @keydown.ctrl.enter.prevent="send" @keydown.meta.enter.prevent="send" />
+      <textarea ref="input" v-model="draft" rows="2" maxlength="6000" :disabled="busy || unsaved" :placeholder="$t('reviewChat.placeholder')" :aria-label="$t('reviewChat.placeholder')" @keydown.ctrl.enter.prevent="send" @keydown.meta.enter.prevent="send" />
       <div class="review-composer-tools"><AiModelPicker v-model="model" v-model:reasoning="reasoning" :disabled="busy" /><button class="review-send" type="button" :disabled="busy || unsaved || !draft.trim() || !model" :aria-label="$t('reviewChat.send')" @click="send"><van-icon name="arrow-up" /></button></div>
     </div>
     <van-popup v-model:show="historyOpen" teleport="body" position="bottom" round class="review-history-sheet">
@@ -81,16 +87,61 @@ import { highlightReviewValues } from '@/utils/reviewValueHighlight'
 export default {
   name: 'StrategyReviewAssistant',
   components: { AiModelPicker, AiUsageReceipt, TradeOptionPicker },
-  props: { strategyId: { type: Number, required: true }, strategyName: { type: String, default: '' } },
-  data: () => ({ historyOpen: false, unsaved: false, draft: '', model: '', reasoning: '', lookbackDays: '30', messages: [], history: [], historyId: null, loading: false, historyLoading: false, error: '', failedUsage: null, sequence: 0, prompts: ['why', 'adjust', 'risk', 'validate'] }),
+  emits: ['back'],
+  props: {
+    strategyId: { type: Number, required: true },
+    strategyName: { type: String, default: '' },
+    trade: { type: Object, default: null }
+  },
+  data: () => ({
+    viewportHeight: null, loadedName: '', selectedTrade: null,
+    historyOpen: false, unsaved: false, draft: '', model: '', reasoning: '', lookbackDays: '30',
+    messages: [], history: [], historyId: null, loading: false, historyLoading: false,
+    error: '', failedUsage: null, sequence: 0, prompts: ['why', 'adjust', 'risk', 'validate']
+  }),
   computed: {
     busy() { return this.loading || this.historyLoading },
+    tradeOutsideWindow() {
+      return this.selectedTrade?.timestamp != null && this.selectedTrade.timestamp < Date.now() - Number(this.lookbackDays) * 86400000
+    },
     rangeOptions() { return [7, 30, 90].map(days => ({ value: String(days), label: this.$t('reviewChat.days', { days }) })) }
   },
-  watch: { strategyId() { this.sequence++; this.loading = false; this.historyLoading = false; this.history = []; this.newConversation(); this.loadHistory(true) } },
-  mounted() { this.loadHistory(true) },
-  beforeUnmount() { this.sequence++ },
+  watch: {
+    draft() { this.$nextTick(this.resizeDraft) },
+    strategyId() { this.sequence++; this.loading = false; this.historyLoading = false; this.history = []; this.newConversation(); this.loadHistory(true) }
+  },
+  mounted() {
+    this.syncViewport()
+    window.visualViewport?.addEventListener('resize', this.syncViewport)
+    if (!this.strategyName) this.loadName()
+    if (this.trade) {
+      this.selectedTrade = this.trade
+      this.draft = this.$t('live_detail.tradePrompt', this.trade)
+      if (this.tradeOutsideWindow) this.lookbackDays = '90'
+    } else this.loadHistory(true)
+  },
+  beforeUnmount() {
+    this.sequence++
+    if (typeof window !== 'undefined') window.visualViewport?.removeEventListener('resize', this.syncViewport)
+  },
   methods: {
+    async loadName() {
+      const id = this.strategyId
+      try {
+        const { data } = await strategyApi.getDetail(id, { suppressErrorToast: true })
+        if (this.strategyId === id) this.loadedName = data?.strategy_name || data?.name || ''
+      } catch { this.loadedName = '' }
+    },
+    syncViewport() {
+      const viewport = window.visualViewport
+      this.viewportHeight = viewport && viewport.scale === 1 ? Math.round(viewport.height) : null
+    },
+    resizeDraft() {
+      const input = this.$refs.input
+      if (!input) return
+      input.style.height = 'auto'
+      input.style.height = input.scrollHeight + 'px'
+    },
     markdown(text) { return renderMobileMarkdown(reviewAnswer(text).text).map(block => block.type === 'html' ? { ...block, html: highlightReviewValues(block.html) } : block) },
     highlightText(text) { return highlightReviewValues(escapeMarkdownHtml(reviewAnswer(text).text)) },
     references: reviewReferences,
@@ -107,8 +158,23 @@ export default {
     gapLabel(gap) { const key = 'strategyReviewV2.gap.' + gap; return this.$te(key) ? this.$t(key) : gap },
     formatTime(value) { if (value == null) return '—'; const date = new Date(typeof value === 'number' ? value * 1000 : value); return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString(this.$i18n.locale) },
     usePrompt(key) { this.draft = this.$t('reviewChat.prompt.' + key); this.$nextTick(() => this.$refs.input?.focus()) },
-    newConversation() { this.sequence++; this.historyOpen = false; this.messages = []; this.historyId = null; this.draft = ''; this.error = ''; this.failedUsage = null; this.unsaved = false },
-    scroll() { this.$nextTick(() => this.$refs.end?.scrollIntoView({ block: 'nearest' })) },
+    newConversation() {
+      this.sequence++
+      this.historyOpen = false
+      this.messages = []
+      this.historyId = null
+      this.selectedTrade = null
+      this.draft = ''
+      this.error = ''
+      this.failedUsage = null
+      this.unsaved = false
+    },
+    scroll() {
+      this.$nextTick(() => {
+        const thread = this.$refs.thread
+        if (thread) thread.scrollTop = thread.scrollHeight
+      })
+    },
     async openHistory() { const seq = this.sequence; await this.loadHistory(); if (seq === this.sequence && !this.error) this.historyOpen = true },
     async loadHistory(restore = false) {
       const seq = this.sequence
@@ -136,10 +202,12 @@ export default {
         if (res?.code !== 1 || !res.data) throw new Error('history')
         const report = res.data
         this.historyId = report.history_id || id
+        this.selectedTrade = null
         this.unsaved = false
         this.lookbackDays = String(report.lookback_days || 30)
         this.messages = Array.isArray(report.conversation) && report.conversation.length ? report.conversation : [{ role: 'assistant', lookback_days: report.lookback_days, created_at: report.generated_at, content: [report.ai?.summary, ...(report.ai?.issues || []).map(item => [item.interpretation, item.proposed_change, item.tradeoff].filter(Boolean).join('\n\n'))].filter(Boolean).join('\n\n'), ai_usage: report.ai_usage }]
         this.draft = ''
+        this.scroll()
       } catch { if (seq === this.sequence) this.error = 'reviewChat.historyFailed' }
       finally { if (seq === this.sequence) this.historyLoading = false }
     },

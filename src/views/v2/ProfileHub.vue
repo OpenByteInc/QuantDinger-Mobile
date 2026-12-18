@@ -158,14 +158,13 @@ function handleMenu(item){router.push(item.path)} function onAvatarError(e){if(e
 .identity-email-line { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 .identity-email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--v2-muted); font-size: 13px; }
 .email-visibility { flex: 0 0 32px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--v2-muted); font-size: 16px; }
-.stats { display: grid; grid-template-columns: 1.4fr 1fr 1fr; padding: 14px 0; }
-.stats button { display: flex; flex-direction: column; align-items: center; justify-content: space-between; min-width: 0; min-height: 44px; padding: 0 8px; border: 0; background: transparent; color: var(--v2-text); }
-.stats button + button { border-left: 1px solid var(--v2-line); }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stats button { position: relative; display: flex; flex-direction: column-reverse; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--v2-text); text-align: center; }
+.stats button + button::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 1px; background: var(--v2-line); }
 .stats button:only-child { grid-column: 1 / -1; }
-.stats span, .stats strong { display: block; }
+.stats span, .stats strong { display: block; max-width: 100%; overflow-wrap: anywhere; }
 .stats span { color: var(--v2-muted); font-size: 12px; line-height: 1.4; }
-.stats strong { margin-top: 6px; font-size: clamp(16px, 4.8vw, 20px); font-weight: 650; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.stats button:first-child strong { color: var(--accent-ink); }
+.stats strong { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .account { display: grid; grid-template-columns: 36px minmax(0, 1fr) 16px; align-items: center; gap: 12px; width: 100%; min-height: 68px; margin-top: 12px; padding: 12px 14px; color: var(--v2-text); text-align: left; }
 .account-logo { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--v2-surface-2); color: var(--v2-muted); font-size: 22px; }
 .account-copy { min-width: 0; }
@@ -192,15 +191,13 @@ function handleMenu(item){router.push(item.path)} function onAvatarError(e){if(e
 .profile-page .logout-button { min-height: 46px; margin-top: 18px; border: 1px solid var(--panel-line); border-radius: var(--panel-radius); background: var(--v2-surface); color: var(--v2-text); font-size: 14px; font-weight: 400; }
 .profile-page button:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: -2px; }
 .menu-list button:active, .account:active { background: var(--v2-surface-2); }
-@media (max-width: 360px) { .identity { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; } .identity-avatar, .identity img { width: 48px; height: 48px; } .identity h2 { font-size: 18px; } .stats button { padding-inline: 4px; } .stats strong { font-size: 16px; } .menu-list button { gap: 8px; } }
+@media (max-width: 360px) { .identity { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; } .identity-avatar, .identity img { width: 48px; height: 48px; } .identity h2 { font-size: 18px; } .stats strong { font-size: 16px; } .menu-list button { gap: 8px; } }
 
 .profile-head { display:flex; align-items:center; justify-content:space-between; min-height:56px; }
 .profile-head h1 { font-size:21px; margin:0; }
 .identity { padding:12px 0 16px; }
 .profile-page .stats, .profile-page .menu-list { background:none; border:0; border-radius:0; box-shadow:none; margin-top:0; }
 .profile-page .stats { padding:0 0 12px; }
-.stats button { display:flex; flex-direction:column-reverse; align-items:center; gap:4px; }
-.stats button strong, .stats button:first-child strong { font-size:18px; color:var(--v2-text); margin:0; }
 .profile-page .account { background:transparent; border:1px solid var(--panel-line); margin:4px 0 12px; }
 .account-heading { font-size:15px; color:var(--v2-text); font-weight:650; }
 .account-copy strong { font-size:13px; font-weight:400; color:var(--v2-muted); }

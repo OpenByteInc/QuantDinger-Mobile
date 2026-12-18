@@ -1,5 +1,5 @@
 <template>
-  <section class="trade-terminal" :class="{ unavailable: !isCrypto && !isStockMarket && market !== 'Futures' }">
+  <section class="trade-terminal" :class="{ 'stock-market': isStockMarket, unavailable: !isCrypto && !isStockMarket && market !== 'Futures' }">
     <van-loading v-if="isCrypto && !initialized && !dataError" />
     <template v-else-if="isCrypto">
       <header class="terminal-head">

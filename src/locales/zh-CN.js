@@ -1266,6 +1266,7 @@ export default {
     hide_password: '隐藏密码',
     title: '登录',
     subtitle: '安全登录后即可访问策略、资产与市场数据',
+    welcome: '欢迎回来',
     tab_login: '登录',
     tab_register: '注册',
     tab_forgot: '忘记密码',

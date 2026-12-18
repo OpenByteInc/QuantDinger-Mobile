@@ -45,11 +45,11 @@
       <p class="section-description">{{ $t(productType === 'credits' ? 'creditTopup.hint' : 'membership.plansDescription') }}</p>
       <div v-if="loading && !planItems.length" class="plans-loading">
         <van-loading size="22" />
-        <span>{{ tr('profile.pay_loading_plans', '正在加载套餐…') }}</span>
+        <span>{{ $t('profile.pay_loading_plans') }}</span>
       </div>
       <div v-else-if="plansLoadError" class="plans-error">
         <van-icon name="warning-o" />
-        <span>{{ tr('profile.pay_load_failed', '套餐加载失败，请检查网络后重试') }}</span>
+        <span>{{ $t('profile.pay_load_failed') }}</span>
         <van-button size="small" plain @click="load">{{ $t('common.retry') }}</van-button>
       </div>
       <div v-else-if="planItems.length" class="plan-grid">
@@ -74,7 +74,7 @@
           </div>
         </button>
       </div>
-      <van-empty v-else :description="tr('profile.pay_no_plans', '暂无可购买套餐')" />
+      <van-empty v-else :description="$t('profile.pay_no_plans')" />
     </div>
 
     <div ref="creditsHistory" class="section credits-history">
@@ -127,8 +127,8 @@
     >
       <div class="method-sheet">
         <div class="chain-head">
-          <div class="chain-title">{{ tr('profile.pay_method_title', '选择支付方式') }}</div>
-          <div class="chain-desc">{{ tr('profile.pay_method_desc', '选择稳定币或银行卡完成支付') }}</div>
+          <div class="chain-title">{{ $t('profile.pay_method_title') }}</div>
+          <div class="chain-desc">{{ $t('profile.pay_method_desc') }}</div>
           <button type="button" class="icon-close chain-close" :aria-label="$t('common.close')" @click="closeMethodPicker">
             <van-icon name="cross" />
           </button>
@@ -150,7 +150,7 @@
             </span>
             <van-icon class="method-arrow" name="arrow" />
           </button>
-          <van-empty v-if="!availablePaymentMethods.length" :description="tr('profile.pay_no_method', '该套餐暂未配置支付方式')" />
+          <van-empty v-if="!availablePaymentMethods.length" :description="$t('profile.pay_no_method')" />
         </div>
       </div>
     </van-popup>
@@ -185,7 +185,7 @@
         </div>
         <div v-else-if="!availableChains.length" class="chain-error">
           <van-icon name="warning-o" />
-          <span>{{ tr('profile.pay_no_chains_currency', `No ${selectedCurrency} receiving address is configured`, { currency: selectedCurrency }) }}</span>
+          <span>{{ $t('profile.pay_no_chains_currency', { currency: selectedCurrency }) }}</span>
         </div>
         <div v-else class="chain-list">
           <button
@@ -243,8 +243,8 @@
             <img :src="paymentMethodLogo(activeCurrency)" alt="" />
           </div>
           <div class="usdt-head-text">
-            <div class="usdt-title">{{ activeCurrency }} {{ tr('profile.pay_crypto_title', '支付') }}</div>
-            <div class="usdt-desc">{{ tr('profile.pay_crypto_desc', `请通过 ${order.chain || 'TRC20'} 支付准确的 ${activeCurrency} 金额`, { chain: order.chain || 'TRC20', currency: activeCurrency }) }}</div>
+            <div class="usdt-title">{{ activeCurrency }} {{ $t('profile.pay_crypto_title') }}</div>
+            <div class="usdt-desc">{{ $t('profile.pay_crypto_desc', { chain: order.chain || 'TRC20', currency: activeCurrency }) }}</div>
           </div>
           <button type="button" class="icon-close usdt-close" :aria-label="$t('common.close')" @click="closePay">
             <van-icon name="cross" />

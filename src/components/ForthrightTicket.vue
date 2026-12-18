@@ -218,22 +218,22 @@ export default {
   --fd-accent: var(--primary-color, var(--v2-brand));
   --fd-wash: color-mix(in srgb, var(--fd-accent) 11%, transparent);
   font-size: 12px;
-  padding: 4px 0;
+  padding: 0;
   min-width: 0;
   grid-column: 1 / -1;
   color: var(--fd-ink);
   container-type: inline-size;
 }
 .fd-ticket summary, .fd-tools, .fd-history, .fd-ticket button { display: flex; align-items: center; }
-.fd-ticket summary { cursor: pointer; gap: 8px; min-height: 36px; padding: 4px 2px; list-style: none; line-height: 1.45; }
+.fd-ticket summary { cursor: pointer; gap: 7px; min-height: 44px; padding: 4px 0; list-style: none; line-height: 1.4; overflow-wrap: anywhere; }
 .fd-ticket summary::-webkit-details-marker { display: none; }
-.fd-ticket summary strong { font-size: 13px; font-weight: 600; }
+.fd-ticket summary strong { margin-inline-end: auto; font-size: 13px; font-weight: 600; }
 .fd-ticket svg { flex-shrink: 0; width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; fill: none; }
 .fd-ticket summary svg { color: var(--fd-accent); }
-.fd-summary { margin-inline-start: auto; text-align: end; color: var(--fd-secondary); }
+.fd-summary { min-width: 0; text-align: end; color: var(--fd-secondary); }
 .fd-ticket summary::after { content: ''; height: 6px; width: 6px; flex: none; border: solid var(--fd-secondary); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin: -3px 4px 0; }
 .fd-ticket details[open] summary::after { transform: rotate(225deg); margin-top: 3px; }
-.fd-ticket details[open] .fd-summary { visibility: hidden; }
+.fd-ticket details[open] .fd-summary { display: none; }
 .fd-terms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 3px 0 12px; }
 .fd-terms.is-paired { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .fd-parameters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -265,8 +265,14 @@ export default {
   .fd-terms label:only-child { grid-column: 1 / -1; }
   .fd-ticket input, .fd-ticket select { height: 40px; }
   .fd-ticket button { min-height: 36px; }
-  .fd-ticket summary strong { flex-shrink: 0; }
+  .fd-ticket summary strong { flex-shrink: 0; max-width: 44%; }
   .fd-summary { font-size: 11px; }
   .fd-history { margin-inline-start: auto; }
+}
+@container (max-width: 335px) {
+  .fd-ticket summary { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; row-gap: 2px; padding: 8px 0; }
+  .fd-ticket summary strong { max-width: none; }
+  .fd-summary { grid-column: 2; text-align: start; }
+  .fd-ticket summary::after { grid-column: 3; grid-row: 1 / 3; }
 }
 </style>

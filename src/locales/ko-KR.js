@@ -1178,6 +1178,7 @@ export default {
     hide_password: '비밀번호 숨기기',
     title: '로그인',
     subtitle: '로그인하여 전략, 자산, 시장 데이터에 접근하세요',
+    welcome: '다시 오신 걸 환영해요',
     tab_login: '로그인',
     tab_register: '회원가입',
     tab_forgot: '비밀번호 찾기',

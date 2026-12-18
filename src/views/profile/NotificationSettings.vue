@@ -329,7 +329,8 @@ export default {
 .notification-channels input { appearance:none; flex:none; width:44px; height:26px; margin:0 0 0 auto; padding:3px; border-radius:16px; background:var(--v2-muted); cursor:pointer; }
 .notification-channels input::before { content:''; display:block; width:20px; height:20px; border-radius:50%; background:white; }
 .notification-channels input:checked { background:var(--v2-brand); }
-.notification-channels input:checked::before { transform:translateX(18px); }
+html[data-accent='silver'] .notification-channels input:not(:checked) { background:var(--border-strong); }
+.notification-channels input:checked::before { transform:translateX(18px); background:var(--v2-on-brand); }
 .daily-settings { padding-inline:4px; margin:0 var(--page-gutter) 12px; width:calc(100% - 2 * var(--page-gutter)); background:none; border:0; }
 .daily-settings .van-icon:last-child { margin-left:auto; color:var(--v2-muted); }
 </style>

@@ -15,9 +15,70 @@ function setup(api) {
     startVisiblePolling: (refresh, options) => { poll = { refresh, ...options }; return () => { stopped = true } },
     onBeforeUnmount: callback => { teardown = callback }
   }
-  vm.runInNewContext(script + '\nresult = { restore, unlock, phase, code, message, busy, checking, root, password, blocked }', scope)
+  vm.runInNewContext(script + '\nresult = { restore, unlock, phase, code, message, busy, checking, root, password, blocked, expanded, togglePanel, retryOpen, toggleRetry }', scope)
   return { ...scope.result, props, watchers, poll, teardown: () => teardown(), stopped: () => stopped }
 }
+
+test('account disclosure never submits and clears sensitive inputs on collapse and account change', async () => {
+  let status = 'unknown'
+  const state = setup({
+    authorization: async () => response(status),
+    unlock: () => assert.fail('A disclosure is not an unlock request')
+  })
+  await state.restore()
+  assert.equal(state.expanded.value, false)
+  state.togglePanel()
+  assert.equal(state.expanded.value, true)
+  state.password.value = 'example'
+  state.togglePanel()
+  assert.equal(state.password.value, '')
+  status = 'needs_sms'
+  await state.poll.refresh()
+  assert.equal(state.expanded.value, true)
+  state.code.value = '1234'
+  state.togglePanel()
+  assert.equal(state.code.value, '')
+  await state.poll.refresh()
+  assert.equal(state.expanded.value, false)
+  assert.equal(state.blocked.value, true)
+  state.togglePanel()
+  state.props.credentialId++
+  status = 'verified'
+  await state.watchers[0]()
+  assert.equal(state.expanded.value, false)
+  assert.equal(state.phase.value, 'unlocked')
+})
+
+test('switching inline authorization steps never unlocks or reuses hidden input', async () => {
+  let calls = 0
+  const state = setup({
+    authorization: async () => response('needs_sms'),
+    unlock: async () => { calls++; throw new Error('brokerAccounts.forthright.secondAuthRequired') }
+  })
+  state.props.inline = true
+  await state.restore()
+  state.code.value = 'test'
+  state.toggleRetry()
+  assert.equal(state.retryOpen.value, true)
+  assert.equal(state.code.value, '')
+  state.password.value = 'example'
+  await state.poll.refresh()
+  assert.equal(state.retryOpen.value, true)
+  state.toggleRetry()
+  assert.equal(state.password.value, '')
+  assert.equal(state.retryOpen.value, false)
+  assert.equal(calls, 0)
+  state.toggleRetry()
+  await state.unlock('')
+  assert.equal(calls, 1)
+  assert.equal(state.retryOpen.value, false)
+  assert.equal(state.phase.value, 'verify')
+  assert.equal(state.blocked.value, true)
+  state.toggleRetry()
+  state.props.credentialId++
+  await state.watchers[0]()
+  assert.equal(state.retryOpen.value, false)
+})
 
 test('a password challenge blocks trading until a separate SMS verification succeeds', async () => {
   const calls = []

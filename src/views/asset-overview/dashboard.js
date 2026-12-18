@@ -1,17 +1,16 @@
 import { marketApi } from '@/api'
 import AssetLogo from '@/components/AssetLogo.vue'
 import AssetActionIcon from './AssetActionIcon.vue'
+import AssetPicker from './AssetPicker.vue'
 import ValueTrend from './ValueTrend.vue'
 import { portfolioSeries, recentPrices, holdingPreview, holdingMentions, holdingQuoteKey, marketMovements } from './homeSeries.mjs'
-import AllocationRing from './AllocationRing.vue'
-import { allocationSlices, categoryColor } from './allocation.mjs'
+import { categoryColor } from './holdingColors.mjs'
 import PortfolioWelcome from './PortfolioWelcome.vue'
 import PortfolioBrief from './PortfolioBrief.vue'
 import ImportReview from './ImportReview.vue'
 import { screenshotData } from './screenshot.mjs'
 import RecentFills from './RecentFills.vue'
 import PagedRows from './PagedRows.vue'
-import MarketPulse from '../v2/MarketPulse.vue'
 import AssetWatchlist from './AssetWatchlist.vue'
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
 import MetricHint from './MetricHint.vue'
@@ -21,7 +20,7 @@ import ExchangeLogo from '@/components/ExchangeLogo.vue'
 import { EXCHANGE_BRANDS } from '@/constants/exchanges'
 import HoldingList from './HoldingList.vue'
 import PortfolioChart from './PortfolioChart.vue'
-import { paperSeries, accountSummaries, markets, currencies, quoteCurrencies, keyOf, holdingType, holdingSections, groups, performance, validateBatch } from './analytics.mjs'
+import { paperSeries, accountSummaries, markets, currencies, quoteCurrencies, keyOf, holdingSections, groups, performance, validateBatch } from './analytics.mjs'
 import { query, pages, mobile } from './platform'
 
 const storageKey = 'qd.asset.'
@@ -30,7 +29,7 @@ const periods = { day: 1, week: 7, month: 30, quarter: 90, ytd: 0, year: 365, al
 
 export default {
   name: 'AssetOverview',
-  components: { AssetLogo, AssetActionIcon, ValueTrend, AllocationRing, PortfolioWelcome, PortfolioBrief, ImportReview, RecentFills, PagedRows, MarketPulse, AssetWatchlist, WorkspaceHeader, MetricHint, ReturnCalendar, HoldingList, PortfolioChart, ExchangeLogo },
+  components: { AssetLogo, AssetActionIcon, AssetPicker, ValueTrend, PortfolioWelcome, PortfolioBrief, ImportReview, RecentFills, PagedRows, AssetWatchlist, WorkspaceHeader, MetricHint, ReturnCalendar, HoldingList, PortfolioChart, ExchangeLogo },
   data () {
     return {
       state: null, loading: false, issueKey: '', tab: this.$route.query.tab === 'watchlist' ? 'watchlist' : 'holdings', modal: '', form: {}, rows: [], pages, mobile, markets, currencies, quoteCurrencies,
@@ -39,7 +38,7 @@ export default {
       picture: false,
       hidden: localStorage.getItem(storageKey + 'hidden') === '1',
       ccy: localStorage.getItem(storageKey + 'currency') || 'USD',
-      homePeriod: 'day', performanceView: 'trend', period: 'month', periods: Object.keys(periods), mode: 'return', benchmark: 'SPY', dimension: 'category', category: '',
+      homePeriod: 'day', performanceView: 'trend', period: 'month', periods: Object.keys(periods), mode: 'return', benchmark: 'SPY', category: '',
       aggregate: false, filter: '', portfolio: '', search: '', flowVersion: null, refreshingVersion: null,
       movements: new Map(),
       marking: false,
@@ -79,6 +78,23 @@ export default {
     },
     mixed () { return this.summaries.length > 1 },
     analysisAccounts () { return this.accounts.filter(a => !!a.paper === this.paper) },
+    scopeOptions () {
+      return this.summaries.map(({ paper }) => ({
+        value: paper, label: this.tr(paper ? 'signal' : 'live'), count: this.counts[Number(paper)]
+      }))
+    },
+    accountOptions () {
+      return [
+        { value: '', label: this.tr('allAccounts'), icon: 'apps-o' },
+        ...this.analysisAccounts.map(account => ({
+          value: account.id, label: this.accountLabel(account),
+          exchange: this.providers.get(account.id), icon: 'credit-pay'
+        }))
+      ]
+    },
+    portfolioOptions () {
+      return [{ value: '', label: this.tr('group') }, ...this.portfolios.map(value => ({ value, label: value }))]
+    },
     analysisHistory () { return this.paper ? paperSeries(this.state.paperHistory || [], this.snap.paperDays || []) : (this.state.history || []) },
     accountsWithIssues () { return this.analysisAccounts.filter(this.hasBalanceIssue) },
     journal () {
@@ -134,20 +150,6 @@ export default {
       return candidate
     },
     priced () { return this.positions.filter(r => r.value != null) },
-    allocation () {
-      const list = groups(this.priced, r => {
-        if (this.dimension === 'category') return holdingType(r)
-        if (this.dimension === 'market') return this.label(r.market)
-        if (this.dimension === 'region') {
-          const code = { USStock: 'US', HKStock: 'HK', CNStock: 'CN' }[r.market]
-          if (code && typeof Intl.DisplayNames === 'function') return new Intl.DisplayNames([this.locale], { type: 'region' }).of(code)
-          return code || (['Forex', 'Crypto'].includes(r.market) ? this.tr('global') : '—')
-        }
-        return r[this.dimension] || '—'
-      })
-      if (this.dimension !== 'category') return allocationSlices(list, false)
-      return allocationSlices(list, true).map(row => ({ ...row, name: this.typeLabel(row.name) }))
-    },
     priceSamples () {
       return recentPrices(this.analysisHistory, this.now)
     },
@@ -376,7 +378,6 @@ export default {
       }
     },
     refreshHome () {
-      this.$refs.markets.refresh()
       this.$refs.watchlist?.refresh()
       return this.run(this.state ? 'refresh' : undefined)
     },

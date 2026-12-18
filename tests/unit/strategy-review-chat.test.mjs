@@ -10,7 +10,7 @@ import messages from '../../src/locales/review-chat.js'
 const source = readFileSync(new URL('../../src/components/StrategyReviewAssistant.vue', import.meta.url), 'utf8')
 const script = source.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '').replace('export default', 'result =')
 function create(api = {}) {
-  const scope = { AiModelPicker: {}, AiUsageReceipt: {}, TradeOptionPicker: {}, renderMobileMarkdown, escapeMarkdownHtml, reviewAnswer, reviewReferences, highlightReviewValues,
+  const scope = { window: {}, AiModelPicker: {}, AiUsageReceipt: {}, TradeOptionPicker: {}, renderMobileMarkdown, escapeMarkdownHtml, reviewAnswer, reviewReferences, highlightReviewValues,
     strategyApi: { getReviewHistory: async () => ({ code: 1, data: [] }), ...api } }
   vm.runInNewContext(script, scope)
   const options = scope.result
@@ -19,6 +19,27 @@ function create(api = {}) {
   for (const [key, getter] of Object.entries(options.computed)) Object.defineProperty(view, key, { get: getter.bind(view) })
   return { view, options }
 }
+
+test('opening a single trade starts an editable draft without resuming or submitting a conversation', () => {
+  const calls = []
+  const { view, options } = create({
+    getReviewHistory: async () => { calls.push('history') },
+    generateReview: async () => { calls.push('send') }
+  })
+  view.strategyName = 'Example'
+  view.trade = { symbol: 'INTC', price: '57.1', timestamp: Date.now() - 40 * 86400000 }
+  view.$t = (key, trade) => [key, trade.symbol, trade.price].join(' ')
+  options.mounted.call(view)
+  assert.deepEqual(calls, [])
+  assert.equal(view.draft, 'live_detail.tradePrompt INTC 57.1')
+  assert.equal(view.lookbackDays, '90')
+  assert.equal(view.tradeOutsideWindow, false)
+  view.lookbackDays = '7'
+  assert.equal(view.tradeOutsideWindow, true)
+  view.newConversation()
+  assert.equal(view.selectedTrade, null)
+  assert.equal(view.draft, '')
+})
 
 test('saved review labels stay tied to each evidence window when the next question changes range', () => {
   const { view } = create()

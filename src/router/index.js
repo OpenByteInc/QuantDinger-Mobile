@@ -33,7 +33,13 @@ const routes = [
     path: '/trading/strategy/:id',
     name: 'StrategyDetail',
     component: () => import('@/views/trading/StrategyDetail.vue'),
-    meta: { titleKey: 'trading.strategy_detail' }
+    meta: { titleKey: 'trading.strategy_detail' },
+    children: [{
+      path: 'review',
+      name: 'StrategyReview',
+      component: () => import('@/components/StrategyReviewAssistant.vue'),
+      meta: { titleKey: 'reviewChat.title' }
+    }]
   },
   {
     path: '/trading/create',

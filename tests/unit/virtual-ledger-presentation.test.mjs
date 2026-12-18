@@ -36,6 +36,29 @@ function instance() {
   return view
 }
 
+test('settlement keeps totals visible and all fee rows available without negative zero', () => {
+  const view = { ...instance(), costSummary: { gross_realized_pnl: -165.8, opening_commission: 0, closing_commission: 0, regulatory_payment: -0.03, net_realized_pnl: -165.83 } }
+  view.settlementItems = options.computed.settlementItems.call(view)
+  const totals = options.computed.settlementTotals.call(view)
+  const breakdown = options.computed.settlementBreakdown.call(view)
+  assert.equal(totals.map(item => item.key).join(), 'gross,net')
+  assert.equal(breakdown.length + totals.length, view.settlementItems.length)
+  assert.equal(breakdown.find(item => item.key === 'open').value, view.money(0))
+  assert.equal(breakdown.find(item => item.key === 'regulatory').value, view.money(-0.03))
+})
+
+test('compact strategy logs keep original broker evidence and unknown messages intact', () => {
+  const raw = 'Broker order status: exchange=alpaca, symbol=INTC, status=filled, filled=13.878418575, pending_id=595897'
+  context.translateStrategyRuntimeMessage = translateStrategyRuntimeMessage
+  const view = { ...instance(), logPage: 1, pageSize: 10, filteredLogs: [{ message: raw }, 'Unrecognized record'], $te: () => false }
+  view.$t = (key, values) => key === 'live_detail.brokerStatus' ? [values.symbol, values.status, values.filled].join(' ') : key
+  const [broker, unknown] = options.computed.pagedLogs.call(view)
+  assert.equal(broker.summary, 'INTC filled 13.878418575')
+  assert.equal(broker.details, raw)
+  assert.equal(unknown.summary, 'Unrecognized record')
+  assert.equal(unknown.details, '')
+})
+
 test('close confirmation separates virtual settlement and live orders and stays on the same strategy', async () => {
   const prompts = []
   const submissions = []

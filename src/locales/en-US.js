@@ -1268,6 +1268,7 @@ export default {
     hide_password: 'Hide password',
     title: 'Login',
     subtitle: 'Sign in to access strategies, assets and market data',
+    welcome: 'Welcome back',
     tab_login: 'Login',
     tab_register: 'Register',
     tab_forgot: 'Forgot',

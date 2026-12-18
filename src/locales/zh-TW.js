@@ -1180,6 +1180,7 @@ export default {
     hide_password: '隱藏密碼',
     title: '登入',
     subtitle: '安全登入後即可存取策略、資產與市場資料',
+    welcome: '歡迎回來',
     tab_login: '登入',
     tab_register: '註冊',
     tab_forgot: '忘記密碼',

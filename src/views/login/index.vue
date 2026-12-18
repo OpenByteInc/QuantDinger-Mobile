@@ -12,56 +12,45 @@
           :aria-label="$t('login.language_switch')"
           @click="showLangSheet = true"
         >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <ellipse cx="12" cy="12" rx="4" ry="9" />
+            <path d="M3 12h18" />
+          </svg>
           {{ langButtonLabel }}<van-icon name="arrow-down" aria-hidden="true" />
         </button>
       </header>
-      <p class="subtitle">{{ $t('login.subtitle') }}</p>
 
-      <section class="auth-panel">
-        <div v-if="mode !== 'forgot'" class="tab-bar" role="tablist">
-          <button
-            v-for="tab in tabs"
-            :key="tab.value"
-            type="button"
-            role="tab"
-            :id="`auth-tab-${tab.value}`"
-            aria-controls="auth-form"
-            :aria-selected="mode === tab.value"
-            :tabindex="mode === tab.value ? 0 : -1"
-            :class="['tab', { active: mode === tab.value }]"
-            @click="switchMode(tab.value)"
-            @keydown="onTabKeydown($event)"
-          >
-            {{ tab.label }}
+      <section class="auth-panel" aria-labelledby="auth-title">
+        <div class="auth-heading">
+          <h2 id="auth-title">{{ authTitle }}</h2>
+          <button v-if="mode === 'login'" type="button" class="mode-link" @click="switchMode('register')">
+            {{ $t('login.tab_register') }}<van-icon name="arrow" aria-hidden="true" />
+          </button>
+          <button v-else type="button" class="mode-link" @click="switchMode('login')">
+            <van-icon name="arrow-left" aria-hidden="true" />{{ $t('login.to_login') }}
           </button>
         </div>
-        <div v-else class="reset-heading">
-          <button type="button" class="back-link" @click="switchMode('login')"><van-icon name="arrow-left" />{{ $t('login.to_login') }}</button>
-          <h2>{{ $t('login.forgot_password') }}</h2>
+
+        <div v-if="mode === 'login'" class="login-method-switch" role="tablist" :aria-label="$t('login.tab_login')">
+          <button
+            v-for="method in loginMethods"
+            :key="method.value"
+            type="button"
+            role="tab"
+            :id="`auth-tab-${method.value}`"
+            aria-controls="auth-form"
+            :aria-selected="loginMethod === method.value"
+            :tabindex="loginMethod === method.value ? 0 : -1"
+            @click="switchLoginMethod(method.value)"
+            @keydown="onTabKeydown($event)"
+          >
+            {{ method.label }}
+          </button>
         </div>
 
-        <div id="auth-form" class="login-form" :role="mode !== 'forgot' ? 'tabpanel' : undefined" :aria-labelledby="mode !== 'forgot' ? `auth-tab-${mode}` : undefined">
-          <!-- Login -->
+        <div id="auth-form" class="login-form" :role="mode === 'login' ? 'tabpanel' : undefined" :aria-labelledby="mode === 'login' ? `auth-tab-${loginMethod}` : undefined">
           <template v-if="mode === 'login'">
-            <div class="login-method-switch">
-              <button
-                type="button"
-                :class="['method-pill', { active: loginMethod === 'password' }]"
-                :aria-pressed="loginMethod === 'password'"
-                @click="switchLoginMethod('password')"
-              >
-                {{ $t('login.password_login') }}
-              </button>
-              <button
-                type="button"
-                :class="['method-pill', { active: loginMethod === 'code' }]"
-                :aria-pressed="loginMethod === 'code'"
-                @click="switchLoginMethod('code')"
-              >
-                {{ $t('login.code_login') }}
-              </button>
-            </div>
-
             <template v-if="loginMethod === 'password'">
               <div class="form-item">
                 <div class="input-wrapper">
@@ -616,12 +605,17 @@ export default {
 
   computed: {
     turnstileWidgetTheme() {
-      return 'light'
+      return this.settingsStore.theme
     },
-    tabs() {
+    authTitle() {
+      if (this.mode === 'login') return this.$t('login.welcome')
+      if (this.mode === 'register') return this.$t('login.tab_register')
+      return this.$t('login.reset_submit')
+    },
+    loginMethods() {
       return [
-        { value: 'login', label: this.$t('login.tab_login') },
-        { value: 'register', label: this.$t('login.tab_register') }
+        { value: 'password', label: this.$t('login.password_login') },
+        { value: 'code', label: this.$t('login.code_login') }
       ]
     },
     submitLabel() {
@@ -1343,58 +1337,96 @@ export default {
 
 <style scoped>
 .login-page {
-  height: 100dvh; min-height: 100%; overflow-y: auto; box-sizing: border-box;
-  padding: calc(24px + env(safe-area-inset-top, 0px)) var(--page-gutter) calc(32px + env(safe-area-inset-bottom, 0px));
-  background: var(--bg); color: var(--text); font-family: var(--font-sans);
+  --login-gutter: clamp(16px, 6.15vw, 28px);
+  min-height: 100%;
+  padding: calc(8px + var(--safe-area-top)) var(--login-gutter) calc(28px + var(--safe-area-bottom));
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
 }
-.login-shell { width: 100%; max-width: 440px; margin: 0 auto; }
-.login-header, .brand-lockup { display: flex; align-items: center; }
-.login-header { position: relative; justify-content: center; padding-top: clamp(48px, 9dvh, 96px); }
-.login-header .lang-btn { position: absolute; top: 0; right: 0; }
-.brand-lockup { min-width: 0; gap: 10px; }
-.logo-image { flex-shrink: 0; width: 40px; height: 40px; object-fit: contain; filter: drop-shadow(0 0 .8px rgba(15, 23, 42, .82)); }
-:global([data-theme='dark'] .login-page .logo-image) { filter: drop-shadow(0 0 .8px rgba(255, 255, 255, .78)); }
-.brand-copy { min-width: 0; }
-.brand-copy h1 { margin: 0; font-family: var(--font-display); font-size: 23px; line-height: 1.3; font-weight: 600; letter-spacing: -.02em; }
-.lang-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font-size: 12px; }
+.login-shell { width: 100%; max-width: 420px; margin: 0 auto; }
+.login-header, .brand-lockup, .auth-heading, .lang-btn, .mode-link { display: flex; align-items: center; }
+.login-header, .auth-heading { justify-content: space-between; gap: 12px; }
+.brand-lockup { gap: 7px; }
+.logo-image { width: 32px; height: 32px; object-fit: contain; filter: drop-shadow(0 0 .8px var(--text)); }
+.brand-copy h1 { margin: 0; font-family: var(--font-display); font-size: 21px; font-weight: 650; line-height: 1.2; letter-spacing: -.035em; }
+.lang-btn, .mode-link {
+  flex: none;
+  min-height: 44px;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 500;
+}
 .lang-btn .van-icon { font-size: 10px; }
-.subtitle { margin: 10px 0 16px; text-align: center; color: var(--text-2); font-size: 13px; line-height: 1.6; }
-.auth-panel { padding: 4px 20px 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--bg-elevated); }
-.tab-bar { display: flex; gap: 24px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
-.tab { position: relative; min-height: 52px; padding: 0 2px; border: 0; background: transparent; color: var(--text-2); font-size: 17px; font-weight: 400; }
-.tab.active { color: var(--text); font-weight: 600; }
-.tab.active::after { content: ''; position: absolute; right: 0; bottom: -1px; left: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent-gold); }
+.auth-panel { padding-top: clamp(24px, 8svh, 72px); }
+.auth-heading { margin-bottom: 18px; }
+.auth-heading h2 { margin: 0; font-size: clamp(24px, 7.2vw, 30px); line-height: 1.25; font-weight: 650; letter-spacing: -.035em; text-wrap: balance; }
+.mode-link { gap: 4px; font-size: 14px; color: var(--accent-ink); font-weight: 600; }
+.mode-link .van-icon { font-size: 13px; }
+.login-method-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  margin-bottom: 18px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated-2);
+}
+.login-method-switch button {
+  min-height: 42px;
+  padding: 6px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 500;
+}
+.login-method-switch button[aria-selected='true'] {
+  background: var(--bg-elevated);
+  border-color: var(--hairline);
+  box-shadow: var(--shadow-card);
+  color: var(--accent-ink);
+  font-weight: 650;
+}
 .login-form { display: flex; flex-direction: column; }
-.login-method-switch { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
-.method-pill { min-height: 36px; padding: 0; border: 0; background: transparent; color: var(--text-2); font-size: 12px; font-weight: 400; }
-.method-pill + .method-pill { position: relative; padding-left: 13px; }
-.method-pill + .method-pill::before { position: absolute; content: ''; left: 0; top: 12px; bottom: 12px; width: 1px; background: var(--border); }
-.method-pill.active { color: var(--accent-ink); font-weight: 600; }
 .form-item { margin-bottom: 12px; }
-.input-wrapper { display: flex; align-items: center; min-width: 0; min-height: 48px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); }
-.login-page .login-shell .input-wrapper { background: var(--bg-elevated); }
-.input-wrapper:focus-within { border-color: var(--accent-ink); box-shadow: 0 0 0 2px var(--accent-soft); }
-.input-icon { flex-shrink: 0; width: 18px; margin-right: 10px; color: var(--text-3); font-size: 18px; text-align: center; }
-.input { flex: 1; min-width: 0; width: 100%; height: 46px; padding: 0; border: 0; outline: none; background: transparent; color: var(--text); font-family: inherit; font-size: 14px; line-height: 1.4; }
-.input::placeholder { color: var(--text-3); }
-.password-toggle { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 44px; margin-right: -10px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font-size: 18px; }
-.field-hint { display: block; margin: 6px 2px 0; color: var(--text-2); font-size: 11px; line-height: 1.5; }
-.code-btn { flex-shrink: 0; min-height: 44px; max-width: 48%; padding: 0 0 0 10px; border: 0; background: transparent; color: var(--accent-ink); font-size: 12px; font-weight: 500; line-height: 1.4; }
-.code-btn:disabled { color: var(--text-3); cursor: default; }
-.row-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; margin: -4px 0 8px; }
-.row-between :deep(.van-checkbox), .row-between .link { min-height: 40px; }
-.row-between :deep(.van-checkbox__label), .row-agreement :deep(.van-checkbox__label) { color: var(--text-2); font-size: 12px; line-height: 1.6; }
-.row-agreement { margin: 4px 0 16px; }
-.row-agreement :deep(.van-checkbox) { align-items: flex-start; }
+.input-wrapper {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+}
+.input-wrapper:focus-within { border-color: var(--accent-ink); box-shadow: 0 0 0 3px var(--accent-soft); }
+.input-icon { flex: none; width: 20px; margin-right: 10px; color: var(--text-2); font-size: 19px; text-align: center; }
+.input-wrapper:focus-within .input-icon { color: var(--accent-ink); }
+.input { flex: 1; min-width: 0; width: 100%; height: 48px; padding: 0; border: 0; outline: none; background: transparent; font-family: inherit; font-size: 16px; line-height: 1.4; }
+.input::placeholder { font-size: 14px; color: var(--text-3); opacity: 1; }
+.password-toggle { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-right: -12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); font-size: 18px; }
+.field-hint { display: block; margin: 6px 2px 0; color: var(--text-2); font-size: 12px; line-height: 1.45; }
+.code-btn { flex: none; min-height: 44px; max-width: 46%; padding: 0 0 0 8px; border: 0; background: transparent; color: var(--accent-ink); font-size: 13px; font-weight: 600; line-height: 1.4; }
+.code-btn:disabled { color: var(--text-3); }
+.row-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; margin-top: -6px; }
+.row-between :deep(.van-checkbox), .row-between .link { min-height: 44px; }
+.login-form :deep(.van-checkbox__icon .van-icon) { border-radius: 5px; }
+.login-form :deep(.van-checkbox__label) { color: var(--text-2); font-size: 13px; line-height: 1.6; }
+.row-agreement { margin: 0 0 16px; }
+.row-agreement :deep(.van-checkbox) { align-items: flex-start; padding: 8px 0; }
 .row-agreement :deep(.van-checkbox__icon) { margin-top: 2px; }
-.agree-line { white-space: normal; }
-.link, .link-inline, .back-link { padding: 0; border: 0; background: transparent; color: var(--accent-ink); font-family: inherit; font-size: 12px; font-weight: 500; line-height: inherit; cursor: pointer; }
-.link-inline { display: inline; text-align: inherit; text-decoration: underline; text-underline-offset: 3px; }
-.login-page .submit-btn { height: 46px; margin-top: 0; border-radius: 10px; font-size: 15px; font-weight: 600; }
-.login-page .submit-btn:disabled { opacity: 1; border: 1px solid var(--border) !important; background: var(--surface-raised-2) !important; color: var(--text-3) !important; cursor: default; }
-.reset-heading { padding: 8px 0 20px; }
-.back-link { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; color: var(--text-2); }
-.reset-heading h2 { margin: 4px 0 0; font-size: 18px; font-weight: 600; line-height: 1.4; }
+.row-agreement :deep(.van-checkbox__label) { font-size: 12px; }
+.link, .link-inline { padding: 0; border: 0; background: transparent; color: var(--accent-ink); font: inherit; font-weight: 500; }
+.link { font-size: 13px; }
+.link-inline { text-decoration: underline; text-decoration-color: var(--text-4); text-underline-offset: 3px; }
+.login-page .submit-btn { height: 50px; border-radius: var(--radius-lg); font-size: 16px; font-weight: 650; }
+.login-page .submit-btn:disabled { opacity: 1; background: color-mix(in srgb, var(--text) 61%, var(--bg)) !important; color: var(--bg) !important; }
 .oauth-section { margin-top: 20px; }
 .divider { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .divider .line { flex: 1; height: 1px; background: var(--border); }
@@ -1431,28 +1463,31 @@ export default {
 .mfa-error { margin-bottom: 12px; text-align: left; color: var(--down); font-size: 12px; line-height: 1.5; }
 .mfa-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .mfa-actions :deep(.van-button) { height: 44px; border-radius: 10px; }
-.login-page button { cursor: pointer; }
+.login-page button:enabled { cursor: pointer; }
 .login-page button:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
-.lang-btn:hover, .oauth-btn:hover:not(:disabled) { background: var(--surface-raised); }
+.lang-btn:hover, .mode-link:hover { color: var(--text); }
+.oauth-btn:hover:not(:disabled) { background: var(--surface-raised); }
 @media (min-width: 560px) {
-  .login-page { padding-top: 48px; }
-  .auth-panel { padding: 4px 24px 24px; }
+  .login-page { padding-top: calc(32px + var(--safe-area-top)); }
 }
 @media (max-width: 360px) {
-
-  .brand-lockup { gap: 8px; }
-  .brand-copy h1 { font-size: 20px; }
-  .auth-panel { padding-inline: 14px; }
+  .login-page { --login-gutter: 16px; }
+  .brand-lockup { gap: 5px; }
+  .brand-copy h1 { font-size: 18px; }
   .input-wrapper { padding-inline: 10px; }
-  .input-icon { margin-right: 8px; }
-  .input { font-size: 13px; }
-  .code-btn { font-size: 11px; padding-left: 8px; }
+  .input-icon { margin-right: 6px; }
+  .input::placeholder, .login-method-switch button { font-size: 13px; }
+  .code-btn { font-size: 12px; }
 }
-.login-shell .auth-panel { border:none; background:transparent; padding-inline:0; }
-.login-page .input-wrapper { min-height:50px; border-radius:12px; }
-@media (max-height: 660px) {
-  .login-page { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
-  .login-header { padding-top: 44px; }
-  .subtitle { margin: 6px 0 8px; }
+@media (max-height: 680px) {
+  .auth-panel { padding-top: 24px; }
+  .auth-heading, .login-method-switch, .row-agreement { margin-bottom: 12px; }
+}
+@media (max-height: 600px) {
+  .login-page { padding-top: var(--safe-area-top); }
+  .auth-heading, .login-method-switch, .row-agreement { margin-bottom: 8px; }
+}
+@media (max-height: 520px) {
+  .auth-panel { padding-top: 4px; }
 }
 </style>

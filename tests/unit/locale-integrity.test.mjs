@@ -84,6 +84,36 @@ test('locale objects do not silently overwrite duplicate keys', () => {
   assert.deepEqual(duplicates, [])
 })
 
+test('strategy and research messages do not fall back to English or simplified Chinese', () => {
+  const areas = /^(live_detail|ai_parity|strategyRuntime|strategyReviewV2|chart_workspace\.tooltip)\./
+  for (const [key, english] of Object.entries(leaves['en-US'])) {
+    if (!areas.test(key)) continue
+    for (const locale of ['ja-JP', 'ko-KR']) {
+      assert.notEqual(leaves[locale][key], english, `${locale}.${key} still uses English copy`)
+    }
+  }
+  for (const [key, text] of Object.entries(leaves['zh-TW'])) {
+    if (!areas.test(key) && !key.startsWith('v2.')) continue
+    assert.doesNotMatch(text, /[账资设证笔记选标续买价费单数虚拟总计启发执请闭为点输开项户仓实盘对额险线务权币页览场态调据预涨]/, key)
+  }
+})
+
+test('the chart tooltip follows the active mobile locale for all eight fields', () => {
+  const i18n = createI18n({ legacy: false, fallbackLocale: false, messages })
+  const chart = readFileSync(new URL('../../src/components/MarketChart.vue', import.meta.url), 'utf8')
+  assert.match(chart, /registerLocale\(locale\.value, tm\('chart_workspace\.tooltip'\)\)/)
+  assert.match(chart, /chart\.setLocale\(locale\.value\)/)
+  const labels = new Set()
+  for (const locale of Object.keys(messages)) {
+    i18n.global.locale.value = locale
+    const tooltip = i18n.global.tm('chart_workspace.tooltip')
+    assert.deepEqual(Object.keys(tooltip).sort(), ['change', 'close', 'high', 'low', 'open', 'time', 'turnover', 'volume'])
+    labels.add(tooltip.time)
+  }
+  assert.equal(labels.size, Object.keys(messages).length)
+  i18n.dispose()
+})
+
 test('research prompts are localized for all five languages', () => {
   const expected = Object.keys(messages['en-US'].research_home.prompts).sort()
   for (const [locale, value] of Object.entries(messages)) {

@@ -624,17 +624,6 @@ export const marketApi = {
   }
 }
 
-export const globalMarketApi = {
-  getAssetQuote: params => http.get('/api/market/price', { params, suppressErrorToast: true }),
-  getOverview: async () => {
-    const res = await http.get('/api/global-market/overview')
-    return {
-      ...res,
-      data: res.data && typeof res.data === 'object' ? res.data : {}
-    }
-  }
-}
-
 export const watchlistApi = {
   getList: async () => {
     const res = await http.get('/api/market/watchlist/get')

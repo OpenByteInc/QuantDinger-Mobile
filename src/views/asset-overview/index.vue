@@ -7,11 +7,8 @@
         </template>
         <template #actions>
           <div v-if="state && accounts.length" class="switch scope-switch">
-            <select :value="Number(paper)" :disabled="!mixed" :aria-label="tr('mode')" @change="switchScope($event.target.value === '1')">
-              <option v-for="item in summaries" :key="String(item.paper)" :value="Number(item.paper)">
-                {{ tr(item.paper ? 'signal' : 'live') }} · {{ counts[Number(item.paper)] }}
-              </option>
-            </select>
+            <AssetPicker variant="scope" :model-value="paper" :disabled="!mixed"
+              :label="tr('mode')" :options="scopeOptions" @update:model-value="switchScope" />
           </div>
           <button type="button" class="workspace-header-action" :disabled="loading" :aria-label="tr('refresh')" @click="refreshHome"><van-loading v-if="loading" size="19" /><van-icon v-else name="replay" /></button>
           <button type="button" class="workspace-header-action" :aria-label="$t('profile.notifications')" @click="$router.push('/profile/notifications')"><van-icon name="bell" /></button>
@@ -29,9 +26,8 @@
         <section v-else-if="summary" class="net-worth">
           <div class="worth-label">
             {{ tr('briefTotal') }} ·
-            <select v-model="ccy" :aria-label="tr('currency')">
-              <option v-for="c in currencies" :key="c">{{ c }}</option>
-            </select>
+            <AssetPicker v-model="ccy" variant="currency" :label="tr('currency')"
+              :options="currencies.map(value => ({ value, label: value }))" />
             <button class="icon" type="button" :aria-label="tr(hidden ? 'show' : 'hide')" @click="hidden = !hidden"><van-icon :name="hidden ? 'closed-eye' : 'eye-o'" /></button>
           </div>
           <button type="button" class="total-amount" :aria-label="tr('performance') + ' · ' + money(totals.total)" @click="jump('performance')">
@@ -125,24 +121,23 @@
         </div>
         <div v-if="summary && !emptyScope" class="summary card">
           <div>
-            <small>{{ tr('positionCount') }}</small>
+            <small><AssetActionIcon name="positions" />{{ tr('positionCount') }}</small>
             <strong>{{ fmt(summary.count,0) }}</strong>
           </div>
           <div>
-            <small>{{ tr('profit') }}<metric-hint v-if="summary.unknown" :label="tr('profit')" :text="tr('unknown')" /></small>
+            <small><AssetActionIcon name="profit" />{{ tr('profit') }}<metric-hint v-if="summary.unknown" :label="tr('profit')" :text="tr('unknown')" /></small>
             <strong :class="tint(summary.pnl)">{{ money(summary.pnl) }}</strong>
           </div>
           <div>
-            <small>{{ tr('cash') }}<metric-hint v-if="summary.marginMissing" :label="tr('cash')" :text="tr('marginNote')" caution /></small>
+            <small><AssetActionIcon name="practice" />{{ tr('cash') }}<metric-hint v-if="summary.marginMissing" :label="tr('cash')" :text="tr('marginNote')" caution /></small>
             <strong>{{ money(summary.cash) }}</strong>
           </div>
           <div>
-            <small>{{ tr('exposure') }}<metric-hint :label="tr('exposure')" :text="tr('contractNote')" /></small>
+            <small><AssetActionIcon name="exposure" />{{ tr('exposure') }}<metric-hint :label="tr('exposure')" :text="tr('contractNote')" /></small>
             <strong>{{ money(summary.exposure) }}</strong>
           </div>
         </div>
       </template>
-      <MarketPulse ref="markets" />
       <div v-if="!state && issueKey" class="line">
         <button type="button" @click="run()">{{ $t('v2.common.retry') }}</button>
         <button type="button" class="link" @click="jump('watchlist')">{{ tr('watchlist') }}</button>
@@ -157,67 +152,56 @@
         <section v-if="!accounts.length && syncing" class="card empty" role="status">
           <b>{{ tr('pending') }}</b><small>{{ tr('credential') }} · {{ state.credentials.length }}</small>
         </section>
-        <template v-if="accounts.length">
-          <div v-if="!hidden" class="grid">
-            <section class="card balances">
-              <div class="balance-heading">
-                <h2>
-                  <button type="button" :aria-expanded="!balancesCollapsed" aria-controls="account-balances"
-                    @click="balancesCollapsed = !balancesCollapsed">
-                    <span class="balance-title">
-                      <span>{{ tr('byAccount') }}</span>
-                      <span class="balance-toggle">
-                        <span v-if="balancesCollapsed">({{ analysisAccounts.length }})</span>
-                        <span v-else>{{ ccy }}</span>
-                        <van-icon :name="balancesCollapsed ? 'arrow-down' : 'arrow-up'" aria-hidden="true" />
-                      </span>
-                    </span>
-                    <span v-if="balancesCollapsed && accountsWithIssues.length" class="balance-issues">{{ tr('balanceIssues', { count: accountsWithIssues.length }) }}</span>
-                  </button>
-                </h2>
-                <button type="button" class="link scope-link" @click="open('scope')">{{ tr('manageAccounts') }}</button>
-              </div>
-              <div v-show="!balancesCollapsed" id="account-balances" class="balance-list">
-                <div v-for="a in analysisAccounts" :key="a.id" class="balance-entry">
-                  <button
-                    :class="{ selected: filter === a.id }"
-                    :aria-pressed="filter === a.id"
-                    @click="showAccount(a.id)">
-                    <span class="provider-name"><ExchangeLogo v-if="providers.get(a.id)" :exchange="providers.get(a.id)" :size="17" />{{ accountLabel(a) }} <span class="scope-tag" :class="{simulated:a.paper}">{{ tr(a.paper?'signal':'live') }}</span></span>
-                    <small :class="{ attention: hasBalanceIssue(a) }">{{ tr(accountStatus(a)) }}</small>
-                    <b>{{ money(a.total) }}</b>
-                  </button>
-                  <button type="button" class="account-gear" :aria-label="tr('manageAccounts')+' · '+accountLabel(a)" :title="tr('manageAccounts')" @click="manageAccount(a)">
-                    <van-icon name="setting-o" />
-                  </button>
-                </div>
-              </div>
-            </section>
-
-            <section v-if="!emptyScope" class="card">
-              <div class="line"><h2>{{ tr('allocation') }}<metric-hint :label="tr('allocation')" :text="tr('totalHint')" /></h2><select v-model="dimension" :aria-label="tr('allocation')"><option v-for="k in ['category','market','currency','owner','sector','region','group']" :key="k" :value="k">{{ tr(k==='owner'?'account':k) }}</option></select></div>
-              <AllocationRing
-                v-if="allocation.length"
-                :key="dimension + ':' + paper"
-                :items="allocation"
-                :group-label="tr('groups')"
-                :pct="pct" />
-              <div v-else class="empty">{{ tr('noData') }}</div>
-            </section>
+        <section v-if="accounts.length && !hidden" class="card balances">
+          <div class="balance-heading">
+            <h2>
+              <button type="button" :aria-expanded="!balancesCollapsed" aria-controls="account-balances"
+                @click="balancesCollapsed = !balancesCollapsed">
+                <span class="balance-title">
+                  <span>{{ tr('byAccount') }}</span>
+                  <span class="balance-toggle">
+                    <span v-if="balancesCollapsed">{{ analysisAccounts.length }}</span>
+                    <span v-else>{{ ccy }}</span>
+                    <van-icon :name="balancesCollapsed ? 'arrow-down' : 'arrow-up'" aria-hidden="true" />
+                  </span>
+                </span>
+                <span v-if="balancesCollapsed && accountsWithIssues.length" class="balance-issues" :title="tr('balanceIssues', { count: accountsWithIssues.length })">
+                  <van-icon name="warning-o" aria-hidden="true" />
+                  <span class="issue-label">{{ tr('balanceIssues', { count: accountsWithIssues.length }) }}</span>
+                  <span class="issue-count" aria-hidden="true">{{ accountsWithIssues.length }}</span>
+                </span>
+              </button>
+            </h2>
+            <button type="button" class="link scope-link" :aria-label="tr('manageAccounts')" :title="tr('manageAccounts')" @click="open('scope')">
+              <van-icon name="setting-o" aria-hidden="true" /><span>{{ tr('manageAccounts') }}</span>
+            </button>
           </div>
-        </template>
+          <div v-show="!balancesCollapsed" id="account-balances" class="balance-list">
+            <div v-for="a in analysisAccounts" :key="a.id" class="balance-entry">
+              <button
+                :class="{ selected: filter === a.id }"
+                :aria-pressed="filter === a.id"
+                @click="showAccount(a.id)">
+                <span class="provider-name"><ExchangeLogo v-if="providers.get(a.id)" :exchange="providers.get(a.id)" :size="17" />{{ accountLabel(a) }} <span class="scope-tag" :class="{simulated:a.paper}">{{ tr(a.paper?'signal':'live') }}</span></span>
+                <small :class="{ attention: hasBalanceIssue(a) }">{{ tr(accountStatus(a)) }}</small>
+                <b>{{ money(a.total) }}</b>
+              </button>
+              <button type="button" class="account-gear" :aria-label="tr('manageAccounts')+' · '+accountLabel(a)" :title="tr('manageAccounts')" @click="manageAccount(a)">
+                <van-icon name="setting-o" />
+              </button>
+            </div>
+          </div>
+        </section>
       </template>
       <section v-if="state || tab==='watchlist'" ref="workspace" class="card workspace" :class="{compact:welcome || (state && emptyScope)}">
         <div v-if="!welcome" class="detail-heading">
-          <button type="button" :aria-label="tr('title')" @click="$el.scrollIntoView({block:'start'})"><van-icon name="arrow-left" /></button>
-          <h2>{{ tr(tab) }}</h2>
-          <button type="button" v-if="tab === 'holdings'" :disabled="loading" :aria-label="tr('addPosition')" @click="open('save')"><van-icon name="plus" /></button>
+          <nav class="asset-tabs" :aria-label="tr('title')" :style="{gridTemplateColumns: 'repeat('+tabs.length+',minmax(0,1fr))'}">
+            <button v-for="k in tabs" :key="k" type="button" :aria-label="tr(k)" :aria-pressed="tab===k" @click="tab=k">
+              {{ tr('shortTabs.'+k) }}
+            </button>
+          </nav>
+          <button v-if="tab === 'holdings'" type="button" class="add-holding" :disabled="loading" :aria-label="tr('addPosition')" :title="tr('addPosition')" @click="open('save')"><van-icon name="plus" /></button>
         </div>
-        <nav class="asset-tabs" v-if="!welcome" :style="{gridTemplateColumns: 'repeat('+tabs.length+',minmax(0,1fr))'}">
-          <button v-for="k in tabs" :key="k" :aria-label="tr(k)" :aria-pressed="tab===k" @click="tab=k">
-            {{ tr('shortTabs.'+k) }}
-          </button>
-        </nav>
         <div v-if="welcome && (scopeAccounts.length || available.length || state.legacyCount || book.daily || book.paperNotifications?.daily)" class="line">
           <button type="button" class="link" @click="open('scope')">{{ tr('manageAccounts') }} ↗</button>
         </div>
@@ -235,15 +219,12 @@
           <template v-if="accounts.length && tab==='holdings'">
             <div v-if="!emptyScope" class="line filters">
               <div class="row">
-                <input v-model="search" type="search" :placeholder="tr('search')" :aria-label="tr('search')" />
-                <select v-model="filter" :aria-label="tr('account')">
-                  <option value="">{{ tr('allAccounts') }}</option>
-                  <option v-for="a in analysisAccounts" :key="a.id" :value="a.id">{{ accountLabel(a) }} · {{ tr(a.paper?'signal':'live') }}</option>
-                </select>
-                <select v-if="portfolios.length" v-model="portfolio" :aria-label="tr('group')">
-                  <option value="">{{ tr('group') }}</option>
-                  <option v-for="name in portfolios" :key="name">{{ name }}</option>
-                </select>
+                <div class="holding-search">
+                  <van-icon name="search" aria-hidden="true" />
+                  <input v-model="search" type="search" :placeholder="tr('search')" :aria-label="tr('search')" />
+                </div>
+                <AssetPicker v-model="filter" :label="tr('account')" :options="accountOptions" :scope="tr(paper ? 'signal' : 'live')" />
+                <AssetPicker v-if="portfolios.length" v-model="portfolio" :label="tr('group')" :options="portfolioOptions" />
               </div>
               <div class="row holding-tools">
                 <div class="position-mode">

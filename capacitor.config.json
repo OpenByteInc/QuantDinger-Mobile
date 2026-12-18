@@ -12,13 +12,13 @@
     "SplashScreen": {
       "launchShowDuration": 2000,
       "launchAutoHide": true,
-      "backgroundColor": "#000000",
+      "backgroundColor": "#ffffff",
       "showSpinner": true,
-      "spinnerColor": "#f0b72a"
+      "spinnerColor": "#303030"
     },
     "StatusBar": {
-      "style": "DARK",
-      "backgroundColor": "#000000"
+      "style": "LIGHT",
+      "backgroundColor": "#ffffff"
     },
     "Keyboard": {
       "resize": "body",

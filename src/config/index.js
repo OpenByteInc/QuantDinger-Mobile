@@ -32,4 +32,4 @@ export const PUBLIC_WEB_BASE_URL =
       'https://m.quantdinger.com'
   )
 
-export const DEFAULT_THEME = 'dark'
+export const DEFAULT_THEME = 'light'

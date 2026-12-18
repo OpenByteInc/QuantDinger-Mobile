@@ -1,16 +1,19 @@
 <!DOCTYPE html>
-<html lang="en-US" data-theme="dark">
+<html lang="en-US" data-theme="light" data-accent="silver">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#ffffff" />
     <script>
       try {
-        if (window.localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+        if (window.localStorage.getItem('theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark'
+          document.querySelector('meta[name="theme-color"]').content = '#0b0b0b'
+        }
       } catch (_) {}
     </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="format-detection" content="telephone=no" />
     
     <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -22,6 +25,10 @@
     
     <!-- Prevent accidental page zoom on mobile controls. -->
     <style>
+      html[data-theme="light"] {
+        color-scheme: light;
+        background-color: #fff;
+      }
       html[data-theme="dark"] {
         color-scheme: dark;
         background-color: #0b0b0b;

@@ -24,6 +24,15 @@
     <g v-else-if="name === 'chart'">
       <path d="M4 3v16a1 1 0 0 0 1 1h16M9 15v-5m5 5V4m5 11V8" />
     </g>
+    <g v-else-if="name === 'positions'">
+      <path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5" />
+    </g>
+    <g v-else-if="name === 'profit'">
+      <path d="M3 4v16h18M6 14l5-5 4 3 6-7m-5 0h5v5" />
+    </g>
+    <g v-else-if="name === 'exposure'">
+      <path d="M10 3a9 9 0 1 0 11 11H10ZM14 2v8h8a9.2 9.2 0 0 0-8-8Z" />
+    </g>
     <g v-else-if="name === 'practice'">
       <path d="M18 8V5a1.5 1.5 0 0 0-1.8-1.5L5 5.5A2.5 2.5 0 0 0 3 8v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2H3m18 4h-5a2 2 0 0 0 0 4h5" />
     </g>

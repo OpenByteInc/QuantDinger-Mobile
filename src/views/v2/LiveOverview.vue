@@ -2,6 +2,9 @@
   <div class="v2-page live-page">
     <WorkspaceHeader :title="t('v2.nav.live')">
       <template #actions>
+        <span v-if="section === 'mine' && refreshedAt && !failed" class="system-status last-sync" role="status" :title="t('v2.live.systemHealthy')">
+          <i aria-hidden="true"></i>{{ refreshedLabel }}
+        </span>
         <button type="button" class="workspace-header-action primary" :aria-label="t('v2.common.createStrategy')" :title="t('v2.common.createStrategy')" @click="router.push('/trading/create')"><van-icon name="plus" /></button>
         <button type="button" class="workspace-header-action" :aria-label="t('audit.refresh')" :title="t('audit.refresh')" :disabled="refreshing" @click="refreshSection"><van-icon name="replay" :class="{ spinning: refreshing }" /></button>
       </template>
@@ -11,16 +14,21 @@
     </nav>
     <StrategyHub v-if="section === 'discover'" ref="discovery" />
     <template v-else>
-      <div v-if="refreshedAt || failed" :class="['system-state', { warning: failed }]">
+      <div v-if="failed || (section === 'runs' && refreshedAt)" :class="['system-state', { warning: failed }]">
         <span class="system-status" role="status"><i aria-hidden="true"></i>{{ t(failed ? 'v2.live.systemDegraded' : 'v2.live.systemHealthy') }}</span>
         <small>{{ refreshedLabel }}</small>
       </div>
 
       <RunSummary v-if="section === 'runs'" :strategies="failed ? [] : allStrategies" :refreshed-at="refreshedAt" />
       <section class="strategy-section">
-        <div class="run-toolbar">
-          <h2>{{ sectionTitle }} <small>{{ filteredStrategies.length }}</small></h2>
-          <button type="button" aria-controls="run-filters" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
+        <div class="run-toolbar" :class="{ 'mine-toolbar': section === 'mine' }">
+          <h2 v-if="statusFilter === 'all'">{{ t('v2.live.strategyCount', filteredStrategies.length) }}</h2>
+          <h2 v-else>{{ sectionTitle }} <small>{{ filteredStrategies.length }}</small></h2>
+          <button v-if="section === 'mine'" type="button" class="search-toggle" aria-controls="run-filters"
+            :aria-label="t('v2.live.searchPlaceholder')" @click="focusSearch">
+            <van-icon name="search" />
+          </button>
+          <button type="button" class="mode-toggle" aria-controls="run-filters" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
             {{ modeFilters.find(m => m.key === executionMode)?.label }}
             <van-icon :name="filtersOpen ? 'arrow-up' : 'filter-o'" />
           </button>
@@ -30,46 +38,47 @@
           {{ t('v2.live.sectionAttention') }} · {{ attentionStrategies.length }} <van-icon name="arrow" />
         </button>
         <div id="run-filters" v-show="filtersOpen">
-        <div v-if="section === 'mine' || modeBase.length" class="filter-row">
-          <label class="search-field">
-            <van-icon name="search" />
-            <input v-model.trim="keyword" :placeholder="t('v2.live.searchPlaceholder')">
-            <button v-if="keyword" type="button" :aria-label="t('v2.live.clearSearch')" @click="keyword = ''">
-              <van-icon name="cross" />
+          <div v-if="section === 'mine' || modeBase.length" class="filter-row">
+            <div class="search-field">
+              <van-icon name="search" />
+              <input ref="searchInput" v-model.trim="keyword" type="text" inputmode="search" role="searchbox" :aria-label="t('v2.live.searchPlaceholder')" :placeholder="t('v2.live.searchPlaceholder')" @keydown.esc="filtersOpen = false" @keydown.enter="filtersOpen = false">
+              <button v-if="keyword" type="button" :aria-label="t('v2.live.clearSearch')" @click="keyword = ''; searchInput?.focus()">
+                <van-icon name="cross" />
+              </button>
+            </div>
+          </div>
+
+          <div v-if="section === 'mine' || modeBase.length" class="mode-tabs" role="tablist" :aria-label="t('v2.live.modeFilter')">
+            <button
+              v-for="mode in modeFilters"
+              :key="mode.key"
+              type="button"
+              role="tab"
+              :aria-selected="executionMode === mode.key"
+              :class="[mode.key, { active: executionMode === mode.key }]"
+              @click="executionMode = mode.key"
+            >
+              {{ mode.label }} <b>{{ mode.count }}</b>
             </button>
-          </label>
-        </div>
+          </div>
 
-        <div v-if="section === 'mine' || modeBase.length" class="mode-tabs" role="tablist" :aria-label="t('v2.live.modeFilter')">
-          <button
-            v-for="mode in modeFilters"
-            :key="mode.key"
-            type="button"
-            role="tab"
-            :aria-selected="executionMode === mode.key"
-            :class="[mode.key, { active: executionMode === mode.key }]"
-            @click="executionMode = mode.key"
-          >
-            {{ mode.label }} <b>{{ mode.count }}</b>
-          </button>
+          <div class="status-tabs" role="tablist" :aria-label="t('v2.live.statusFilter')">
+            <button
+              v-for="tab in statusTabs"
+              :key="tab.key"
+              type="button"
+              role="tab"
+              :aria-selected="statusFilter === tab.key"
+              :class="{ active: statusFilter === tab.key }"
+              @click="statusFilter = tab.key"
+            >
+              {{ tab.label }} <b>{{ tab.count }}</b>
+            </button>
+          </div>
         </div>
-
-        <div class="status-tabs" role="tablist" :aria-label="t('v2.live.statusFilter')">
-          <button
-            v-for="tab in statusTabs"
-            :key="tab.key"
-            type="button"
-            role="tab"
-            :aria-selected="statusFilter === tab.key"
-            :class="{ active: statusFilter === tab.key }"
-            @click="statusFilter = tab.key"
-          >
-            {{ tab.label }} <b>{{ tab.count }}</b>
-          </button>
+        <div v-if="keyword && !filtersOpen" class="search-count" role="status">
+          <button type="button" :aria-label="t('v2.live.clearSearch')" @click="keyword = ''">{{ keyword }} <van-icon name="cross" /></button>
         </div>
-
-        </div>
-        <div v-if="keyword" class="search-count" role="status"><button type="button" @click="keyword = ''">{{ keyword }} <van-icon name="cross" /></button> {{ t('v2.live.strategyCount', { count: filteredStrategies.length }) }}</div>
         <div class="strategy-list" :aria-label="sectionTitle" role="group">
           <article
             v-for="item in filteredStrategies"
@@ -79,19 +88,22 @@
             @keydown.enter="openStrategy(item)" @keydown.space.prevent="openStrategy(item)"
             @click="openStrategy(item)"
           >
-            <header>
-              <AssetLogo :asset="{ symbol: strategySymbol(item), market: item.market || item.trading_config?.market }" />
+            <div class="strategy-head">
+              <AssetLogo :asset="strategyAsset(item)" />
               <div class="strategy-identity">
-                <h3>{{ strategyName(item) }}</h3>
-                <p>
-                  <strong>{{ strategySymbol(item) || '—' }}</strong>
-                  <span v-if="strategyTimeframe(item)">· {{ strategyTimeframe(item) }}</span>
-                  <span v-if="exchangeName(item)">· {{ exchangeName(item) }}</span>
+                <h3 :title="strategyName(item)" :aria-label="strategyName(item)">
+                  <span v-for="(part, index) in strategyNameParts(item)" :key="index">{{ part }}</span>
+                </h3>
+                <van-icon name="arrow" />
+                <p class="strategy-meta">
+                  <span>{{ strategySymbol(item) || '—' }}</span>
+                  <span class="timeframe" v-if="strategyTimeframe(item)">{{ strategyTimeframe(item) }}</span>
+                  <span class="execution-mode">{{ executionModeLabel(item) }}</span>
+                  <span v-if="exchangeName(item)">{{ exchangeName(item) }}</span>
                 </p>
+                <span :class="['status-label', statusTone(item)]">{{ statusLabel(item) }}</span>
               </div>
-              <span :class="['status-label', statusTone(item)]">{{ statusLabel(item) }}</span>
-              <van-icon name="arrow" />
-            </header>
+            </div>
 
             <div class="strategy-metrics">
               <div>
@@ -103,21 +115,18 @@
                 <strong :class="pnlClass(totalPnl(item))">{{ money(totalPnl(item)) }}</strong>
               </div>
               <div>
-                <span>{{ t('v2.live.capital') }}</span>
+                <span>{{ t('v2.live.capitalCurrency', { currency: strategyCurrency(item) }) }}</span>
                 <strong>{{ money(strategyCapital(item), false) }}</strong>
               </div>
             </div>
 
-            <footer class="strategy-footer">
-              <div class="strategy-tags">
-                <span :class="['execution-tag', executionModeOf(item)]">{{ executionModeLabel(item) }}</span>
+            <footer v-if="section === 'runs' || pendingCount(item) > 0" class="strategy-footer">
+              <span v-if="pendingCount(item) > 0" class="pending-orders">{{ t('v2.live.pendingOrders', { count: pendingCount(item) }) }}</span>
+              <template v-if="section === 'runs'">
                 <span>{{ marketLabel(item) }}</span>
                 <span v-if="leverageOf(item) != null">{{ t('v2.live.leverageTag', { value: leverageOf(item) }) }}</span>
-                <span>{{ strategyCurrency(item) }}</span>
-                <span v-if="createdAtLabel(item)">{{ t('v2.live.createdAt', { date: createdAtLabel(item) }) }}</span>
-                <span v-if="pendingCount(item) > 0">{{ t('v2.live.pendingOrders', { count: pendingCount(item) }) }}</span>
-              </div>
-              <time>{{ activityLabel(item) }}</time>
+                <time>{{ activityLabel(item) }}</time>
+              </template>
             </footer>
           </article>
 
@@ -141,7 +150,7 @@ import AssetLogo from '@/components/AssetLogo.vue'
 import StrategyHub from './StrategyHub.vue'
 import RunSummary from './RunSummary.vue'
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
-import { computed, onActivated, onBeforeUnmount, onDeactivated, ref } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { marketApi, strategyApi } from '@/api'
@@ -149,7 +158,7 @@ import { useNotificationStore, useStrategyStore } from '@/stores'
 
 defineOptions({ name: 'LiveOverviewV2' })
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const router = useRouter()
 const store = useStrategyStore()
 const notifications = useNotificationStore()
@@ -162,6 +171,12 @@ const sections = computed(() => [
 ])
 const section = ref('runs')
 const filtersOpen = ref(false)
+const searchInput = ref(null)
+async function focusSearch () {
+  filtersOpen.value = true
+  await nextTick()
+  searchInput.value?.focus()
+}
 const discovery = ref(null)
 const refreshing = computed(() => section.value === 'discover' ? !!discovery.value?.loading : loading.value)
 function refreshSection () {
@@ -348,8 +363,22 @@ function strategyName(item) {
   return item?.strategy_name || item?.name || t('trading.strategy_fallback', { id: item?.id || '' })
 }
 
+function strategyNameParts(item) {
+  const name = String(strategyName(item))
+  const chars = Array.from(name)
+  if (chars.length <= 18) return [name]
+  return [chars.slice(0, -8).join(''), chars.slice(-8).join('')]
+}
+
 function strategySymbol(item) {
   return String(item?.symbol || item?.trading_config?.symbol || '')
+}
+
+function strategyAsset(item) {
+  const symbol = strategySymbol(item)
+  const market = item?.market || item?.trading_config?.market || item?.market_category || item?.trading_config?.market_category
+  const crypto = /^crypto$/i.test(market) || /^crypto:/i.test(symbol) || (!market && /\/(USDT|USDC)(?:$|[:@])/i.test(symbol))
+  return { symbol, market: crypto ? 'Crypto' : market }
 }
 
 function strategyTimeframe(item) {
@@ -358,15 +387,6 @@ function strategyTimeframe(item) {
 
 function leverageOf(item) {
   return finiteValue(item?.leverage ?? item?.trading_config?.leverage)
-}
-
-function createdAtLabel(item) {
-  const value = item?.created_at || item?.createdAt
-  if (!value) return ''
-  const numeric = /^\d+(?:\.\d+)?$/.test(String(value)) ? Number(value) : null
-  const timestamp = numeric != null ? numeric * (numeric < 100000000000 ? 1000 : 1) : Date.parse(value)
-  if (!Number.isFinite(timestamp)) return ''
-  return new Intl.DateTimeFormat(locale.value, { year: '2-digit', month: '2-digit', day: '2-digit' }).format(new Date(timestamp))
 }
 
 function strategyCapital(item) {

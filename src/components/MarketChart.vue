@@ -24,7 +24,7 @@
 <script setup>
 import { computed, defineAsyncComponent, shallowRef, onMounted, onActivated, onBeforeUnmount, ref, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { init, dispose, registerIndicator, registerOverlay } from 'klinecharts'
+import { init, dispose, registerIndicator, registerLocale, registerOverlay } from 'klinecharts'
 import ChartPriceLabel from './ChartPriceLabel.vue'
 import { createPlotRenderer } from '@/utils/pcPlotRenderer'
 import { toCandles, signalPoints, toTimestamp } from '@/utils/chartData'
@@ -40,7 +40,8 @@ const linkedLayout=ref(false)
 const landscapeQuery=window.matchMedia('(orientation: landscape) and (min-width: 600px)')
 function updateLinkedLayout(){linkedLayout.value=props.expanded&&landscapeQuery.matches}
 const props=defineProps({data:{type:Object,default:null},market:{type:String,default:''},symbol:{type:String,default:''},main:{type:String,default:'EMA'},lower:{type:String,default:''},chartType:{type:String,default:'candle_solid'},expanded:Boolean,loading:Boolean,animatePrice:Boolean,active:{type:Boolean,default:true},context:{type:Object,default:()=>({})}})
-const {locale}=useI18n();const settingsStore=useSettingsStore();const container=ref(null);const theme=computed(()=>settingsStore.theme)
+const { locale, tm } = useI18n()
+const settingsStore=useSettingsStore();const container=ref(null);const theme=computed(()=>settingsStore.theme)
 const renderer=createPlotRenderer(theme);let chart;let observer;let overlays=[];let customPanes=[];let renderVersion=0;let priceFrame=0
 const normalizedOutput=computed(()=>normalizeIndicatorOutput(props.data,toCandles(props.data?.candles||[])))
 const isDinger=computed(()=>props.chartType==='dinger')
@@ -76,7 +77,8 @@ function applyTheme(){
  const up=styles.getPropertyValue('--up').trim()||'#16a34a',down=styles.getPropertyValue('--down').trim()||'#dc2626',muted=styles.getPropertyValue('--text-3').trim()||'#8a94a3',line=styles.getPropertyValue('--border').trim()||(light?'#e2e8f0':'#30343b')
  chart.setStyles(light?'light':'dark')
  chart.setStyles({candle:{type:klineCandleType(props.chartType),tooltip:{showRule:'follow_cross',showType:'rect'},bar:{upColor:up,downColor:down,upBorderColor:up,downBorderColor:down,upWickColor:up,downWickColor:down},area:{lineSize:2,lineColor:up,value:'close',smooth:false,backgroundColor:lineOnly?withAlpha(up,0):[{offset:0,color:withAlpha(up,light?.16:.2)},{offset:1,color:withAlpha(up,.01)}],point:{show:false,animation:false,animationDuration:0}}},indicator:{bars:[{upColor:up,downColor:down,noChangeColor:muted}]},grid:{horizontal:{color:line},vertical:{color:line}}})
- chart.setLocale(locale.value.startsWith('zh')?'zh-CN':'en-US')
+ registerLocale(locale.value, tm('chart_workspace.tooltip'))
+ chart.setLocale(locale.value)
 }
 function render(){
  if(!chart)return

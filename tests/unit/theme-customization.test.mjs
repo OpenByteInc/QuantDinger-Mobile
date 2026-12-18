@@ -4,6 +4,7 @@ import test from 'node:test'
 import { accentForeground, contrastRatio, normalizeThemeColor, themeContrastColors, THEME_COLORS } from '../../src/utils/themeColors.js'
 import homeDesign from '../../src/locales/home-design.js'
 import { DEFAULT_THEME } from '../../src/config/index.js'
+import { dingerPalette } from '../../src/components/DingerChart/palette.mjs'
 
 const read = (path) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8')
 
@@ -21,15 +22,61 @@ test('all theme presets keep filled controls and accent labels readable', () => 
   }
 })
 
-test('first visits use dark mode and daybreak blue without replacing saved accents', () => {
-  assert.equal(DEFAULT_THEME, 'dark')
-  assert.equal(normalizeThemeColor(), '#1890FF')
-  assert.equal(normalizeThemeColor('invalid'), '#1890FF')
+test('first visits use light mode and silver without replacing saved accents', () => {
+  assert.equal(DEFAULT_THEME, 'light')
+  assert.equal(themeContrastColors().accent, '#303030')
+  assert.equal(normalizeThemeColor(), '#E6E6E6')
+  assert.equal(normalizeThemeColor(null), '#E6E6E6')
+  assert.equal(normalizeThemeColor('invalid'), '#E6E6E6')
+  assert.equal(normalizeThemeColor('#1890ff'), '#1890FF')
   assert.equal(normalizeThemeColor(' #2f54eb '), '#2F54EB')
 })
 
+test('first paint matches the light default and respects saved dark mode before Vue starts', async () => {
+  const html = await read('index.html')
+  const theme = html.match(/<html[^>]+data-theme="([^"]+)"/)[1]
+  const color = html.match(/<meta name="theme-color" content="([^"]+)"/)[1]
+  assert.equal(theme, DEFAULT_THEME)
+  assert.match(html, /<html[^>]+data-accent="silver"/)
+  assert.equal(color, '#ffffff')
+  const boot = new Function('window', 'document', html.match(/<script>([\s\S]*?)<\/script>/)[1])
+  for (const saved of [null, 'invalid', 'light', 'dark']) {
+    const root = { dataset: { theme } }
+    const meta = { content: color }
+    boot({ localStorage: { getItem: key => key === 'theme' ? saved : null } },
+      { documentElement: root, querySelector: () => meta })
+    assert.equal(root.dataset.theme, saved === 'dark' ? 'dark' : 'light')
+    assert.equal(meta.content, saved === 'dark' ? '#0b0b0b' : '#ffffff')
+  }
+  const manifest = JSON.parse(await read('public/manifest.webmanifest'))
+  const { plugins } = JSON.parse(await read('capacitor.config.json'))
+  assert.equal(manifest.theme_color, color)
+  assert.equal(manifest.background_color, color)
+  assert.equal(plugins.StatusBar.style, 'LIGHT')
+  assert.equal(plugins.StatusBar.backgroundColor, color)
+})
+
+test('silver keeps one stored swatch and resolves to contrasting desktop colors on each surface', () => {
+  const selected = normalizeThemeColor(' #e6e6e6 ')
+  assert.equal(selected, '#E6E6E6')
+  for (const mode of ['light', 'dark']) {
+    const palette = themeContrastColors(selected, mode)
+    const light = mode === 'light'
+    assert.equal(palette.accent, light ? '#303030' : '#E6E6E6')
+    assert.equal(palette.action, palette.accent)
+    assert.ok(contrastRatio(palette.action, palette.onAction) >= 7)
+    assert.ok(contrastRatio(palette.accent, light ? '#F4F4F5' : '#202020') >= 7)
+    assert.ok(contrastRatio(palette.accent, palette.onAccent) >= 7)
+    const chart = dingerPalette(selected, light)
+    assert.equal(chart.path.toUpperCase(), palette.accent)
+    assert.equal(new Set(chart.heat).size, 6)
+    assert.notEqual(chart.surface.up, chart.surface.down)
+    for (const color of chart.heat) assert.match(color, /^#([a-f0-9]{2})\1\1$/)
+  }
+})
+
 test('desktop color presets have localized names and readable controls', () => {
-  assert.deepEqual(THEME_COLORS.map(({ color }) => color), ['#F5222D', '#FA541C', '#FAAD14', '#13C2C2', '#52C41A', '#1890FF', '#2F54EB', '#722ED1'])
+  assert.deepEqual(THEME_COLORS.map(({ color }) => color), ['#E6E6E6', '#F5222D', '#FA541C', '#FAAD14', '#13C2C2', '#52C41A', '#1890FF', '#2F54EB', '#722ED1'])
   assert.equal(accentForeground('#13C2C2'), '#000000')
   assert.equal(accentForeground('#2F54EB'), '#FFFFFF')
   for (const locale of Object.values(homeDesign)) {
@@ -89,9 +136,15 @@ test('login initializes the settings store before rendering locale controls', as
   assert.match(header, /class="logo-image"/)
   assert.match(login, /import \{ useSettingsStore, useUserStore \} from '@\/stores'/)
   assert.match(login, /settingsStore: useSettingsStore\(\)/)
+  assert.match(login, /turnstileWidgetTheme\(\) \{\s*return this\.settingsStore\.theme/)
   assert.match(login, /\.brand-copy h1 \{[\s\S]*font-family: var\(--font-display\)/)
-  assert.match(login, /\.login-page \.login-shell \.input-wrapper \{[\s\S]*background: var\(--bg-elevated\)/)
-  assert.match(login, /\.tab\.active::after \{[\s\S]*background: var\(--accent-gold\)/)
+  assert.match(login, /\.input-wrapper \{[^}]*background: var\(--bg-elevated\)/)
+  assert.match(login, /\.login-method-switch button\[aria-selected='true'\] \{[^}]*color: var\(--accent-ink\)/)
+  assert.match(login, /@keydown="onTabKeydown\(\$event\)"/)
+  assert.match(login, /@click="switchLoginMethod\(method.value\)"/)
+  assert.match(login, /@click="switchMode\('register'\)"/)
+  assert.match(login, /@click="switchMode\('forgot'\)"/)
+  assert.match(login, /@click="switchMode\('login'\)"/)
   assert.doesNotMatch(login, /\.brand-copy h1 \{[^}]*font-weight: (?:7|8|9)\d\d/)
 })
 
