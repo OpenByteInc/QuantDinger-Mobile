@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import test from 'node:test'
+import { blsRows, hiborRows } from '../../src/utils/equityEvidence.mjs'
 import messages from '../../src/locales/professional-report.js'
 
 const source = readFileSync(new URL('../../src/components/ProfessionalAnalysisReport.vue', import.meta.url), 'utf8')
@@ -16,7 +17,7 @@ test('partial market coverage is localized independently of directional scores',
 })
 const script = source.match(/<script>([\s\S]*?)<\/script>/)[1]
   .replace(/^import\s+[\s\S]*?\s+from\s+['"][^'"]+['"]\s*$/gm, '')
-const scope = { ReportSummary: {} }
+const scope = { ReportSummary: {}, EquityEvidence: {}, blsRows, hiborRows }
 runInNewContext(script.replace('export default', 'component ='), scope)
 const component = scope.component
 const flatten = (value, prefix = '') => Object.fromEntries(Object.entries(value).flatMap(([key, child]) => (
@@ -102,4 +103,36 @@ test('A-share workflow, quality scope, readiness and capability gaps use localiz
   })
   assert.deepEqual(Array.from(gaps), ['company.name', 'company_news', 'company_profile', 'cn_macro'])
   assert.match(source, /professional_report\.quality_scope_note/)
+})
+
+test('stored macro series replace an obsolete timeout while retaining Hong Kong rates', () => {
+  const vm = reportView('en-US')
+  vm.$i18n = { locale: 'en-US' }
+  const macro = { key: 'macro', narrative: 'timeout' }
+  assert.equal(vm.dimensionNarrative(macro), 'timeout')
+  vm.equityEvidence = {
+    macro_series: [
+      { period: '2025-10', series: 'CUUR0000SA0', value: 330.45 },
+      { period: '2025-10', series: 'CES0000000001', value: 159209, footnotes: [{ code: 'P' }] }
+    ],
+    macro: { HKMA: { one_month_pct: 2.1 } }
+  }
+  const text = vm.dimensionNarrative(macro)
+  assert.match(text, /CPI-U 330.45/)
+  assert.match(text, /159,209.*preliminary/)
+  assert.match(text, /HIBOR 1M 2.1%/)
+  assert.doesNotMatch(text, /timeout/)
+  assert.equal(vm.dimensionNarrative({ key: 'technical', narrative: 'price' }), 'price')
+  vm.equityEvidence = { macro: { HKMA: { end_of_day: '2026-11-15', overnight_pct: 1, three_month_pct: 2.5, twelve_month_pct: 0 } } }
+  const snapshotText = vm.dimensionNarrative(macro)
+  assert.match(snapshotText, /2026-11-15 HIBOR O\/N 1%/)
+  assert.match(snapshotText, /HIBOR 12M 0%/)
+  assert.match(snapshotText, /HIBOR 3M 2.5%/)
+  vm.equityEvidence = null
+  const fromFacts = vm.dimensionNarrative({ ...macro, narrative_code: { facts: [
+    { metric: 'hibor_3m', value: 2.5, period: '2025-09-30' },
+    { source: 'bls', series: 'CES0000000001', period: '2025-08', value: '159,209' }
+  ] } })
+  assert.match(fromFacts, /2025-09-30 HIBOR 3M 2.5%/)
+  assert.match(fromFacts, /159,209/)
 })

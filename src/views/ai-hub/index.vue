@@ -88,6 +88,7 @@
                         <em>{{ reportConfidence(msg.report) }}</em>
                       </div>
                     </div>
+                    <EquityEvidence v-if="reportEquity(msg.report)" :evidence="reportEquity(msg.report)" />
                     <ReportSummary class="report-summary" :text="reportSummary(msg.report)" compact />
                     <div v-if="reportPlanIsCandidate(msg.report)" class="report-candidate-label">
                       <van-icon name="eye-o" />
@@ -182,6 +183,7 @@
                 </div>
                 <AiUsageReceipt v-if="msg.role === 'assistant'" :usage="messageAiUsage(msg)" /><button v-if="msg.role === 'assistant' && msg.content && !msg.loading" type="button" :aria-label="text.copy" @click="copyText(msg.content)"><van-icon name="records" /></button><time v-if="msg.created_at">{{ formatTime(msg.created_at) }}</time>
               </div>
+              <EquityEvidence v-if="messageEquity(msg)" :evidence="messageEquity(msg)" />
               <div v-if="agentUsageItems(msg).length" class="agent-usage">
                 <span class="agent-usage-title">
                   <van-icon name="cluster-o" />
@@ -212,6 +214,14 @@
       </div>
 
       <div class="composer-wrap">
+      <EquityEvidence
+        v-if="dailyEquity(context)"
+        :market="context.market"
+        :symbol="context.symbol"
+        @ready="equityVersion = $event"
+        @disabled="equityVersion = $event"
+        @reset="equityVersion = null"
+      />
       <div class="ask-card" :class="{ compact: !messages.length && context.symbol && !composer && !attachments.length && !documents.length && !draftReferencedReportId }">
         <button type="button" class="context-chip" :aria-label="text.selectSymbol" @click="showSymbolPicker = true">
           <van-icon name="chart-trending-o" />
@@ -461,6 +471,7 @@ import { appendPastedText, splitPastedText, isLongPaste } from '@/utils/document
 import { documentPayloads, DOCUMENT_LIMITS } from '@/utils/documents/documentChunks.mjs'
 import SymbolPicker from '@/components/SymbolPicker.vue'
 import ResearchChart from '@/components/ResearchChart.vue'
+import EquityEvidence from '@/components/EquityEvidence.vue'
 import ReportSummary from '@/components/ReportSummary.vue'
 import { renderMobileMarkdown } from '@/utils/mobileMarkdown.mjs'
 import { formatFuturesPrice } from '@/utils/futuresPricePrecision'
@@ -476,9 +487,10 @@ import {
 
 export default {
   name: 'AiHub',
-  components: { WorkspaceHeader, SymbolPicker, ResearchChart, ReportSummary, AiModelPicker, AiUsageReceipt, ResearchDocuments, ResearchTaskCard },
+  components: { EquityEvidence, WorkspaceHeader, SymbolPicker, ResearchChart, ReportSummary, AiModelPicker, AiUsageReceipt, ResearchDocuments, ResearchTaskCard },
   data() {
     return {
+      equityVersion: null,
       chatController: new AbortController(),
       context: {
         market: 'Crypto',
@@ -605,6 +617,7 @@ export default {
         this.$nextTick(() => this.$refs.composerInput?.focus())
         return
       }
+      if (query.market || query.symbol || query.timeframe) this.selectTimeframe(query.market || this.context.market, query.timeframe)
       if (query.market) this.context.market = String(query.market)
       if (query.symbol) this.context.symbol = String(query.symbol)
       if (query.fromPortfolio === '1' && query.market && query.symbol && ['live', 'paper'].includes(query.holdingScope)) {
@@ -613,7 +626,6 @@ export default {
           holding_scope: query.holdingScope, market_type: query.market_type === 'swap' ? 'swap' : 'spot'
         }
       } else if (query.market || query.symbol) delete this.context.holding
-      if (query.timeframe) this.context.timeframe = String(query.timeframe)
     },
     async refreshContextQuote() {
       const { market, symbol } = this.context
@@ -1014,6 +1026,10 @@ export default {
       const actions = Array.isArray(message?.actions) ? message.actions : []
       return actions.find((action) => action?.type === 'agent_usage') || null
     },
+    messageEquity(msg) {
+      if (msg?.report || msg?.role !== 'assistant') return null
+      return this.agentUsageAction(msg)?.payload?.equity || null
+    },
     marketObservationRows(msg) {
       const rows = this.agentUsageAction(msg)?.payload?.observations
       if (!Array.isArray(rows)) return []
@@ -1106,11 +1122,34 @@ export default {
         this.composer = action.payload?.prompt || action.label || ''
       }
     },
+    researchTimeframe(market, timeframe) {
+      const period = String(timeframe || '').trim()
+      if (['USStock', 'HKStock'].includes(market) && (!period || period.toUpperCase() === '1D')) return '1D'
+      return period
+    },
+    selectTimeframe(market, timeframe) {
+      const period = this.researchTimeframe(market, timeframe)
+      if (period) this.context.timeframe = period
+      else if (this.dailyEquity(this.context)) this.context.timeframe = '1H'
+    },
+    dailyEquity(ctx) {
+      return Boolean(ctx?.symbol && ['USStock', 'HKStock'].includes(ctx.market) && this.researchTimeframe(ctx.market, ctx.timeframe) === '1D')
+    },
+    snapshotFor(target, professional = false) {
+      if (!this.dailyEquity(target)) return {}
+      const current = this.equityVersion
+      const version = current?.market === target.market && current.symbol === target.symbol ? current : null
+      if (version?.disabled) return {}
+      return {
+        ...(professional ? { use_equity_context: true } : {}),
+        ...(version?.id ? { equity_snapshot_id: version.id } : {})
+      }
+    },
     analysisTarget() {
       return {
         market: this.context.market || 'Crypto',
         symbol: (this.context.symbol || '').trim(),
-        timeframe: this.context.timeframe || '4h'
+        timeframe: this.researchTimeframe(this.context.market, this.context.timeframe) || '4h'
       }
     },
     messagePersistContent(message) {
@@ -1135,7 +1174,8 @@ export default {
         ...(!target && holding && holding.market === ctx.market && holding.symbol === ctx.symbol ? holding : {}),
         market: ctx.market || this.context.market,
         symbol: ctx.symbol || this.context.symbol,
-        timeframe: ctx.timeframe || this.context.timeframe,
+        timeframe: this.researchTimeframe(ctx.market, ctx.timeframe) || this.context.timeframe,
+        ...this.snapshotFor(ctx),
         mobile: true,
         markdown_capabilities: [
           'gfm_tables',
@@ -1230,7 +1270,8 @@ export default {
       const res = await aiAnalysisApi.analyze({
         market: target.market,
         symbol: target.symbol,
-        timeframe: target.timeframe || '1D',
+        timeframe: this.researchTimeframe(target.market, target.timeframe) || '1D',
+        ...this.snapshotFor(target, true),
         language: this.$i18n?.locale || 'zh-CN',
         model: this.selectedModel || undefined,
         reasoning_choice: this.reasoning || undefined,
@@ -1278,6 +1319,9 @@ export default {
           timeframe: envelope.report?.evidence_snapshot?.timeframe || this.context.timeframe
         }
       })
+    },
+    reportEquity(report) {
+      return professionalReportArtifact(report)?.evidence_snapshot?.collection?.equity
     },
     reportArtifact(report) {
       return professionalReportArtifact(report)
@@ -1365,7 +1409,7 @@ export default {
       const target = message?.reportTarget || {}
       this.context.market = instrument.market || target.market || this.context.market
       this.context.symbol = instrument.canonical_symbol || instrument.symbol || target.symbol || this.context.symbol
-      this.context.timeframe = report.evidence_snapshot?.timeframe || target.timeframe || this.context.timeframe
+      this.context.timeframe = this.researchTimeframe(this.context.market, report.evidence_snapshot?.timeframe || target.timeframe) || this.context.timeframe
       this.draftReferencedReportId = reportId
       const label = [this.context.market, this.context.symbol].filter(Boolean).join(':')
       this.composer = this.$t('research_home.prompts.follow_up', { target: label })
@@ -1466,11 +1510,12 @@ export default {
           this.draftReferencedReportId = null
         }
         const context = res.data?.session || session
-        const market = String(context.context_market || session.context_market || '')
+        const rawMarket = String(context.context_market || session.context_market || '')
+        const market = ({CRYPTO:'Crypto',USSTOCK:'USStock',ASTOCK:'AStock',HKSTOCK:'HKStock',FOREX:'Forex',FUTURES:'Futures'})[rawMarket.toUpperCase()] || rawMarket
         this.context = {
-          market: ({CRYPTO:'Crypto',USSTOCK:'USStock',ASTOCK:'AStock',HKSTOCK:'HKStock',FOREX:'Forex',FUTURES:'Futures'})[market.toUpperCase()] || market,
+          market,
           symbol: context.context_symbol || session.context_symbol || '',
-          timeframe: context.context_timeframe || session.context_timeframe || ''
+          timeframe: this.researchTimeframe(market, context.context_timeframe || session.context_timeframe)
         }
         this.contextQuote = { price: null, changePercent: null }
         this.refreshContextQuote()
@@ -1539,6 +1584,7 @@ export default {
     onSymbolPicked(item) {
       if (this.composerTask?.portfolioReviewScope) this.composerTask = null
       delete this.context.holding
+      this.selectTimeframe(item.market || 'Crypto', item.timeframe)
       this.context.market = item.market || 'Crypto'
       this.context.symbol = item.symbol || this.context.symbol
       this.showSymbolPicker = false

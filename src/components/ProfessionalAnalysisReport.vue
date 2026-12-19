@@ -30,6 +30,7 @@
         </div>
       </header>
 
+      <EquityEvidence v-if="equityEvidence" :evidence="equityEvidence" />
       <article class="market-snapshot">
         <div>
           <span>{{ $t('professional_report.current_price') }}</span>
@@ -165,7 +166,7 @@
                 <template v-else>{{ formatNumber(item.score, 0) }}</template>
               </span>
             </div>
-            <p>{{ cleanText(item.narrative) || $t('professional_report.no_narrative') }}</p>
+            <p>{{ dimensionNarrative(item) || $t('professional_report.no_narrative') }}</p>
             <div v-if="item.news_status" class="event-status">
               <span>{{ $t('professional_report.events.news') }} · {{ eventStatus(item.news_status) }}</span>
               <span>{{ $t('professional_report.events.positioning') }} · {{ eventStatus(item.sentiment_status) }}</span>
@@ -263,6 +264,8 @@
 
 <script>
 import { formatFuturesPrice } from '@/utils/futuresPricePrecision'
+import { blsRows, hiborRows } from '@/utils/equityEvidence.mjs'
+import EquityEvidence from '@/components/EquityEvidence.vue'
 import ReportSummary from '@/components/ReportSummary.vue'
 import {
   evidenceProviderTokens,
@@ -276,7 +279,7 @@ import {
 
 export default {
   name: 'ProfessionalAnalysisReport',
-  components: { ReportSummary },
+  components: { EquityEvidence, ReportSummary },
   emits: ['regenerate'],
   props: {
     value: { type: Object, default: null },
@@ -287,6 +290,7 @@ export default {
   },
   computed: {
     report() { return professionalReportArtifact(this.value) },
+    equityEvidence() { return this.report?.evidence_snapshot?.collection?.equity },
     runtime() { return this.value?.runtime || {} },
     instrument() { return this.report?.instrument || {} },
     decision() { return this.report?.decision_profile || {} },
@@ -497,6 +501,21 @@ export default {
     eventStatus(status) {
       const key = ['available', 'headline_only', 'fetch_failed', 'checked_empty'].includes(status) ? status : 'not_checked'
       return this.$t('professional_report.events.' + key)
+    },
+    dimensionNarrative(item) {
+      if (item.key !== 'macro') return this.cleanText(item.narrative)
+      const saved = Array.isArray(item.narrative_code?.facts) ? item.narrative_code.facts : []
+      const facts = hiborRows(this.equityEvidence, saved).map(rate => {
+        const value = rate.value.toLocaleString(this.$i18n.locale, { maximumFractionDigits: 6 })
+        return ['HKMA', rate.period, 'HIBOR', rate.label, value + '%'].filter(Boolean).join(' ')
+      })
+      for (const entry of blsRows(this.equityEvidence, saved)) {
+        const label = entry.series === 'CES0000000001' ? this.$t('equityResearch.payroll') : 'CPI-U'
+        const preliminary = entry.footnotes?.some?.(note => note?.code === 'P')
+        const value = Number(entry.value).toLocaleString(this.$i18n.locale, { maximumFractionDigits: 3 })
+        facts.push(['BLS', entry.period, label, value, preliminary ? this.$t('equityResearch.preliminary') : ''].filter(Boolean).join(' '))
+      }
+      return facts.length ? facts.join(' · ') : this.cleanText(item.narrative)
     },
     cleanText(value) {
       return String(value || '')

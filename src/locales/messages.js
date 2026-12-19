@@ -1,3 +1,4 @@
+import equityResearch from './equity-research.js'
 import { assetLabels } from './asset-overview.js'
 import dingerMessages from './dinger-chart.js'
 import manualOrderMessages from './manual-order.js'
@@ -87,6 +88,7 @@ const buildLocale = (base, locale) => {
     pagination: pagination[locale],
     market_design: marketDesign[locale]
   })
+  result = mergeLocale(result, expandKeys(equityResearch[locale]))
   result = mergeLocale(result, expandKeys(reviewChat[locale]))
   result = mergeLocale(result, expandKeys(manualOrderMessages[locale]))
   result = mergeLocale(result, expandKeys(strategyRuntime[locale]))

@@ -12,13 +12,14 @@ const methods = component.properties.find(node => node.key.name === 'methods').v
 const needed = ['marketObservationRows', 'agentUsageAction', 'replyIssue', 'editableQuestion',
   'updatePendingMessage', 'revealStreamText', 'extractStreamText',
   'sendMessageStream', 'sendMessageReliable', 'replyRating', 'rateReply', 'canRateReply',
-  'loadSession', 'loadSessionMemory', 'buildChatContext']
+  'loadSession', 'loadSessionMemory', 'buildChatContext', 'snapshotFor', 'dailyEquity', 'selectTimeframe',
+  'researchTimeframe', 'analysisTarget', 'messageEquity', 'fetchProfessionalAnalysis']
 const code = methods.filter(node => needed.includes(node.key?.name))
   .map(node => descriptor.script.content.slice(node.start, node.end)).join(',')
 
 function workspace(api) {
   return {
-    ...new Function('aiChatApi', 'showToast', 'return ({' + code + '})')(api, () => {}),
+    ...new Function('aiChatApi', 'showToast', 'aiAnalysisApi', 'professionalReportEnvelope', 'return ({' + code + '})')(api, () => {}, api, report => report),
     messages: [{ role: 'user', content: 'question' }, { role: 'assistant', localId: 'a', loading: true }],
     $t: key => key, text: { sending: 'sending' }, $nextTick() {}, scrollToBottom() {},
     attachments: [], documents: [], composer: ''
@@ -120,4 +121,73 @@ test('only completed replies can be rated, and a rejection restores the last cho
   await vm.rateReply(msg, 'unhelpful')
   assert.deepEqual(calls[2], [4, 'unhelpful'])
   assert.equal(msg.feedback, 'unhelpful')
+})
+
+test('new US/HK selections use daily evidence only for the selected listing and interval', () => {
+  const vm = workspace({})
+  vm.context = { market: 'Crypto', symbol: 'BTC/USDT', timeframe: '1H' }
+  vm.selectTimeframe('USStock')
+  assert.equal(vm.context.timeframe, '1D')
+  Object.assign(vm.context, { market: 'USStock', symbol: 'SPCX' })
+  vm.equityVersion = { market: 'USStock', symbol: 'SPCX', id: 'version-1' }
+  assert.equal(vm.buildChatContext().equity_snapshot_id, 'version-1')
+  assert.deepEqual(vm.snapshotFor({ ...vm.context, market: 'HKStock' }), {})
+  assert.deepEqual(vm.snapshotFor({ ...vm.context, symbol: 'MSFT' }), {})
+  vm.selectTimeframe('USStock', '1H')
+  assert.equal(vm.buildChatContext().equity_snapshot_id, undefined)
+  vm.selectTimeframe('HKStock')
+  assert.equal(vm.context.timeframe, '1D')
+  vm.selectTimeframe('Crypto')
+  assert.equal(vm.context.timeframe, '1H')
+})
+
+test('only daily professional reports opt into research, retaining matching evidence', async () => {
+  const vm = workspace({ analyze: async payload => payload })
+  const target = { market: 'USStock', symbol: 'MSFT', timeframe: '1d' }
+  const first = await vm.fetchProfessionalAnalysis(target)
+  assert.equal(first.timeframe, '1D')
+  assert.equal(first.use_equity_context, true)
+  assert.equal(first.equity_snapshot_id, undefined)
+  vm.equityVersion = { ...target, id: 'v1' }
+  assert.deepEqual(vm.snapshotFor(target), { equity_snapshot_id: 'v1' })
+  const pinned = await vm.fetchProfessionalAnalysis(target)
+  assert.equal(pinned.use_equity_context, true)
+  assert.equal(pinned.equity_snapshot_id, 'v1')
+  assert.deepEqual(vm.snapshotFor({ market: 'HKStock', symbol: '00700' }, true), { use_equity_context: true })
+  assert.deepEqual(vm.snapshotFor({ ...target, timeframe: '30m' }, true), {})
+  assert.deepEqual(vm.snapshotFor({ market: 'Crypto', symbol: 'BTC/USDT' }, true), {})
+  vm.equityVersion = { ...target, disabled: true }
+  assert.deepEqual(vm.snapshotFor(target, true), {})
+  assert.deepEqual(vm.snapshotFor(target), {})
+})
+
+test('history restores daily equities without overwriting explicit intraday sessions', async () => {
+  for (const [market, symbol, timeframe, expected] of [
+    ['HKSTOCK', '00700', '', '1D'],
+    ['USStock', 'MSFT', '1d', '1D'],
+    ['HKStock', '01810.HK', '30m', '30m'],
+    ['USStock', 'BRK.B', '4H', '4H'],
+    ['Crypto', 'BTC/USDT', '1h', '1h']
+  ]) {
+    const vm = workspace({
+      getHistory: async () => ({ data: { session: { context_market: market, context_symbol: symbol, context_timeframe: timeframe }, messages: [] } }),
+      getSessionMemory: async () => ({ data: { summary: {} } })
+    })
+    Object.assign(vm, { sessionLoadToken: 0, sessionId: null, $refs: {}, refreshContextQuote() {} })
+    await vm.loadSession({ id: 9 })
+    vm.equityVersion = { ...vm.context, id: 'session-9' }
+    assert.equal(vm.analysisTarget().timeframe, expected)
+    assert.equal(vm.buildChatContext().timeframe, expected)
+    assert.equal(vm.buildChatContext().equity_snapshot_id, expected === '1D' ? 'session-9' : undefined)
+  }
+})
+
+test('ordinary chat shows the evidence actually saved for each turn', () => {
+  const vm = workspace({})
+  const equity = { market: 'HKStock', symbol: '00700.HK', id: 'archived' }
+  const msg = { role: 'assistant', actions: [{ type: 'agent_usage', payload: { equity } }] }
+  vm.context = { market: 'USStock', symbol: 'AAPL', timeframe: '1D' }
+  assert.equal(vm.messageEquity(msg), equity)
+  assert.equal(vm.messageEquity({ ...msg, report: {} }), null)
+  assert.equal(vm.messageEquity({ ...msg, role: 'user' }), null)
 })
