@@ -504,6 +504,10 @@ export default {
     },
     dimensionNarrative(item) {
       if (item.key !== 'macro') return this.cleanText(item.narrative)
+      if (item.narrative_code?.use_report_text === true && typeof item.narrative === 'string') {
+        const analysis = this.cleanText(item.narrative).trim()
+        if (analysis) return analysis
+      }
       const saved = Array.isArray(item.narrative_code?.facts) ? item.narrative_code.facts : []
       const facts = hiborRows(this.equityEvidence, saved).map(rate => {
         const value = rate.value.toLocaleString(this.$i18n.locale, { maximumFractionDigits: 6 })
