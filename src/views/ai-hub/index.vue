@@ -74,17 +74,18 @@
                     </button>
                   </div>
                   <template v-else>
-                    <div class="report-kicker"><van-icon name="description" />{{ $t('professional_report.report_label') }}</div>
+                    <div class="report-kicker"><van-icon name="description" />{{ $t('professional_report.report_label') }} · {{ reportMarketLabel(msg.report) }}</div>
+                    <ReportResearchView :view="researchView(msg.report)" compact />
                     <div class="report-head">
                       <div>
-                        <span>{{ reportMarketLabel(msg.report) }}</span>
+                        <span>{{ $t('professional_report.trade_action') }}</span>
                         <strong>
                           {{ reportDecisionLabel(msg.report) }}
-                          <small :class="['report-bias', reportBiasTone(msg.report)]">{{ reportBiasLabel(msg.report) }}</small>
+                          <small v-if="!researchView(msg.report)" :class="['report-bias', reportBiasTone(msg.report)]">{{ $t('professional_report.view.technical_bias') }} · {{ reportBiasLabel(msg.report) }}</small>
                         </strong>
                       </div>
                       <div class="report-confidence" :title="$t('professional_report.model_strength')">
-                        <span>{{ $t('professional_report.strength_short') }}</span>
+                        <span>{{ $t('professional_report.view.strength') }}</span>
                         <em>{{ reportConfidence(msg.report) }}</em>
                       </div>
                     </div>
@@ -473,6 +474,7 @@ import SymbolPicker from '@/components/SymbolPicker.vue'
 import ResearchChart from '@/components/ResearchChart.vue'
 import EquityEvidence from '@/components/EquityEvidence.vue'
 import ReportSummary from '@/components/ReportSummary.vue'
+import ReportResearchView from '@/components/ReportResearchView.vue'
 import { renderMobileMarkdown } from '@/utils/mobileMarkdown.mjs'
 import { formatFuturesPrice } from '@/utils/futuresPricePrecision'
 import {
@@ -481,13 +483,14 @@ import {
   reportHasRiskRewardWarning,
   reportHasTradingLevels,
   reportInstrument,
+  reportResearchView,
   reportRiskReward as professionalRiskReward
 } from '@/utils/professionalReport'
 
 
 export default {
   name: 'AiHub',
-  components: { EquityEvidence, WorkspaceHeader, SymbolPicker, ResearchChart, ReportSummary, AiModelPicker, AiUsageReceipt, ResearchDocuments, ResearchTaskCard },
+  components: { EquityEvidence, WorkspaceHeader, SymbolPicker, ResearchChart, ReportSummary, ReportResearchView, AiModelPicker, AiUsageReceipt, ResearchDocuments, ResearchTaskCard },
   data() {
     return {
       equityVersion: null,
@@ -618,6 +621,7 @@ export default {
         return
       }
       if (query.market || query.symbol || query.timeframe) this.selectTimeframe(query.market || this.context.market, query.timeframe)
+      if (query.market || query.symbol) delete this.context.instrument
       if (query.market) this.context.market = String(query.market)
       if (query.symbol) this.context.symbol = String(query.symbol)
       if (query.fromPortfolio === '1' && query.market && query.symbol && ['live', 'paper'].includes(query.holdingScope)) {
@@ -777,7 +781,7 @@ export default {
         }
       } catch (err) {
         if (pendingMsg.reportLoading) {
-          pendingMsg.reportError = err?.response?.data?.msg || err?.message || this.text.generateFailed
+          pendingMsg.reportError = this.professionalAnalysisError(err)
         } else {
           const failureCode = err?.streamErrorType || err?.response?.data?.error_code || 'stream_failed'
           this.updatePendingMessage(pendingMsg, {
@@ -1147,6 +1151,7 @@ export default {
     },
     analysisTarget() {
       return {
+        ...this.context.instrument,
         market: this.context.market || 'Crypto',
         symbol: (this.context.symbol || '').trim(),
         timeframe: this.researchTimeframe(this.context.market, this.context.timeframe) || '4h'
@@ -1257,7 +1262,7 @@ export default {
         assistantMsg.reportError = ''
       } catch (err) {
         assistantMsg.reportLoading = false
-        assistantMsg.reportError = err?.response?.data?.msg || err?.message || this.$t('ai_analysis.error_tip')
+        assistantMsg.reportError = this.professionalAnalysisError(err)
       } finally {
         await this.persistLocalMessage(userMsg, 'fast_analysis_user')
         await this.persistLocalMessage(assistantMsg, 'fast_analysis_report')
@@ -1266,10 +1271,18 @@ export default {
         this.scrollToBottom()
       }
     },
+    professionalAnalysisError(error) {
+      const message = typeof error === 'string' ? error : error?.localizedMessage || error?.response?.data?.msg || error?.message
+      if (message === 'equityResearch.notReady') return this.$t('equityResearch.notReady')
+      return message || this.$t('ai_analysis.error_tip')
+    },
     async fetchProfessionalAnalysis(target) {
       const res = await aiAnalysisApi.analyze({
         market: target.market,
         symbol: target.symbol,
+        exchange_id: target.exchange_id || undefined,
+        market_type: target.market_type || undefined,
+        instrument_id: target.instrument_id || undefined,
         timeframe: this.researchTimeframe(target.market, target.timeframe) || '1D',
         ...this.snapshotFor(target, true),
         language: this.$i18n?.locale || 'zh-CN',
@@ -1277,6 +1290,7 @@ export default {
         reasoning_choice: this.reasoning || undefined,
         response_contract: 'professional_report_v1'
       })
+      if (res?.code === 0) throw new Error(this.professionalAnalysisError(res.msg))
       const envelope = professionalReportEnvelope(res)
       if (!envelope) throw new Error(this.$t('professional_report.contract_required_desc'))
       return envelope
@@ -1290,15 +1304,12 @@ export default {
       this.scrollToBottom()
       try {
         msg.report = await this.fetchProfessionalAnalysis(msg.reportTarget)
-        msg.reportError = ''
-        await this.persistLocalMessage(msg, 'fast_analysis_report')
-        await this.refreshSessionsSilently()
       } catch (err) {
-        msg.reportError = err?.response?.data?.msg || err?.message || this.$t('ai_analysis.error_tip')
-        await this.persistLocalMessage(msg, 'fast_analysis_report')
-        await this.refreshSessionsSilently()
+        msg.reportError = this.professionalAnalysisError(err)
       } finally {
         msg.reportLoading = false
+        await this.persistLocalMessage(msg, 'fast_analysis_report')
+        await this.refreshSessionsSilently()
         this.sending = false
         this.scrollToBottom()
       }
@@ -1325,6 +1336,9 @@ export default {
     },
     reportArtifact(report) {
       return professionalReportArtifact(report)
+    },
+    researchView(report) {
+      return reportResearchView(report)
     },
     reportMarketLabel(report) {
       const instrument = reportInstrument(report)
@@ -1407,6 +1421,7 @@ export default {
       const report = professionalReportArtifact(message?.report) || {}
       const instrument = report.instrument || {}
       const target = message?.reportTarget || {}
+      delete this.context.instrument
       this.context.market = instrument.market || target.market || this.context.market
       this.context.symbol = instrument.canonical_symbol || instrument.symbol || target.symbol || this.context.symbol
       this.context.timeframe = this.researchTimeframe(this.context.market, report.evidence_snapshot?.timeframe || target.timeframe) || this.context.timeframe
@@ -1534,7 +1549,7 @@ export default {
           meta: msg.intent || '',
           report: msg.report || null,
           reportTarget: msg.reportTarget || null,
-          reportError: msg.reportError || '',
+          reportError: msg.reportError ? this.professionalAnalysisError(msg.reportError) : '',
           reportErrorTone: msg.reportErrorTone || '',
           referencedReportId: msg.referenced_report_id || msg.referencedReportId || null
         }))
@@ -1587,6 +1602,9 @@ export default {
       this.selectTimeframe(item.market || 'Crypto', item.timeframe)
       this.context.market = item.market || 'Crypto'
       this.context.symbol = item.symbol || this.context.symbol
+      this.context.instrument = this.context.market === 'Crypto'
+        ? { exchange_id: item.exchange_id, market_type: item.market_type, instrument_id: item.instrument_id }
+        : null
       this.showSymbolPicker = false
       this.refreshContextQuote()
     },

@@ -1225,4 +1225,58 @@ const presentationCopy = {
 }
 for (const [locale, copy] of Object.entries(presentationCopy)) Object.assign(messages[locale], copy)
 
+const cryptoEvidence = {
+  'en-US': { expanding: 'Volume expanding', shrinking: 'Volume shrinking', stable: 'Volume stable', crowding: 'Crowding' },
+  'zh-CN': { expanding: '成交量放大', shrinking: '成交量萎缩', stable: '成交量平稳', crowding: '拥挤度' },
+  'zh-TW': { expanding: '成交量放大', shrinking: '成交量萎縮', stable: '成交量平穩', crowding: '擁擠度' },
+  'ja-JP': { expanding: '出来高増加', shrinking: '出来高減少', stable: '出来高横ばい', crowding: '過密度' },
+  'ko-KR': { expanding: '거래량 증가', shrinking: '거래량 감소', stable: '거래량 보합', crowding: '쏠림 정도' }
+}
+const futuresEvidence = {
+  'en-US': { front_spread: 'Next contract vs front month', managed_net: 'CFTC managed money net contracts' },
+  'zh-CN': { front_spread: '次近月相对近月价差', managed_net: 'CFTC 资金管理机构净持仓（手）' },
+  'zh-TW': { front_spread: '次近月相對近月價差', managed_net: 'CFTC 資金管理機構淨部位（口）' },
+  'ja-JP': { front_spread: '期近に対する次限月の価格差', managed_net: 'CFTC 資金運用業者のネット建玉（枚）' },
+  'ko-KR': { front_spread: '최근월물 대비 차근월물 가격 차이', managed_net: 'CFTC 자산운용사 순포지션(계약)' }
+}
+for (const [locale, copy] of Object.entries(futuresEvidence)) {
+  messages[locale].crypto = cryptoEvidence[locale]
+  Object.assign(messages[locale], copy)
+  messages[locale].dimension.futures_curve_positioning = messages[locale].capability.futures_curve_positioning_v1
+}
+
+const researchViews = {
+  'en-US': {
+    title: 'Research outlook', short_term: 'Short term', long_term: 'Next 3–12 months', opportunity: 'Setup',
+    uncertain: 'Uncertain', undervalued: 'Undervalued', fair: 'Fair value', overvalued: 'Overvalued', unknown: 'Valuation unclear', not_applicable: 'Valuation not applicable',
+    ready: 'Conditions met', wait_pullback: 'Wait for a pullback', wait_breakout: 'Wait for a breakout', wait_rebound: 'Wait for a rebound', wait_breakdown: 'Wait for a breakdown', wait_confirmation: 'Wait for confirmation', high_risk: 'High risk',
+    conditions: 'Bull and bear cases', bull_case: 'Bull case', bear_case: 'Bear case', trigger: 'Trigger', technical_bias: 'Technical bias', strength: 'Decision strength'
+  },
+  'zh-CN': {
+    title: '投研观点', short_term: '短期', long_term: '中长期 · 未来 3–12 个月', opportunity: '机会判断',
+    uncertain: '方向未明', undervalued: '估值偏低', fair: '估值合理', overvalued: '估值偏高', unknown: '估值未明', not_applicable: '估值不适用',
+    ready: '条件已具备', wait_pullback: '等待回调', wait_breakout: '等待突破', wait_rebound: '等待反弹', wait_breakdown: '等待跌破', wait_confirmation: '等待确认', high_risk: '风险较高',
+    conditions: '多空条件', bull_case: '多头情景', bear_case: '空头情景', trigger: '触发条件', technical_bias: '技术倾向', strength: '交易判断强度'
+  },
+  'zh-TW': {
+    title: '研究觀點', short_term: '短期', long_term: '中長期 · 未來 3–12 個月', opportunity: '機會評估',
+    uncertain: '方向未明', undervalued: '估值偏低', fair: '估值合理', overvalued: '估值偏高', unknown: '估值未明', not_applicable: '估值不適用',
+    ready: '條件已具備', wait_pullback: '等待回檔', wait_breakout: '等待突破', wait_rebound: '等待反彈', wait_breakdown: '等待跌破', wait_confirmation: '等待確認', high_risk: '風險較高',
+    conditions: '多空條件', bull_case: '多頭情境', bear_case: '空頭情境', trigger: '觸發條件', technical_bias: '技術面傾向', strength: '交易判斷強度'
+  },
+  'ja-JP': {
+    title: '調査見解', short_term: '短期', long_term: '中長期 · 今後3〜12か月', opportunity: '機会の評価',
+    uncertain: '方向感なし', undervalued: '割安', fair: '適正価格', overvalued: '割高', unknown: '評価未確定', not_applicable: '評価対象外',
+    ready: '条件成立', wait_pullback: '押し目待ち', wait_breakout: '上抜け待ち', wait_rebound: '反発待ち', wait_breakdown: '下抜け待ち', wait_confirmation: '確認待ち', high_risk: '高リスク',
+    conditions: '上昇・下落の条件', bull_case: '強気シナリオ', bear_case: '弱気シナリオ', trigger: '成立条件', technical_bias: 'テクニカルの傾向', strength: '取引判断の強さ'
+  },
+  'ko-KR': {
+    title: '리서치 전망', short_term: '단기', long_term: '중장기 · 향후 3~12개월', opportunity: '기회 평가',
+    uncertain: '방향 불확실', undervalued: '저평가', fair: '적정 가치', overvalued: '고평가', unknown: '가치 평가 불확실', not_applicable: '가치 평가 대상 아님',
+    ready: '조건 충족', wait_pullback: '조정 대기', wait_breakout: '상향 돌파 대기', wait_rebound: '반등 대기', wait_breakdown: '하향 이탈 대기', wait_confirmation: '확인 대기', high_risk: '높은 위험',
+    conditions: '상승·하락 조건', bull_case: '강세 시나리오', bear_case: '약세 시나리오', trigger: '발동 조건', technical_bias: '기술적 방향', strength: '거래 판단 강도'
+  }
+}
+for (const [locale, view] of Object.entries(researchViews)) messages[locale].view = view
+
 export default messages

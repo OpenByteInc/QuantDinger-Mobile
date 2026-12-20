@@ -13,7 +13,8 @@ const needed = ['marketObservationRows', 'agentUsageAction', 'replyIssue', 'edit
   'updatePendingMessage', 'revealStreamText', 'extractStreamText',
   'sendMessageStream', 'sendMessageReliable', 'replyRating', 'rateReply', 'canRateReply',
   'loadSession', 'loadSessionMemory', 'buildChatContext', 'snapshotFor', 'dailyEquity', 'selectTimeframe',
-  'researchTimeframe', 'analysisTarget', 'messageEquity', 'fetchProfessionalAnalysis']
+  'researchTimeframe', 'analysisTarget', 'messageEquity', 'fetchProfessionalAnalysis', 'onSymbolPicked',
+  'professionalAnalysisError', 'retryProfessionalAnalysis']
 const code = methods.filter(node => needed.includes(node.key?.name))
   .map(node => descriptor.script.content.slice(node.start, node.end)).join(',')
 
@@ -159,6 +160,38 @@ test('only daily professional reports opt into research, retaining matching evid
   vm.equityVersion = { ...target, disabled: true }
   assert.deepEqual(vm.snapshotFor(target, true), {})
   assert.deepEqual(vm.snapshotFor(target), {})
+})
+
+test('professional analysis keeps the selected crypto contract scoped to that request', async () => {
+  const vm = workspace({ analyze: async payload => JSON.parse(JSON.stringify(payload)) })
+  Object.assign(vm, { context: { timeframe: '1H' }, refreshContextQuote() {} })
+  const product = { exchange_id: 'okx', market_type: 'swap', instrument_id: 'BTC-USDT-SWAP' }
+  vm.onSymbolPicked({ market: 'Crypto', symbol: 'BTC/USDT', ...product })
+  const selected = vm.analysisTarget()
+  for (const [market, symbol] of [['CNStock', '600498'], ['HKStock', '09636'], ['USStock', 'AAPL'], ['Futures', 'MNQZ26']]) {
+    vm.onSymbolPicked({ market, symbol })
+    const payload = await vm.fetchProfessionalAnalysis(vm.analysisTarget())
+    assert.equal(payload.market, market)
+    assert.equal(payload.symbol, symbol)
+    assert.equal(payload.response_contract, 'professional_report_v1')
+    assert.equal(payload.use_equity_context, ['HKStock', 'USStock'].includes(market) || undefined)
+    for (const key of Object.keys(product)) assert.ok(!(key in payload))
+  }
+  const retry = await vm.fetchProfessionalAnalysis(selected)
+  for (const key of Object.keys(product)) assert.equal(retry[key], product[key])
+})
+
+test('professional retry localizes incomplete daily history and clears loading before saving', async () => {
+  const vm = workspace({ analyze: async () => ({ code: 0, msg: 'equityResearch.notReady' }) })
+  const msg = { reportTarget: { market: 'HKStock', symbol: '09636', timeframe: '1D' } }
+  vm.$t = key => key === 'equityResearch.notReady' ? 'Daily data required' : key
+  vm.persistLocalMessage = async saved => assert.equal(saved.reportLoading, false)
+  vm.refreshSessionsSilently = async () => {}
+  await vm.retryProfessionalAnalysis(msg)
+  assert.equal(msg.reportError, 'Daily data required')
+  assert.equal(vm.sending, false)
+  assert.equal(vm.professionalAnalysisError({ response: { data: { msg: 'equityResearch.notReady' } } }), msg.reportError)
+  assert.equal(vm.professionalAnalysisError({ localizedMessage: 'Server error', message: 'HTTP 500' }), 'Server error')
 })
 
 test('history restores daily equities without overwriting explicit intraday sessions', async () => {

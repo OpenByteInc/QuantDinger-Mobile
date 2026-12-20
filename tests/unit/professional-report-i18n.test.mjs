@@ -17,7 +17,7 @@ test('partial market coverage is localized independently of directional scores',
 })
 const script = source.match(/<script>([\s\S]*?)<\/script>/)[1]
   .replace(/^import\s+[\s\S]*?\s+from\s+['"][^'"]+['"]\s*$/gm, '')
-const scope = { ReportSummary: {}, EquityEvidence: {}, blsRows, hiborRows }
+const scope = { ReportSummary: {}, ReportResearchView: {}, EquityEvidence: {}, blsRows, hiborRows }
 runInNewContext(script.replace('export default', 'component ='), scope)
 const component = scope.component
 const flatten = (value, prefix = '') => Object.fromEntries(Object.entries(value).flatMap(([key, child]) => (
@@ -88,6 +88,19 @@ test('legacy and current generated scenarios localize without replacing authored
   assert.match(source, /item.kind === 'scenario' \? scenarioText\(\{ \.\.\.item, trigger: item.text \}\)/)
 })
 
+test('risk conditions retain text and only exact duplicates of the same case are suppressed', () => {
+  const vm = reportView('zh-CN')
+  vm.researchView = { cases: [{ key: 'bear_case', trigger: 'Breaks support', invalidation: 'Closes above support' }] }
+  const condition = { kind: 'scenario', case: 'bear', text: 'Breaks support', invalidation: 'Closes above support' }
+  assert.equal(vm.invalidationText(condition.invalidation), condition.invalidation)
+  assert.equal(vm.repeatedCase({ case: 'bear', trigger: condition.text, invalidation: condition.invalidation }), true)
+  const unique = [{ ...condition, invalidation: 99 }, { ...condition, case: 'bull' }]
+  vm.researchBrief = { watch_items: [condition, ...unique] }
+  assert.deepEqual([...component.computed.monitoringItems.call(vm)], unique)
+  vm.researchView = null
+  assert.deepEqual([...component.computed.monitoringItems.call(vm)], [condition, ...unique])
+})
+
 test('A-share workflow, quality scope, readiness and capability gaps use localized labels', () => {
   const capabilities = ['cn_equity_deep_dive_v1', 'company_profile', 'company.name', 'company_news', 'exchange_disclosures', 'northbound_flow', 'margin_financing', 'financial_statements', 'cn_macro', 'decision_ready', 'conditional', 'insufficient']
   for (const locale of Object.keys(messages)) {
@@ -103,6 +116,33 @@ test('A-share workflow, quality scope, readiness and capability gaps use localiz
   })
   assert.deepEqual(Array.from(gaps), ['company.name', 'company_news', 'company_profile', 'cn_macro'])
   assert.match(source, /professional_report\.quality_scope_note/)
+})
+
+test('crypto structure localizes coded evidence without inferring unknown signals', () => {
+  for (const [locale, copy] of Object.entries(messages)) {
+    const vm = reportView(locale)
+    const item = { key: 'crypto_market_structure', narrative_code: { volume_state: 'shrinking', bias: 'bullish', crowding: 'medium' } }
+    assert.equal(vm.dimensionNarrative(item), `${copy.crypto.shrinking} · ${copy.bias_bullish} · ${copy.crypto.crowding} ${copy.strength.medium}`)
+    assert.equal(vm.dimensionNarrative({ ...item, narrative: 'original' }), 'original')
+    assert.equal(vm.dimensionNarrative({ ...item, narrative_code: { volume_state: 'unknown', crowding: 'unknown' } }), '')
+  }
+})
+
+test('empty futures analysis uses only linked spread and managed money evidence', () => {
+  for (const [locale, copy] of Object.entries(messages)) {
+    const vm = reportView(locale)
+    vm.$i18n = { locale }
+    vm.report = { evidence_snapshot: { observations: [
+      { evidence_id: 'curve', metric: 'futures.curve', as_of: '2026-12-18T05:00:00Z', value: { front_to_next_spread_pct: 0.1694 } },
+      { evidence_id: 'pos', metric: 'futures.positioning', value: { participant_group: 'money_manager', net_contracts: -23 } },
+      { evidence_id: 'other', metric: 'futures.positioning', value: { participant_group: 'producer', net_contracts: 987 } }
+    ] } }
+    const item = { key: 'futures_curve_positioning', narrative: '', evidence_refs: ['curve', 'pos', 'other'] }
+    assert.equal(vm.labelFor(item.key, 'dimension'), copy.capability.futures_curve_positioning_v1)
+    assert.equal(vm.dimensionNarrative(item), `2026-12-18 ${copy.front_spread} +0.17% · ${copy.managed_net} -23`)
+    assert.equal(vm.dimensionNarrative({ ...item, evidence_refs: ['other'] }), '')
+    assert.equal(vm.dimensionNarrative({ ...item, narrative: 'original' }), 'original')
+  }
 })
 
 test('stored macro series replace an obsolete timeout while retaining Hong Kong rates', () => {

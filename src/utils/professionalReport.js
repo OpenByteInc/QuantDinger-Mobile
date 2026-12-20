@@ -137,6 +137,24 @@ export function reportDecisionProfile(value) {
   return professionalReportArtifact(value)?.decision_profile || {}
 }
 
+export function reportResearchView(value) {
+  const report = professionalReportArtifact(value)
+  const view = report?.research_view
+  if (!view || typeof view !== 'object') return null
+  const text = field => typeof field === 'string' ? field.trim() : ''
+  const rows = ['short_term', 'long_term', 'opportunity'].map(key => {
+    const part = view[key] || {}
+    const direction = key !== 'opportunity' && ['bullish', 'neutral', 'bearish', 'uncertain'].includes(part.direction) ? part.direction : ''
+    const valuation = key === 'long_term' && ['undervalued', 'fair', 'overvalued', 'unknown', 'not_applicable'].includes(part.valuation) ? part.valuation : ''
+    const status = key === 'opportunity' && ['ready', 'wait_pullback', 'wait_breakout', 'wait_rebound', 'wait_breakdown', 'wait_confirmation', 'high_risk'].includes(part.status) ? part.status : ''
+    return { key, direction, valuation, status, rationale: text(part.rationale) }
+  }).filter(row => row.direction || row.valuation || row.status || row.rationale)
+  const cases = ['bull_case', 'bear_case'].map(key => ({
+    key, trigger: text(view[key]?.trigger), invalidation: text(view[key]?.invalidation)
+  })).filter(row => row.trigger || row.invalidation)
+  return rows.length || cases.length ? { rows, cases, timeframe: text(report.evidence_snapshot?.timeframe) } : null
+}
+
 export function reportObservation(value, metrics) {
   const report = professionalReportArtifact(value)
   const rows = report?.evidence_snapshot?.observations

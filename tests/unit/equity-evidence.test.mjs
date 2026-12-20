@@ -36,6 +36,18 @@ test('partial evidence retries without pinning the wrong response or losing abse
   assert.equal(vm.localTime(null), '')
 })
 
+test('daily close labels require the actual trading session even for a stale snapshot', () => {
+  const { dailyClose } = component().computed
+  for (const status of ['partial', 'stale']) {
+    const view = { status, price: { basis: 'daily_close' } }
+    assert.equal(dailyClose.call({ view }), false)
+    view.last_session = '2026-12-18'
+    assert.equal(dailyClose.call({ view }), true)
+    delete view.price.basis
+    assert.equal(dailyClose.call({ view }), false)
+  }
+})
+
 test('pending and stale snapshots back off and stop after ten minutes without becoming pinned', async () => {
   for (const status of ['pending', 'stale']) {
     assert.equal(pollDelay(status, 0), 3000)

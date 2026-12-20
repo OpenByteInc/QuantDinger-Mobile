@@ -7,7 +7,8 @@
           {{ number(view.price.price) }} {{ view.currency }}
           <template v-if="view.price.changePercent != null"> · {{ number(view.price.changePercent) }}%</template>
         </span>
-        <span v-if="view.status !== 'ready'" role="status">{{ stateLabel }}</span>
+        <span v-if="dailyClose" class="equity-evidence__period" role="status">{{ view.last_session }} · {{ $t('professional_report.metric_part.close') }}</span>
+        <span v-else-if="view.status !== 'ready'" role="status">{{ stateLabel }}</span>
         <span v-else-if="view.last_session" class="equity-evidence__period">{{ view.last_session }} · {{ view.sessions }} {{ label('sessions') }}</span>
         <span v-else role="status">{{ label('partial') }}</span>
       </span>
@@ -16,7 +17,7 @@
     <section>
       <p v-if="view.company">{{ view.company.name }} <small>{{ view.company.isin || view.company.cik }}</small></p>
       <p v-if="view.price && view.price.price != null">
-        {{ view.price.source }} · {{ localTime(view.price.timestamp) }} · {{ view.timezone }}
+        {{ view.price.source }} · {{ dailyClose ? view.last_session : localTime(view.price.timestamp) }} · {{ view.timezone }}
         <template v-if="view.price.session"> · {{ label(view.price.session === 'regular' ? 'regular' : 'closed') }}</template>
       </p>
       <p v-if="view.adjustment === 'qfq'">{{ label('adjusted') }}</p>
@@ -166,6 +167,9 @@ export default {
     },
     macroRows() { return blsRows(this.view) },
     rates() { return hiborRows(this.view) },
+    dailyClose() {
+      return this.view?.price?.basis === 'daily_close' && Boolean(this.view.last_session)
+    },
     stateLabel() {
       return this.label(['pending', 'stale', 'partial'].includes(this.view.status) ? this.view.status : 'notReady')
     },

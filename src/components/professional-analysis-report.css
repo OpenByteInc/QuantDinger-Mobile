@@ -1,5 +1,7 @@
 .professional-report { --report-warning: color-mix(in srgb, var(--c-amber) 75%, var(--text)); display: grid; gap: 12px; font-family: var(--font-sans); color: var(--text); }
 .report-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
+.report-header.has-research { flex-direction: column; align-items: stretch; gap: 14px; }
+.has-research .decision-panel { max-width: none; }
 .report-identity { min-width: 0; }
 .kicker { display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 11px; font-weight: 500; }
 .kicker .van-icon { color: var(--accent-ink); }

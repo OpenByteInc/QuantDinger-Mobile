@@ -11,7 +11,7 @@ function options(path) {
     .replace(/^import\s+[\s\S]*?\s+from\s+['"][^'"]+['"]\s*$/gm, '')
     .replace(/^import\s+['"][^'"]+['"]\s*$/gm, '')
     .replace('export default', 'component =')
-  const scope = { WorkspaceHeader: {}, ReportSummary: {}, EquityEvidence: {}, formatFuturesPrice, messageAiUsage, SymbolPicker: {}, QuantCat: {}, ResearchChart: {}, AiModelPicker: {}, AiUsageReceipt: {}, ResearchDocuments: {}, ResearchTaskCard: {} }
+  const scope = { WorkspaceHeader: {}, ReportSummary: {}, ReportResearchView: {}, EquityEvidence: {}, formatFuturesPrice, messageAiUsage, SymbolPicker: {}, QuantCat: {}, ResearchChart: {}, AiModelPicker: {}, AiUsageReceipt: {}, ResearchDocuments: {}, ResearchTaskCard: {} }
   runInNewContext(script, scope)
   return scope.component
 }

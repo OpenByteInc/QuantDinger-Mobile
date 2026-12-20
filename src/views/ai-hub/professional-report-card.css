@@ -1,5 +1,5 @@
 .analysis-report-card { white-space: normal; min-width: 0; width: 100%; padding: 15px; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-elevated); color: var(--text); }
-.report-kicker { display: flex; align-items: center; gap: 6px; margin-bottom: 15px; color: var(--text-2); font-size: 10px; font-weight: 500; }
+.report-kicker { display: flex; align-items: center; gap: 6px; margin-bottom: 15px; color: var(--text-2); font-size: 11px; font-weight: 500; overflow-wrap: anywhere; }
 .report-kicker .van-icon { color: var(--accent-ink); font-size: 13px; }
 .report-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 14px; }
 .report-head > div { display: grid; min-width: 0; gap: 5px; }

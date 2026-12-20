@@ -1,8 +1,40 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { reportHasTradingLevels, reportSummarySegments } from '../../src/utils/professionalReport.js'
+import { reportHasTradingLevels, reportSummarySegments, reportResearchView } from '../../src/utils/professionalReport.js'
 
 const report = risk_plan => ({ schema_version: 'professional_report_v1', risk_plan })
+
+test('research preserves opposite horizons and both conditions without changing execution', () => {
+  const value = {
+    ...report({}), evidence_snapshot: { timeframe: '4H' },
+    decision_profile: { market_bias: 'BEARISH', decision: 'HOLD', confidence: 17 },
+    research_view: {
+      short_term: { direction: 'bullish', rationale: 'Momentum' },
+      long_term: { direction: 'bearish', valuation: 'overvalued', rationale: 'Earnings' },
+      opportunity: { status: 'wait_rebound', rationale: 'Below resistance' },
+      bull_case: { trigger: 'Above resistance', invalidation: 'Breakout fails' },
+      bear_case: { trigger: 'Below support', invalidation: 'Support reclaimed' }
+    }
+  }
+  const view = reportResearchView({ report: value })
+  assert.equal(view.timeframe, '4H')
+  assert.deepEqual(view.rows.map(row => row.direction || row.status), ['bullish', 'bearish', 'wait_rebound'])
+  assert.equal(view.rows[1].valuation, 'overvalued')
+  assert.deepEqual(view.cases.map(row => row.invalidation), ['Breakout fails', 'Support reclaimed'])
+  assert.equal(reportHasTradingLevels(value), false)
+  assert.deepEqual(value.decision_profile, { market_bias: 'BEARISH', decision: 'HOLD', confidence: 17 })
+})
+
+test('legacy and sparse reports never infer a research outlook from trade actions or scores', () => {
+  const value = { ...report(), decision_profile: { decision: 'BUY', market_bias: 'BULLISH' }, dimensions: [{ key: 'technical', score: 95 }] }
+  assert.equal(reportResearchView(value), null)
+  assert.equal(reportResearchView({ ...value, research_view: { short_term: { direction: 'other', rationale: {} }, bear_case: {} } }), null)
+  const view = reportResearchView({ professional_report: { ...value, research_view: {
+    long_term: { valuation: 'not_applicable' }, bear_case: { trigger: 'Only a bear case' }
+  } } })
+  assert.deepEqual(view.rows.map(row => [row.key, row.direction, row.valuation]), [['long_term', '', 'not_applicable']])
+  assert.deepEqual(view.cases, [{ key: 'bear_case', trigger: 'Only a bear case', invalidation: '' }])
+})
 
 test('generated horizon summaries preserve each time horizon and its complete wording', () => {
   assert.deepEqual(reportSummarySegments('~24h: neutral / range (neutral) | ~3d: bullish; confirmation required | ~1w: wait | ~1m: neutral'), [

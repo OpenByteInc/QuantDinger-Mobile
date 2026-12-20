@@ -10,20 +10,21 @@
     </div>
 
     <template v-else>
-      <header :class="['report-header', decisionTone]">
+      <header :class="['report-header', decisionTone, { 'has-research': researchView }]">
         <div class="report-identity">
           <span class="kicker"><van-icon name="description" />{{ $t('professional_report.report_label') }}</span>
           <h2>{{ instrument.canonical_symbol || instrument.symbol }}</h2>
           <p>{{ instrument.market }}<template v-if="instrument.name && instrument.name !== instrument.symbol"> · {{ instrument.name }}</template> · {{ tierLabel }}</p>
         </div>
+        <ReportResearchView v-if="researchView" :view="researchView" />
         <div class="decision-panel">
           <div class="decision-outcome">
             <small>{{ $t('professional_report.trade_action') }}</small>
             <strong>{{ decisionLabel }}</strong>
-            <span class="bias-label">{{ $t('professional_report.market_bias') }} · {{ marketBiasLabel }}</span>
+            <span v-if="!researchView" class="bias-label">{{ $t('professional_report.view.technical_bias') }} · {{ marketBiasLabel }}</span>
           </div>
           <div class="decision-confidence">
-            <small>{{ $t('professional_report.strength_short') }}</small>
+            <small>{{ $t('professional_report.view.strength') }}</small>
             <strong>{{ decision.confidence == null ? '--' : `${formatNumber(decision.confidence, 0)}%` }}</strong>
             <small>{{ $t('professional_report.model_strength') }}</small>
           </div>
@@ -33,7 +34,7 @@
       <EquityEvidence v-if="equityEvidence" :evidence="equityEvidence" />
       <article class="market-snapshot">
         <div>
-          <span>{{ $t('professional_report.current_price') }}</span>
+          <span>{{ $t(equityEvidence?.price?.basis === 'daily_close' ? 'professional_report.metric_part.close' : 'professional_report.current_price') }}</span>
           <strong>{{ money(currentPrice) }}</strong>
         </div>
         <div>
@@ -193,10 +194,10 @@
               <strong>{{ labelFor(scenario.case, 'scenario') }}</strong>
               <span>{{ scenario.probability == null ? '--' : formatRatio(scenario.probability) }}</span>
             </div>
-            <p>{{ scenarioText(scenario) }}</p>
+            <p v-if="!repeatedCase(scenario)">{{ scenarioText(scenario) }}</p>
             <div class="scenario-levels">
               <span>{{ $t('professional_report.target') }}: {{ money(scenario.target_price) }}</span>
-              <span v-if="scenario.invalidation != null">{{ $t('professional_report.invalidation') }}: {{ invalidationText(scenario.invalidation) }}</span>
+              <span v-if="scenario.invalidation != null && !repeatedCase(scenario)">{{ $t('professional_report.invalidation') }}: {{ invalidationText(scenario.invalidation) }}</span>
             </div>
           </section>
         </div>
@@ -267,19 +268,21 @@ import { formatFuturesPrice } from '@/utils/futuresPricePrecision'
 import { blsRows, hiborRows } from '@/utils/equityEvidence.mjs'
 import EquityEvidence from '@/components/EquityEvidence.vue'
 import ReportSummary from '@/components/ReportSummary.vue'
+import ReportResearchView from '@/components/ReportResearchView.vue'
 import {
   evidenceProviderTokens,
   formatEvidenceObservation,
   professionalReportArtifact,
   reportChangePercent,
   reportCurrentPrice,
+  reportResearchView,
   reportHasRiskRewardWarning,
   reportHasTradingLevels
 } from '@/utils/professionalReport'
 
 export default {
   name: 'ProfessionalAnalysisReport',
-  components: { EquityEvidence, ReportSummary },
+  components: { EquityEvidence, ReportSummary, ReportResearchView },
   emits: ['regenerate'],
   props: {
     value: { type: Object, default: null },
@@ -294,6 +297,7 @@ export default {
     runtime() { return this.value?.runtime || {} },
     instrument() { return this.report?.instrument || {} },
     decision() { return this.report?.decision_profile || {} },
+    researchView() { return reportResearchView(this.report) },
     quality() { return this.report?.data_quality || {} },
     researchIntelligence() { return this.report?.research_intelligence || {} },
     researchBrief() { return this.researchIntelligence.research_brief || {} },
@@ -302,7 +306,7 @@ export default {
         ? this.researchBrief.catalysts.map((item) => ({ ...item, kind: 'catalyst' }))
         : []
       const watchItems = Array.isArray(this.researchBrief.watch_items) ? this.researchBrief.watch_items : []
-      return [...catalysts, ...watchItems]
+      return [...catalysts, ...watchItems.filter(item => item.kind !== 'scenario' || !this.repeatedCase(item))]
     },
     hasResearchBrief() {
       return Boolean(this.researchBrief.core_thesis || this.researchBrief.variant_view || this.monitoringItems.length)
@@ -503,11 +507,33 @@ export default {
       return this.$t('professional_report.events.' + key)
     },
     dimensionNarrative(item) {
-      if (item.key !== 'macro') return this.cleanText(item.narrative)
-      if (item.narrative_code?.use_report_text === true && typeof item.narrative === 'string') {
-        const analysis = this.cleanText(item.narrative).trim()
-        if (analysis) return analysis
+      const text = this.cleanText(item.narrative).trim()
+      if (item.key !== 'macro' && text) return text
+      if (item.key === 'crypto_market_structure') {
+        const { volume_state: volume, bias, crowding } = item.narrative_code || {}
+        return [
+          ['expanding', 'shrinking', 'stable'].includes(volume) && this.$t(`professional_report.crypto.${volume}`),
+          ['bullish', 'bearish', 'neutral'].includes(bias) && this.$t(`professional_report.bias_${bias}`),
+          ['high', 'medium', 'low'].includes(crowding) && this.$t('professional_report.crypto.crowding') + ' ' + this.strengthLabel(crowding)
+        ].filter(Boolean).join(' · ')
       }
+      if (item.key === 'futures_curve_positioning') {
+        const refs = new Set(item.evidence_refs || [])
+        const facts = []
+        for (const row of this.report?.evidence_snapshot?.observations || []) {
+          if (!refs.has(row.evidence_id)) continue
+          const value = row.value
+          const date = String(row.as_of || '').slice(0, 10)
+          if (row.metric === 'futures.curve' && Number.isFinite(value?.front_to_next_spread_pct)) {
+            facts.push([date, this.$t('professional_report.front_spread'), this.signedPercent(value.front_to_next_spread_pct)].filter(Boolean).join(' '))
+          }
+          if (row.metric === 'futures.positioning' && value?.participant_group === 'money_manager' && Number.isInteger(value.net_contracts)) {
+            facts.push([date, this.$t('professional_report.managed_net'), value.net_contracts.toLocaleString(this.$i18n.locale)].filter(Boolean).join(' '))
+          }
+        }
+        return facts.join(' · ')
+      }
+      if (item.key !== 'macro' || (item.narrative_code?.use_report_text === true && text)) return text
       const saved = Array.isArray(item.narrative_code?.facts) ? item.narrative_code.facts : []
       const facts = hiborRows(this.equityEvidence, saved).map(rate => {
         const value = rate.value.toLocaleString(this.$i18n.locale, { maximumFractionDigits: 6 })
@@ -519,7 +545,7 @@ export default {
         const value = Number(entry.value).toLocaleString(this.$i18n.locale, { maximumFractionDigits: 3 })
         facts.push(['BLS', entry.period, label, value, preliminary ? this.$t('equityResearch.preliminary') : ''].filter(Boolean).join(' '))
       }
-      return facts.length ? facts.join(' · ') : this.cleanText(item.narrative)
+      return facts.length ? facts.join(' · ') : text
     },
     cleanText(value) {
       return String(value || '')
@@ -533,6 +559,10 @@ export default {
         .replace(/\bGreed\b/g, this.enumLabel('greed'))
         .replace(/â€”|â€“/g, '—')
         .replace(/ï¿½|�/g, '')
+    },
+    repeatedCase(item) {
+      const entry = this.researchView?.cases.find(row => row.key === `${item.case}_case`)
+      return entry && entry.trigger === (item.trigger || item.text) && entry.invalidation === (item.invalidation ?? '')
     },
     scenarioText(scenario) {
       const direct = scenario?.trigger || (Array.isArray(scenario?.triggers) ? scenario.triggers.join('; ') : '') || scenario?.thesis
