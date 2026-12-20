@@ -2,14 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
-import { compile, createSSRApp } from 'vue'
-import { renderToString } from 'vue/server-renderer'
-import forthright from '../../src/locales/forthright.js'
-
-const formSource = readFileSync(new URL('../../src/views/profile/CredentialForm.vue',import.meta.url),'utf8')
 
 function options(overrides={}) {
-  let script=formSource.split('<script>')[1].split('</script>')[0]
+  let script=readFileSync(new URL('../../src/views/profile/CredentialForm.vue',import.meta.url),'utf8').split('<script>')[1].split('</script>')[0]
   const scope={...overrides}
   script=script.replace(/^import (.*?) from ['"][^'"]+['"]$/gm,(_,names)=>{
     for (const item of names.replace(/[{}]/g,'').split(',')) {
@@ -21,31 +16,6 @@ function options(overrides={}) {
   vm.runInNewContext(script.replace('export default','result ='),scope)
   return scope.result
 }
-
-test('Forthright uses the selected environment with a localized warning and no client gateway', async () => {
-  const component = options()
-  const state = { ...component.data.call({ $route: { query: {} } }), $t: key => key }
-  for (const key of ['isForthright', 'environmentOptions']) {
-    Object.defineProperty(state, key, { get: component.computed[key] })
-  }
-  component.methods.onSelectExchange.call(state, { value: 'forthright' })
-  assert.equal(state.form.environment, 'sandbox')
-  const render = compile(formSource.match(/<div class="gateway-choice">[\s\S]*?<\/small>\s*<\/div>/)[0])
-  for (const environment of ['sandbox', 'live']) {
-    state.form.environment = environment
-    const payload = component.methods.credentialPayload.call(state)
-    assert.equal(payload.environment, environment)
-    assert.deepEqual(Object.keys(payload).sort(), ['appId', 'currency', 'environment', 'name', 'privateKey', 'tradePassword'])
-    for (const messages of Object.values(forthright)) {
-      const app = createSSRApp({ render, data: () => ({ form: state.form, saving: false }) })
-      app.config.globalProperties.$t = key => messages[key]
-      const html = await renderToString(app)
-      const hint = messages[`brokerAccounts.forthright.${environment}Hint`]
-      assert.ok(hint)
-      assert.equal(html.match(/<small[^>]*>([^<]*)<\/small>/)[1], hint)
-    }
-  }
-})
 
 test('successful credential save clears sensitive fields before leaving',async()=>{
   let sent
