@@ -5,14 +5,16 @@
       <p>{{ segment.text }}</p>
     </div>
   </div>
-  <p v-else :class="['report-summary-prose', { compact }]">{{ text || '--' }}</p>
+  <p v-else :class="['report-summary-prose', { compact }]"><ReportText :text="text || '--'" /></p>
 </template>
 
 <script>
+import ReportText from './ReportText.vue'
 import { reportSummarySegments } from '@/utils/professionalReport'
 
 export default {
   name: 'ReportSummary',
+  components: { ReportText },
   props: {
     text: { type: String, default: '' },
     compact: { type: Boolean, default: false }

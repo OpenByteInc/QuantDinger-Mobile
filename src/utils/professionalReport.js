@@ -137,6 +137,80 @@ export function reportDecisionProfile(value) {
   return professionalReportArtifact(value)?.decision_profile || {}
 }
 
+export function reportProseAttrs(language) {
+  const lang = typeof language === 'string' ? language.trim().replace('_', '-') : ''
+  if (!/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(lang)) return { dir: 'auto' }
+  return { lang, dir: /^ar(?:-|$)/i.test(lang) ? 'rtl' : 'ltr' }
+}
+
+// Odd parts keep tickers and ranges left-to-right in Arabic without changing copied text.
+export function reportProseParts(value) {
+  const text = typeof value === 'string' ? value : ''
+  return /[\u0600-\u06ff]/.test(text)
+    ? text.split(/([+−$€¥-]?[A-Za-z0-9]+(?:[.,/–:−-][A-Za-z0-9]+)*%?(?: [A-Z]{3,4}\b)?)/)
+    : [text]
+}
+
+export function reportActionVisibility(value) {
+  const report = professionalReportArtifact(value)
+  if (!report?.research_note) return { action: true, confidence: true }
+  const action = report.methodology?.action_supplied === true
+  return { action, confidence: action && report.methodology?.action_confidence_supplied === true }
+}
+
+const prose = value => typeof value === 'string' ? value.trim() : ''
+const rows = value => Array.isArray(value) ? value : []
+const sourceNames = new Map([
+  ['sec_edgar', 'SEC EDGAR'], ['bls', 'BLS'], ['hkex', 'HKEX'], ['hkma', 'HKMA'],
+  ['quantdinger', 'QuantDinger'], ['yahoo', 'Yahoo Finance']
+])
+const sourceName = value => sourceNames.get(prose(value)) || prose(value)
+
+export function reportSourceUrl(value) {
+  try {
+    const url = new URL(prose(value))
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : ''
+  } catch {
+    return ''
+  }
+}
+
+export function reportResearchNote(value) {
+  const note = professionalReportArtifact(value)?.research_note
+  if (!note || typeof note !== 'object') return null
+  const byId = new Map()
+  for (const item of rows(note.sources)) {
+    const id = prose(item?.id)
+    const title = sourceName(item?.title) || sourceName(item?.source)
+    if (!id || !title || byId.has(id)) continue
+    byId.set(id, {
+      id, title, number: byId.size + 1, url: reportSourceUrl(item.url),
+      credit: [sourceName(item.source), prose(item.date)].filter(label => label && label !== title && !title.startsWith(label + ' · ')).join(' · ')
+    })
+  }
+  const sections = rows(note.sections).map(section => ({
+    title: prose(section?.title),
+    paragraphs: rows(section?.paragraphs).map(prose).filter(Boolean),
+    citations: [...new Set(rows(section?.evidence_refs).map(prose))].map(id => byId.get(id)).filter(Boolean)
+  })).filter(section => section.paragraphs.length)
+  const headline = prose(note.headline)
+  const standfirst = prose(note.standfirst)
+  return headline || standfirst || sections.length
+    ? { headline, standfirst, sections, sources: [...byId.values()] }
+    : null
+}
+
+export function reportPriceSeries(value) {
+  const chart = professionalReportArtifact(value)?.price_chart
+  const prices = new Map()
+  for (const bar of rows(chart?.bars)) {
+    const timestamp = Date.parse(prose(bar?.timestamp))
+    const close = typeof bar?.close === 'number' ? bar.close : Number(prose(bar?.close) || NaN)
+    if (Number.isFinite(timestamp) && Number.isFinite(close)) prices.set(timestamp, close)
+  }
+  return [...prices].sort(([a], [b]) => a - b).map(([timestamp, close]) => ({ timestamp, close }))
+}
+
 export function reportResearchView(value) {
   const report = professionalReportArtifact(value)
   const view = report?.research_view

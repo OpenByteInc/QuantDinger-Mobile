@@ -74,9 +74,9 @@
                     </button>
                   </div>
                   <template v-else>
-                    <div class="report-kicker"><van-icon name="description" />{{ $t('professional_report.report_label') }} · {{ reportMarketLabel(msg.report) }}</div>
+                    <ReportPublication :report="reportArtifact(msg.report)" :summary="reportSummary(msg.report)" compact />
                     <ReportResearchView :view="researchView(msg.report)" compact />
-                    <div class="report-head">
+                    <div v-if="actionVisibility(msg.report).action && reportArtifact(msg.report).decision_profile?.decision" class="report-head">
                       <div>
                         <span>{{ $t('professional_report.trade_action') }}</span>
                         <strong>
@@ -84,44 +84,28 @@
                           <small v-if="!researchView(msg.report)" :class="['report-bias', reportBiasTone(msg.report)]">{{ $t('professional_report.view.technical_bias') }} · {{ reportBiasLabel(msg.report) }}</small>
                         </strong>
                       </div>
-                      <div class="report-confidence" :title="$t('professional_report.model_strength')">
+                      <div v-if="actionVisibility(msg.report).confidence && reportConfidence(msg.report)" class="report-confidence" :title="$t('professional_report.model_strength')">
                         <span>{{ $t('professional_report.view.strength') }}</span>
                         <em>{{ reportConfidence(msg.report) }}</em>
                       </div>
                     </div>
                     <EquityEvidence v-if="reportEquity(msg.report)" :evidence="reportEquity(msg.report)" />
-                    <ReportSummary class="report-summary" :text="reportSummary(msg.report)" compact />
-                    <div v-if="reportPlanIsCandidate(msg.report)" class="report-candidate-label">
-                      <van-icon name="eye-o" />
-                      {{ $t('professional_report.candidate_setup') }}
-                    </div>
-                    <div v-if="reportHasPlan(msg.report)" class="report-plan">
-                      <div>
-                        <span>{{ $t('ai_analysis.entry') }}</span>
-                        <strong>{{ reportPlanValue(msg.report, 'entry') }}</strong>
+                    <details v-if="actionVisibility(msg.report).action && reportHasPlan(msg.report)" class="report-levels">
+                      <summary>{{ $t(reportPlanIsCandidate(msg.report) ? 'professional_report.candidate_setup' : 'professional_report.risk_plan') }}</summary>
+                      <div class="report-plan">
+                        <div v-for="row in reportPlanRows(msg.report)" :key="row.label">
+                          <span>{{ row.label }}</span>
+                          <strong>{{ row.value }}</strong>
+                        </div>
+                        <div v-if="reportRiskReward(msg.report) !== '--'">
+                          <span>{{ text.riskReward }}</span>
+                          <strong>{{ reportRiskReward(msg.report) }}</strong>
+                        </div>
                       </div>
-                      <div>
-                        <span>{{ $t('ai_analysis.stop_loss') }}</span>
-                        <strong>{{ reportPlanValue(msg.report, 'stop') }}</strong>
-                      </div>
-                      <div>
-                        <span>{{ $t('ai_analysis.take_profit') }}</span>
-                        <strong>{{ reportPlanValue(msg.report, 'take') }}</strong>
-                      </div>
-                      <div>
-                        <span>{{ text.riskReward }}</span>
-                        <strong>{{ reportRiskReward(msg.report) }}</strong>
-                      </div>
-                    </div>
-                    <p v-else class="report-no-plan"><van-icon name="info-o" />{{ $t('professional_report.plan_unavailable') }}</p>
-                    <div v-if="reportHasRrWarning(msg.report)" class="report-rr-warning">
+                    </details>
+                    <div v-if="actionVisibility(msg.report).action && reportHasRrWarning(msg.report)" class="report-rr-warning">
                       <van-icon name="warning-o" />
                       <span>{{ text.riskRewardWarning }}</span>
-                    </div>
-                    <div class="report-scores">
-                      <span>{{ $t('ai_analysis.score_technical') }}<strong>{{ reportScore(msg.report, 'technical') }}</strong></span>
-                      <span>{{ $t('professional_report.coverage') }}<strong>{{ reportQualityRatio(msg.report, 'coverage_ratio') }}</strong></span>
-                      <span>{{ $t('professional_report.freshness') }}<strong>{{ reportQualityRatio(msg.report, 'freshness_ratio') }}</strong></span>
                     </div>
                     <div class="report-actions">
                       <button type="button" class="report-detail-button" @click="openFullReport(msg.report)">
@@ -473,13 +457,14 @@ import { documentPayloads, DOCUMENT_LIMITS } from '@/utils/documents/documentChu
 import SymbolPicker from '@/components/SymbolPicker.vue'
 import ResearchChart from '@/components/ResearchChart.vue'
 import EquityEvidence from '@/components/EquityEvidence.vue'
-import ReportSummary from '@/components/ReportSummary.vue'
+import ReportPublication from '@/components/ReportPublication.vue'
 import ReportResearchView from '@/components/ReportResearchView.vue'
 import { renderMobileMarkdown } from '@/utils/mobileMarkdown.mjs'
 import { formatFuturesPrice } from '@/utils/futuresPricePrecision'
 import {
   professionalReportArtifact,
   professionalReportEnvelope,
+  reportActionVisibility,
   reportHasRiskRewardWarning,
   reportHasTradingLevels,
   reportInstrument,
@@ -490,7 +475,7 @@ import {
 
 export default {
   name: 'AiHub',
-  components: { EquityEvidence, WorkspaceHeader, SymbolPicker, ResearchChart, ReportSummary, ReportResearchView, AiModelPicker, AiUsageReceipt, ResearchDocuments, ResearchTaskCard },
+  components: { EquityEvidence, WorkspaceHeader, SymbolPicker, ResearchChart, ReportPublication, ReportResearchView, AiModelPicker, AiUsageReceipt, ResearchDocuments, ResearchTaskCard },
   data() {
     return {
       equityVersion: null,
@@ -656,10 +641,10 @@ export default {
       if (this.quoteTimer) window.clearInterval(this.quoteTimer)
       this.quoteTimer = null
     },
-    formatMarketPrice(value) {
+    formatMarketPrice(value, instrument = this.context) {
       const number = Number(value)
       if (!Number.isFinite(number)) return '--'
-      const futuresPrice = formatFuturesPrice(value, this.context.market, this.context.symbol, this.$i18n.locale)
+      const futuresPrice = formatFuturesPrice(value, instrument.market, instrument.symbol || instrument.canonical_symbol, this.$i18n.locale)
       if (futuresPrice !== null) return futuresPrice
       const digits = Math.abs(number) < 1 ? 6 : 2
       return number.toLocaleString(undefined, { maximumFractionDigits: digits })
@@ -1334,15 +1319,14 @@ export default {
     reportEquity(report) {
       return professionalReportArtifact(report)?.evidence_snapshot?.collection?.equity
     },
+    actionVisibility(report) {
+      return reportActionVisibility(report)
+    },
     reportArtifact(report) {
       return professionalReportArtifact(report)
     },
     researchView(report) {
       return reportResearchView(report)
-    },
-    reportMarketLabel(report) {
-      const instrument = reportInstrument(report)
-      return [instrument.market, instrument.canonical_symbol || instrument.symbol].filter(Boolean).join(':') || this.$t('ai_analysis.title')
     },
     reportDecisionLabel(report) {
       const d = String(professionalReportArtifact(report)?.decision_profile?.decision || '').toUpperCase()
@@ -1375,25 +1359,30 @@ export default {
       return 'hold'
     },
     reportConfidence(report) {
-      const value = Number(professionalReportArtifact(report)?.decision_profile?.confidence)
-      return Number.isFinite(value) ? `${Math.round(value)}%` : '--'
+      const value = professionalReportArtifact(report)?.decision_profile?.confidence
+      return value != null && value !== '' && Number.isFinite(Number(value)) ? `${Math.round(value)}%` : ''
     },
     reportSummary(report) {
       const artifact = professionalReportArtifact(report)
-      return String(artifact?.executive_summary || artifact?.decision_profile?.rationale || '--')
+      const lead = artifact?.research_note?.standfirst
+      if (typeof lead === 'string' && lead.trim()) return lead.trim()
+      return String(artifact?.executive_summary || artifact?.decision_profile?.rationale || '')
         .replace(/\s*\[(?:ev_[a-f0-9]+(?:\s*,\s*)?)+\]/gi, '')
         .trim()
     },
-    reportPlanValue(report, type) {
+    reportPlanRows(report) {
       const artifact = professionalReportArtifact(report) || {}
       const plan = artifact.risk_plan || {}
       const displayPlan = plan.candidate_setup || plan
-      const map = {
-        entry: displayPlan.entry_price,
-        stop: displayPlan.stop_loss,
-        take: displayPlan.take_profit
-      }
-      return this.formatReportNumber(map[type])
+      return [
+        ['ai_analysis.entry', displayPlan.entry_price],
+        ['ai_analysis.stop_loss', displayPlan.stop_loss],
+        ['ai_analysis.take_profit', displayPlan.take_profit]
+      ].filter(([, value]) => value != null && value !== '' && Number.isFinite(Number(value)))
+        .map(([key, value]) => ({
+          label: this.$t(key),
+          value: this.formatMarketPrice(value, artifact.instrument || {})
+        }))
     },
     reportPlanIsCandidate(report) {
       return Boolean(professionalReportArtifact(report)?.risk_plan?.candidate_setup)
@@ -1428,24 +1417,6 @@ export default {
       this.draftReferencedReportId = reportId
       const label = [this.context.market, this.context.symbol].filter(Boolean).join(':')
       this.composer = this.$t('research_home.prompts.follow_up', { target: label })
-    },
-    reportScore(report, key) {
-      const dimensions = professionalReportArtifact(report)?.dimensions || []
-      const row = dimensions.find((item) => item?.key === key)
-      return row?.status === 'available' ? this.formatReportNumber(row.score, 0) : '--'
-    },
-    reportQualityRatio(report, key) {
-      const value = Number(professionalReportArtifact(report)?.data_quality?.[key])
-      return Number.isFinite(value) ? `${Math.round(value * 100)}%` : '--'
-    },
-    formatReportNumber(value, digits = 2) {
-      if (value === '' || value == null) return '--'
-      const n = Number(value)
-      if (!Number.isFinite(n)) return String(value)
-      return n.toLocaleString(undefined, {
-        maximumFractionDigits: digits,
-        minimumFractionDigits: 0
-      })
     },
     isImageAttachment(att) {
       return typeof att?.data_url === 'string' && att.data_url.startsWith('data:image/')

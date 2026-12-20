@@ -38,7 +38,7 @@ export default {
 <style scoped>
 .ai-page.professional-report-page {
   min-height: 100%;
-  padding-bottom: 28px;
+  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
   background: var(--bg-elevated);
 }
 

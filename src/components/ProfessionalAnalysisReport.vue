@@ -10,128 +10,25 @@
     </div>
 
     <template v-else>
-      <header :class="['report-header', decisionTone, { 'has-research': researchView }]">
-        <div class="report-identity">
-          <span class="kicker"><van-icon name="description" />{{ $t('professional_report.report_label') }}</span>
-          <h2>{{ instrument.canonical_symbol || instrument.symbol }}</h2>
-          <p>{{ instrument.market }}<template v-if="instrument.name && instrument.name !== instrument.symbol"> · {{ instrument.name }}</template> · {{ tierLabel }}</p>
-        </div>
-        <ReportResearchView v-if="researchView" :view="researchView" />
-        <div class="decision-panel">
-          <div class="decision-outcome">
-            <small>{{ $t('professional_report.trade_action') }}</small>
-            <strong>{{ decisionLabel }}</strong>
-            <span v-if="!researchView" class="bias-label">{{ $t('professional_report.view.technical_bias') }} · {{ marketBiasLabel }}</span>
-          </div>
-          <div class="decision-confidence">
-            <small>{{ $t('professional_report.view.strength') }}</small>
-            <strong>{{ decision.confidence == null ? '--' : `${formatNumber(decision.confidence, 0)}%` }}</strong>
-            <small>{{ $t('professional_report.model_strength') }}</small>
-          </div>
-        </div>
-      </header>
-
-      <EquityEvidence v-if="equityEvidence" :evidence="equityEvidence" />
-      <article class="market-snapshot">
-        <div>
-          <span>{{ $t(equityEvidence?.price?.basis === 'daily_close' ? 'professional_report.metric_part.close' : 'professional_report.current_price') }}</span>
+      <ReportPublication :report="report" :summary="summary" />
+      <div v-if="hasValue(currentPrice) || hasValue(priceChange)" class="market-snapshot">
+        <div v-if="hasValue(currentPrice)">
+          <span>{{ $t(equityEvidence?.price?.basis === 'daily_close' ? 'professional_report.metric_part.close' : 'professional_report.metric_part.price') }}</span>
           <strong>{{ money(currentPrice) }}</strong>
         </div>
-        <div>
+        <div v-if="hasValue(priceChange)">
           <span>{{ $t('professional_report.price_change') }}</span>
           <strong :class="changeTone">{{ signedPercent(priceChange) }}</strong>
         </div>
-        <div>
-          <span>{{ $t('professional_report.timeframe') }}</span>
-          <strong>{{ report.evidence_snapshot?.timeframe || '--' }}</strong>
+        <div v-if="equityEvidence?.last_session || safeDataAsOf">
+          <span>{{ $t('professional_report.data_as_of') }}</span>
+          <strong>{{ equityEvidence?.last_session || String(safeDataAsOf).slice(0, 10) }}</strong>
         </div>
-      </article>
+      </div>
+      <ReportCloseChart :report="report" :format="formatPrice" />
+      <ReportResearchView v-if="researchView" :view="researchView" :compact="hasNote" />
 
-      <article class="report-card summary-card">
-        <h3><van-icon name="description" />{{ $t('professional_report.executive_summary') }}</h3>
-        <ReportSummary :text="cleanText(report.executive_summary || decision.rationale)" />
-      </article>
-
-      <van-collapse v-if="hasResearchBrief || hasResearchIntelligence" v-model="activeResearch" class="research-collapse">
-        <van-collapse-item v-if="hasResearchBrief" :title="$t('broker_mobile.researchBrief')" name="brief">
-          <section v-if="researchBrief.core_thesis" class="brief-block">
-            <strong>{{ $t('broker_mobile.coreThesis') }}</strong>
-            <ReportSummary :text="researchNarrative(researchBrief.core_thesis)" />
-            <details v-if="researchEvidence(researchBrief.core_thesis).length" class="evidence-refs">
-              <summary>{{ $t('professional_report.evidence_count', { count: researchEvidence(researchBrief.core_thesis).length }) }}</summary>
-              <small>{{ researchEvidence(researchBrief.core_thesis).join(', ') }}</small>
-            </details>
-          </section>
-          <section v-if="researchBrief.variant_view" class="brief-block">
-            <strong>{{ $t('broker_mobile.variantView') }}</strong>
-            <p>{{ researchNarrative(researchBrief.variant_view) }}</p>
-            <details v-if="researchEvidence(researchBrief.variant_view).length" class="evidence-refs">
-              <summary>{{ $t('professional_report.evidence_count', { count: researchEvidence(researchBrief.variant_view).length }) }}</summary>
-              <small>{{ researchEvidence(researchBrief.variant_view).join(', ') }}</small>
-            </details>
-          </section>
-          <section v-if="monitoringItems.length" class="brief-block">
-            <strong>{{ $t('broker_mobile.monitoringChecklist') }}</strong>
-            <ul class="monitoring-list">
-              <li v-for="(item, index) in monitoringItems" :key="`${item.kind || 'watch'}-${item.case || index}-${index}`">
-                <span>{{ item.kind === 'scenario' ? scenarioText({ ...item, trigger: item.text }) : researchNarrative(item) }}</span>
-                <small v-if="item.invalidation != null">
-                  {{ $t('professional_report.invalidation') }}: {{ invalidationText(item.invalidation) }}
-                </small>
-              </li>
-            </ul>
-          </section>
-        </van-collapse-item>
-
-        <van-collapse-item v-if="hasResearchIntelligence" :title="$t('broker_mobile.researchIntelligence')" name="intelligence">
-          <div class="research-summary">
-            <div v-if="researchIntelligence.workflow_id">
-              <span>{{ $t('broker_mobile.workflow') }}</span>
-              <strong>{{ labelFor(researchIntelligence.workflow_id, 'capability') }}</strong>
-            </div>
-            <div v-if="researchIntelligence.readiness_posture">
-              <span>{{ $t('broker_mobile.readiness') }}</span>
-              <strong>{{ labelFor(researchIntelligence.readiness_posture, 'capability') }}</strong>
-            </div>
-            <div v-for="item in researchPerformanceRows" :key="item.key">
-              <span>{{ labelFor(item.key, 'capability') }}</span>
-              <strong>{{ item.value }}</strong>
-            </div>
-          </div>
-          <div v-if="researchCapabilities.length" class="tag-list compact research-capabilities">
-            <span v-for="item in researchCapabilities" :key="item" class="data-tag">
-              {{ labelFor(item, 'capability') }}
-            </span>
-          </div>
-        </van-collapse-item>
-      </van-collapse>
-
-      <article class="report-card quality-card">
-        <h3><van-icon name="shield-o" />{{ $t('professional_report.data_quality') }}</h3>
-        <div class="quality-top">
-          <van-circle
-            :current-rate="qualityPercent"
-            :rate="qualityPercent"
-            :color="qualityColor"
-            :text="`${qualityPercent}%`"
-            size="68px"
-            layer-color="var(--border)"
-          />
-          <div class="quality-grid">
-            <div><span>{{ $t('professional_report.coverage') }}</span><strong>{{ formatRatio(quality.coverage_ratio) }}</strong></div>
-            <div><span>{{ $t('professional_report.freshness') }}</span><strong>{{ formatRatio(quality.freshness_ratio) }}</strong></div>
-            <div><span>{{ $t('professional_report.conflict') }}</span><strong>{{ formatRatio(quality.conflict_ratio) }}</strong></div>
-            <div><span>{{ $t('professional_report.conclusion_strength') }}</span><strong>{{ strengthLabel(quality.max_conclusion_strength) }}</strong></div>
-          </div>
-        </div>
-        <p class="quality-scope"><strong>{{ $t('professional_report.quality_scope') }}:</strong> {{ $t('professional_report.quality_scope_note') }}</p>
-        <div class="quality-meta">
-          <span>{{ $t('professional_report.data_as_of') }}: {{ formatTime(safeDataAsOf) }}</span>
-          <span>{{ instrument.timezone || 'UTC' }}</span>
-        </div>
-      </article>
-
-      <div v-if="quality.directional_conclusion_allowed === false" class="quality-gate">
+      <div v-if="visibility.action && quality.directional_conclusion_allowed === false" class="quality-gate">
         <van-icon name="warning-o" />
         <div>
           <strong>{{ $t('professional_report.direction_blocked') }}</strong>
@@ -139,27 +36,30 @@
         </div>
       </div>
 
-      <article v-if="auditWarnings.length" class="report-card audit-card">
-        <h3><van-icon name="warning-o" />{{ $t('professional_report.audit_warnings') }}</h3>
-        <div class="tag-list risk-warnings">
-          <span v-for="warning in auditWarnings" :key="warning" class="data-tag warning">{{ warningLabel(warning) }}</span>
-        </div>
+      <article v-if="hasNote" class="note" v-bind="prose">
+        <section v-for="(section, index) in note.sections" :key="index">
+          <h2 v-if="section.title"><span>{{ String(index + 1).padStart(2, '0') }}</span><span><ReportText :text="section.title" /></span></h2>
+          <p v-for="(paragraph, i) in section.paragraphs" :key="i"><ReportText :text="paragraph" /></p>
+          <div v-if="section.citations.length" class="citations" dir="ltr" :lang="$i18n.locale">
+            <span>{{ $t('professional_report.publication.sources') }}</span>
+            <template v-for="citation in section.citations" :key="citation.id">
+              <a v-if="citation.url" :href="citation.url" target="_blank" rel="noopener noreferrer" :aria-label="citationTitle(citation)">[{{ citation.number }}]</a>
+              <button v-else type="button" :aria-label="citationTitle(citation)" @click="focusSource(citation)">[{{ citation.number }}]</button>
+            </template>
+          </div>
+        </section>
       </article>
 
-      <article v-if="missingItems.length" class="report-card">
-        <h3><van-icon name="warning-o" />{{ $t('professional_report.missing_data') }}</h3>
-        <div class="tag-list">
-          <span v-for="item in missingItems" :key="item" class="data-tag warning">{{ labelFor(item, 'capability') }}</span>
-        </div>
-      </article>
-
-      <article v-if="dimensions.length" class="report-card">
+      <article v-else-if="dimensions.length" class="report-card">
         <h3><van-icon name="chart-trending-o" />{{ $t('professional_report.dimensions') }}</h3>
         <div class="dimension-list">
           <section v-for="item in dimensions" :key="item.key" class="dimension-item">
             <div class="item-head">
               <strong>{{ labelFor(item.key, 'dimension') }}</strong>
-              <span :class="item.status === 'available' && !['capability_coverage', 'evidence_coverage'].includes(item.score_kind) ? scoreTone(item.score) : 'score-neutral'">
+              <span
+                v-if="item.status !== 'available' || item.score_kind === 'evidence_coverage' || hasValue(item.score)"
+                :class="item.status === 'available' && !['capability_coverage', 'evidence_coverage'].includes(item.score_kind) ? scoreTone(item.score) : 'score-neutral'"
+              >
                 <template v-if="item.status === 'partial'">{{ $t('professional_report.partial') }}</template>
                 <template v-else-if="item.status !== 'available'">{{ $t('professional_report.insufficient') }}</template>
                 <template v-else-if="item.score_kind === 'capability_coverage'">{{ $t('professional_report.capability_coverage', { value: formatNumber(item.score, 0) }) }}</template>
@@ -167,7 +67,7 @@
                 <template v-else>{{ formatNumber(item.score, 0) }}</template>
               </span>
             </div>
-            <p>{{ dimensionNarrative(item) || $t('professional_report.no_narrative') }}</p>
+            <p v-if="dimensionNarrative(item)" v-bind="prose"><ReportText :text="dimensionNarrative(item)" /></p>
             <div v-if="item.news_status" class="event-status">
               <span>{{ $t('professional_report.events.news') }} · {{ eventStatus(item.news_status) }}</span>
               <span>{{ $t('professional_report.events.positioning') }} · {{ eventStatus(item.sentiment_status) }}</span>
@@ -186,24 +86,39 @@
         </div>
       </article>
 
-      <article v-if="scenarios.length" class="report-card">
+      <article v-if="scenarios.length && !hasNote" class="report-card">
         <h3><van-icon name="cluster-o" />{{ $t('professional_report.scenarios') }}</h3>
         <div class="scenario-list">
           <section v-for="scenario in scenarios" :key="scenario.case" :class="['scenario-item', `scenario-${scenario.case}`]">
             <div class="item-head">
               <strong>{{ labelFor(scenario.case, 'scenario') }}</strong>
-              <span>{{ scenario.probability == null ? '--' : formatRatio(scenario.probability) }}</span>
+              <span v-if="hasValue(scenario.probability)">{{ formatRatio(scenario.probability) }}</span>
             </div>
-            <p v-if="!repeatedCase(scenario)">{{ scenarioText(scenario) }}</p>
+            <p v-if="!repeatedCase(scenario)" v-bind="prose"><ReportText :text="scenarioText(scenario)" /></p>
             <div class="scenario-levels">
-              <span>{{ $t('professional_report.target') }}: {{ money(scenario.target_price) }}</span>
+              <span v-if="hasValue(scenario.target_price)">{{ $t('professional_report.target') }}: {{ money(scenario.target_price) }}</span>
               <span v-if="scenario.invalidation != null && !repeatedCase(scenario)">{{ $t('professional_report.invalidation') }}: {{ invalidationText(scenario.invalidation) }}</span>
             </div>
           </section>
         </div>
       </article>
 
-      <article v-if="riskPlan" class="report-card">
+      <section v-if="visibility.action && decision.decision" :class="['execution', decisionTone]">
+        <div class="decision-panel">
+          <div class="decision-outcome">
+            <small>{{ $t('professional_report.trade_action') }}</small>
+            <strong>{{ decisionLabel }}</strong>
+            <span v-if="!researchView" class="bias-label">{{ $t('professional_report.view.technical_bias') }} · {{ marketBiasLabel }}</span>
+          </div>
+          <div v-if="visibility.confidence && hasValue(decision.confidence)" class="decision-confidence">
+            <small>{{ $t('professional_report.view.strength') }}</small>
+            <strong>{{ formatNumber(decision.confidence, 0) }}%</strong>
+            <small>{{ $t('professional_report.model_strength') }}</small>
+          </div>
+        </div>
+      </section>
+
+      <article v-if="visibility.action && riskPlan && (hasTradingLevels || riskWarnings.length || hasRiskParameters)" class="report-card">
         <h3><van-icon name="shield-o" />{{ $t(isCandidateSetup ? 'professional_report.candidate_setup' : 'professional_report.risk_plan') }}</h3>
         <div v-if="isCandidateSetup" class="candidate-notice">
           <van-icon name="info-o" />
@@ -212,53 +127,156 @@
         <p v-if="!hasTradingLevels" class="plan-unavailable"><van-icon name="info-o" />{{ $t('professional_report.plan_unavailable') }}</p>
         <div class="risk-grid">
           <template v-if="hasTradingLevels">
-          <div><span>{{ $t('ai_analysis.entry') }}</span><strong>{{ money(displayRiskPlan.entry_price) }}</strong></div>
-          <div><span>{{ $t('ai_analysis.stop_loss') }}</span><strong>{{ money(displayRiskPlan.stop_loss) }}</strong></div>
-          <div><span>{{ $t('ai_analysis.take_profit') }}</span><strong>{{ money(displayRiskPlan.take_profit) }}</strong></div>
-          <div><span>{{ $t('professional_report.gross_rr') }}</span><strong>{{ riskReward(displayRiskPlan.gross_risk_reward) }}</strong></div>
-          <div :class="{ danger: hasLowRiskReward }"><span>{{ $t('professional_report.net_rr') }}</span><strong>{{ riskReward(displayRiskPlan.net_risk_reward) }}</strong></div>
+            <div v-if="hasValue(displayRiskPlan.entry_price)"><span>{{ $t('ai_analysis.entry') }}</span><strong>{{ money(displayRiskPlan.entry_price) }}</strong></div>
+            <div v-if="hasValue(displayRiskPlan.stop_loss)"><span>{{ $t('ai_analysis.stop_loss') }}</span><strong>{{ money(displayRiskPlan.stop_loss) }}</strong></div>
+            <div v-if="hasValue(displayRiskPlan.take_profit)"><span>{{ $t('ai_analysis.take_profit') }}</span><strong>{{ money(displayRiskPlan.take_profit) }}</strong></div>
+            <div v-if="hasValue(displayRiskPlan.gross_risk_reward)"><span>{{ $t('professional_report.gross_rr') }}</span><strong>{{ riskReward(displayRiskPlan.gross_risk_reward) }}</strong></div>
+            <div v-if="hasValue(displayRiskPlan.net_risk_reward)" :class="{ danger: hasLowRiskReward }"><span>{{ $t('professional_report.net_rr') }}</span><strong>{{ riskReward(displayRiskPlan.net_risk_reward) }}</strong></div>
           </template>
-          <div><span>{{ $t('professional_report.position_cap') }}</span><strong>{{ percent(riskPlan.recommended_position_pct) }}</strong></div>
-          <div><span>{{ $t('professional_report.risk_budget') }}</span><strong>{{ percent(riskPlan.risk_budget_pct) }}</strong></div>
-          <div><span>{{ $t('professional_report.cost') }}</span><strong>{{ bps(riskPlan.estimated_roundtrip_cost_bps) }}</strong></div>
+          <div v-if="hasValue(riskPlan.recommended_position_pct)"><span>{{ $t('professional_report.position_cap') }}</span><strong>{{ percent(riskPlan.recommended_position_pct) }}</strong></div>
+          <div v-if="hasValue(riskPlan.risk_budget_pct)"><span>{{ $t('professional_report.risk_budget') }}</span><strong>{{ percent(riskPlan.risk_budget_pct) }}</strong></div>
+          <div v-if="hasValue(riskPlan.estimated_roundtrip_cost_bps)"><span>{{ $t('professional_report.cost') }}</span><strong>{{ bps(riskPlan.estimated_roundtrip_cost_bps) }}</strong></div>
         </div>
         <div v-if="riskWarnings.length" class="tag-list risk-warnings">
           <span v-for="warning in riskWarnings" :key="warning" class="data-tag warning">{{ labelFor(warning, 'warning') }}</span>
         </div>
       </article>
 
-      <article v-if="claims.length" class="report-card">
-        <h3><van-icon name="link-o" />{{ $t('professional_report.claims') }}</h3>
-        <section v-for="(claim, index) in claims" :key="claim.claim_id || index" class="claim-item">
-          <span :class="['claim-kind', claim.kind]">{{ labelFor(claim.kind, 'claim') }}</span>
-          <p>{{ cleanText(claim.text) }}</p>
-          <details v-if="claim.evidence_refs?.length" class="evidence-refs">
-            <summary>{{ $t('professional_report.evidence_count', { count: claim.evidence_refs.length }) }}</summary>
-            <small>{{ claim.evidence_refs.join(', ') }}</small>
-          </details>
-        </section>
-      </article>
-
-      <van-collapse v-if="evidence.length" v-model="activeEvidence" class="evidence-collapse">
-        <van-collapse-item :title="$t('professional_report.evidence')" name="evidence">
-          <section v-for="item in evidence" :key="item.evidence_id" class="evidence-item">
-            <div class="item-head">
-              <strong>{{ labelFor(item.metric, 'capability') }}</strong>
-              <span :title="evidenceExactValue(item)">{{ evidenceValue(item) }}</span>
+      <section v-if="note?.sources.length" class="sources">
+        <h3>{{ $t('professional_report.publication.sources') }}</h3>
+        <ol ref="sources">
+          <li v-for="source in note.sources" :key="source.id" tabindex="-1">
+            <span>[{{ source.number }}]</span>
+            <div>
+              <a v-if="source.url" dir="auto" :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.title }}</a>
+              <span v-else dir="auto">{{ source.title }}</span>
+              <small v-if="source.credit">{{ source.credit }}</small>
             </div>
-            <small>{{ providerLabel(item.source) }} · {{ formatTime(item.as_of) }}</small>
-            <a v-if="safeUrl(item.source_url)" :href="safeUrl(item.source_url)" target="_blank" rel="noopener noreferrer">
-              {{ $t('professional_report.open_source') }}
-            </a>
-          </section>
-        </van-collapse-item>
-      </van-collapse>
+          </li>
+        </ol>
+      </section>
 
-      <footer class="report-footer">
-        <span>{{ report.schema_version }}</span>
-        <span>{{ report.report_id }}</span>
-        <span v-if="runtime.analysis_time_ms">{{ $t('ai_analysis.analysis_time') }}: {{ runtime.analysis_time_ms }}ms</span>
-      </footer>
+      <details class="appendix">
+        <summary>{{ $t('professional_report.publication.appendix') }}</summary>
+        <div class="quality-meta">
+          <span v-if="safeDataAsOf">{{ $t('professional_report.data_as_of') }} · {{ formatTime(safeDataAsOf) }}</span>
+          <span v-if="report.data_tier">{{ tierLabel }}</span>
+          <span v-if="report.evidence_snapshot?.timeframe">{{ report.evidence_snapshot.timeframe }}</span>
+        </div>
+        <EquityEvidence v-if="equityEvidence" :evidence="equityEvidence" />
+        <article v-if="Object.keys(quality).length" class="report-card">
+          <h3>{{ $t('professional_report.data_quality') }}</h3>
+          <div class="quality-grid">
+            <div v-if="qualityPercent != null"><span>{{ $t('professional_report.data_quality') }}</span><strong>{{ qualityPercent }}%</strong></div>
+            <div v-if="hasValue(quality.coverage_ratio)"><span>{{ $t('professional_report.coverage') }}</span><strong>{{ formatRatio(quality.coverage_ratio) }}</strong></div>
+            <div v-if="hasValue(quality.freshness_ratio)"><span>{{ $t('professional_report.freshness') }}</span><strong>{{ formatRatio(quality.freshness_ratio) }}</strong></div>
+            <div v-if="hasValue(quality.conflict_ratio)"><span>{{ $t('professional_report.conflict') }}</span><strong>{{ formatRatio(quality.conflict_ratio) }}</strong></div>
+            <div v-if="quality.max_conclusion_strength"><span>{{ $t('professional_report.conclusion_strength') }}</span><strong>{{ strengthLabel(quality.max_conclusion_strength) }}</strong></div>
+          </div>
+          <p class="quality-scope">{{ $t('professional_report.quality_scope_note') }}</p>
+        </article>
+
+        <article v-if="auditWarnings.length" class="report-card audit-card">
+          <h3><van-icon name="warning-o" />{{ $t('professional_report.audit_warnings') }}</h3>
+          <div class="tag-list risk-warnings">
+            <span v-for="warning in auditWarnings" :key="warning" class="data-tag warning">{{ warningLabel(warning) }}</span>
+          </div>
+        </article>
+
+        <article v-if="missingItems.length" class="report-card">
+          <h3><van-icon name="warning-o" />{{ $t('professional_report.missing_data') }}</h3>
+          <div class="tag-list">
+            <span v-for="item in missingItems" :key="item" class="data-tag warning">{{ labelFor(item, 'capability') }}</span>
+          </div>
+        </article>
+
+        <van-collapse v-if="hasResearchBrief || hasResearchIntelligence" v-model="activeResearch" class="research-collapse">
+          <van-collapse-item v-if="hasResearchBrief" :title="$t('broker_mobile.researchBrief')" name="brief">
+            <section v-if="researchBrief.core_thesis" class="brief-block">
+              <strong>{{ $t('broker_mobile.coreThesis') }}</strong>
+              <ReportSummary :text="researchNarrative(researchBrief.core_thesis)" />
+              <details v-if="researchEvidence(researchBrief.core_thesis).length" class="evidence-refs">
+                <summary>{{ $t('professional_report.evidence_count', { count: researchEvidence(researchBrief.core_thesis).length }) }}</summary>
+                <small>{{ researchEvidence(researchBrief.core_thesis).join(', ') }}</small>
+              </details>
+            </section>
+            <section v-if="researchBrief.variant_view" class="brief-block">
+              <strong>{{ $t('broker_mobile.variantView') }}</strong>
+              <p>{{ researchNarrative(researchBrief.variant_view) }}</p>
+              <details v-if="researchEvidence(researchBrief.variant_view).length" class="evidence-refs">
+                <summary>{{ $t('professional_report.evidence_count', { count: researchEvidence(researchBrief.variant_view).length }) }}</summary>
+                <small>{{ researchEvidence(researchBrief.variant_view).join(', ') }}</small>
+              </details>
+            </section>
+            <section v-if="monitoringItems.length" class="brief-block">
+              <strong>{{ $t('broker_mobile.monitoringChecklist') }}</strong>
+              <ul class="monitoring-list">
+                <li v-for="(item, index) in monitoringItems" :key="`${item.kind || 'watch'}-${item.case || index}-${index}`">
+                  <span>{{ item.kind === 'scenario' ? scenarioText({ ...item, trigger: item.text }) : researchNarrative(item) }}</span>
+                  <small v-if="item.invalidation != null">
+                    {{ $t('professional_report.invalidation') }}: {{ invalidationText(item.invalidation) }}
+                  </small>
+                </li>
+              </ul>
+            </section>
+          </van-collapse-item>
+
+          <van-collapse-item v-if="hasResearchIntelligence" :title="$t('broker_mobile.researchIntelligence')" name="intelligence">
+            <div class="research-summary">
+              <div v-if="researchIntelligence.workflow_id">
+                <span>{{ $t('broker_mobile.workflow') }}</span>
+                <strong>{{ labelFor(researchIntelligence.workflow_id, 'capability') }}</strong>
+              </div>
+              <div v-if="researchIntelligence.readiness_posture">
+                <span>{{ $t('broker_mobile.readiness') }}</span>
+                <strong>{{ labelFor(researchIntelligence.readiness_posture, 'capability') }}</strong>
+              </div>
+              <div v-for="item in researchPerformanceRows" :key="item.key">
+                <span>{{ labelFor(item.key, 'capability') }}</span>
+                <strong>{{ item.value }}</strong>
+              </div>
+            </div>
+            <div v-if="researchCapabilities.length" class="tag-list compact research-capabilities">
+              <span v-for="item in researchCapabilities" :key="item" class="data-tag">
+                {{ labelFor(item, 'capability') }}
+              </span>
+            </div>
+          </van-collapse-item>
+        </van-collapse>
+
+        <article v-if="claims.length" class="report-card">
+          <h3><van-icon name="link-o" />{{ $t('professional_report.claims') }}</h3>
+          <section v-for="(claim, index) in claims" :key="claim.claim_id || index" class="claim-item">
+            <span :class="['claim-kind', claim.kind]">{{ labelFor(claim.kind, 'claim') }}</span>
+            <p>{{ cleanText(claim.text) }}</p>
+            <details v-if="claim.evidence_refs?.length" class="evidence-refs">
+              <summary>{{ $t('professional_report.evidence_count', { count: claim.evidence_refs.length }) }}</summary>
+              <small>{{ claim.evidence_refs.join(', ') }}</small>
+            </details>
+          </section>
+        </article>
+
+        <van-collapse v-if="evidence.length" v-model="activeEvidence" class="evidence-collapse">
+          <van-collapse-item :title="$t('professional_report.evidence')" name="evidence">
+            <section v-for="item in evidence" :key="item.evidence_id" class="evidence-item">
+              <div class="item-head">
+                <strong>{{ labelFor(item.metric, 'capability') }}</strong>
+                <span :title="evidenceExactValue(item)">{{ evidenceValue(item) }}</span>
+              </div>
+              <small>{{ providerLabel(item.source) }} · {{ formatTime(item.as_of) }}</small>
+              <a v-if="safeUrl(item.source_url)" :href="safeUrl(item.source_url)" target="_blank" rel="noopener noreferrer">
+                {{ $t('professional_report.open_source') }}
+              </a>
+            </section>
+          </van-collapse-item>
+        </van-collapse>
+        <div class="quality-meta">
+          <span>{{ report.schema_version }}</span>
+          <span>{{ report.report_id }}</span>
+          <span v-if="runtime.analysis_time_ms">{{ $t('ai_analysis.analysis_time') }} · {{ runtime.analysis_time_ms }}ms</span>
+        </div>
+      </details>
+      <footer class="report-footer">{{ $t('ai_chat.sharedReportDisclaimer') }}</footer>
     </template>
   </section>
 </template>
@@ -267,14 +285,21 @@
 import { formatFuturesPrice } from '@/utils/futuresPricePrecision'
 import { blsRows, hiborRows } from '@/utils/equityEvidence.mjs'
 import EquityEvidence from '@/components/EquityEvidence.vue'
+import ReportPublication from '@/components/ReportPublication.vue'
+import ReportCloseChart from '@/components/ReportCloseChart.vue'
 import ReportSummary from '@/components/ReportSummary.vue'
+import ReportText from '@/components/ReportText.vue'
 import ReportResearchView from '@/components/ReportResearchView.vue'
 import {
   evidenceProviderTokens,
   formatEvidenceObservation,
   professionalReportArtifact,
+  reportActionVisibility,
   reportChangePercent,
   reportCurrentPrice,
+  reportProseAttrs,
+  reportResearchNote,
+  reportSourceUrl,
   reportResearchView,
   reportHasRiskRewardWarning,
   reportHasTradingLevels
@@ -282,7 +307,7 @@ import {
 
 export default {
   name: 'ProfessionalAnalysisReport',
-  components: { EquityEvidence, ReportSummary, ReportResearchView },
+  components: { ReportPublication, ReportCloseChart, EquityEvidence, ReportSummary, ReportText, ReportResearchView },
   emits: ['regenerate'],
   props: {
     value: { type: Object, default: null },
@@ -293,6 +318,15 @@ export default {
   },
   computed: {
     report() { return professionalReportArtifact(this.value) },
+    prose() { return reportProseAttrs(this.report?.language) },
+    note() { return reportResearchNote(this.report) },
+    hasNote() { return Boolean(this.note?.sections.length || this.note?.standfirst) },
+    visibility() { return reportActionVisibility(this.report) },
+    summary() {
+      const lead = this.note?.standfirst || this.report?.executive_summary || this.decision.rationale
+      if (lead === this.note?.sections[0]?.paragraphs[0]) return ''
+      return this.note?.standfirst || this.cleanText(lead)
+    },
     equityEvidence() { return this.report?.evidence_snapshot?.collection?.equity },
     runtime() { return this.value?.runtime || {} },
     instrument() { return this.report?.instrument || {} },
@@ -336,6 +370,9 @@ export default {
     riskPlan() { return this.report?.risk_plan || null },
     displayRiskPlan() { return this.riskPlan?.candidate_setup || this.riskPlan || {} },
     hasTradingLevels() { return reportHasTradingLevels(this.report) },
+    hasRiskParameters() {
+      return ['recommended_position_pct', 'risk_budget_pct', 'estimated_roundtrip_cost_bps'].some(key => this.hasValue(this.riskPlan?.[key]))
+    },
     isCandidateSetup() { return Boolean(this.riskPlan?.candidate_setup) },
     riskWarnings() {
       return [...new Set([
@@ -380,15 +417,8 @@ export default {
       ])]
     },
     qualityPercent() {
-      const direct = Number(this.quality.overall_score)
-      if (Number.isFinite(direct)) return Math.max(0, Math.min(100, Math.round(direct)))
-      const ratio = Number(this.quality.quality_score)
-      return Number.isFinite(ratio) ? Math.max(0, Math.min(100, Math.round(ratio * 100))) : 0
-    },
-    qualityColor() {
-      if (this.qualityPercent >= 85) return 'var(--up)'
-      if (this.qualityPercent >= 65) return 'var(--report-warning)'
-      return 'var(--down)'
+      if (this.hasValue(this.quality.overall_score)) return Math.max(0, Math.min(100, Math.round(this.quality.overall_score)))
+      return this.hasValue(this.quality.quality_score) ? Math.max(0, Math.min(100, Math.round(this.quality.quality_score * 100))) : null
     },
     safeDataAsOf() {
       const asOf = new Date(this.report?.as_of).getTime()
@@ -416,10 +446,22 @@ export default {
     tierLabel() {
       return this.$t(this.report?.data_tier === 'professional' ? 'professional_report.professional_tier' : 'professional_report.community_tier')
     },
-    quoteCurrency() { return this.instrument.quote_currency || 'USD' }
+    quoteCurrency() { return this.instrument.quote_currency || this.equityEvidence?.currency || '' }
   },
   methods: {
+    hasValue(value) {
+      return (typeof value === 'number' || (typeof value === 'string' && !!value.trim())) && Number.isFinite(Number(value))
+    },
+    citationTitle(citation) {
+      return [this.$t('professional_report.publication.cited', { number: citation.number }), citation.title, citation.credit].filter(Boolean).join(' · ')
+    },
+    focusSource(citation) {
+      const item = this.$refs.sources?.children[citation.number - 1]
+      item?.focus({ preventScroll: true })
+      item?.scrollIntoView({ block: 'center' })
+    },
     formatNumber(value, digits = 2) {
+      if (value == null || value === '') return '--'
       const number = Number(value)
       return Number.isFinite(number) ? number.toFixed(digits) : '--'
     },
@@ -429,20 +471,28 @@ export default {
     },
     formatTime(value) {
       if (!value) return '--'
+      if (/^\d{4}-\d\d-\d\d$/.test(value)) return value
       const date = new Date(value)
-      return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString()
+      if (Number.isNaN(date.getTime())) return String(value)
+      const options = { timeZone: this.instrument?.timezone || 'UTC', timeZoneName: 'short' }
+      try {
+        return date.toLocaleString(this.$i18n.locale, options)
+      } catch {
+        return date.toLocaleString(this.$i18n.locale, { ...options, timeZone: 'UTC' })
+      }
     },
     formatPrice(value) {
+      if (value == null || value === '') return '--'
       const number = Number(value)
       if (!Number.isFinite(number)) return '--'
       const futuresPrice = formatFuturesPrice(value, this.instrument.market, this.instrument.symbol || this.instrument.canonical_symbol, this.$i18n.locale)
       if (futuresPrice !== null) return futuresPrice
       if (Math.abs(number) < 1) return number.toFixed(6)
-      return number.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+      return number.toLocaleString(this.$i18n.locale, { minimumFractionDigits: 2, maximumFractionDigits: 4 })
     },
     money(value) {
       const formatted = this.formatPrice(value)
-      return formatted === '--' ? '--' : `${formatted} ${this.quoteCurrency}`
+      return formatted === '--' ? '--' : [formatted, this.quoteCurrency].filter(Boolean).join(' ')
     },
     percent(value) {
       return value == null || value === '' ? '--' : `${this.formatNumber(value, 2)}%`
@@ -634,14 +684,7 @@ export default {
         })}`)
         .join(' · ') || '--'
     },
-    safeUrl(value) {
-      try {
-        const url = new URL(String(value || ''))
-        return ['http:', 'https:'].includes(url.protocol) ? url.href : ''
-      } catch {
-        return ''
-      }
-    }
+    safeUrl(value) { return reportSourceUrl(value) }
   }
 }
 </script>

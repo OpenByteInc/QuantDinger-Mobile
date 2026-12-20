@@ -4,6 +4,8 @@ import { runInNewContext } from 'node:vm'
 import test from 'node:test'
 import { formatFuturesPrice, futuresPriceDecimals } from '../../src/utils/futuresPricePrecision.js'
 import { messageAiUsage } from '../../src/utils/aiUsageDisplay.js'
+import { buildHistoryResultPayload } from '../../src/utils/aiAnalysisHistory.js'
+import { reportActionVisibility, reportCurrentPrice, reportProseAttrs } from '../../src/utils/professionalReport.js'
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
 function options(path) {
@@ -11,7 +13,8 @@ function options(path) {
     .replace(/^import\s+[\s\S]*?\s+from\s+['"][^'"]+['"]\s*$/gm, '')
     .replace(/^import\s+['"][^'"]+['"]\s*$/gm, '')
     .replace('export default', 'component =')
-  const scope = { WorkspaceHeader: {}, ReportSummary: {}, ReportResearchView: {}, EquityEvidence: {}, formatFuturesPrice, messageAiUsage, SymbolPicker: {}, QuantCat: {}, ResearchChart: {}, AiModelPicker: {}, AiUsageReceipt: {}, ResearchDocuments: {}, ResearchTaskCard: {} }
+  const scope = { WorkspaceHeader: {}, ReportSummary: {}, ReportPublication: {}, ReportCloseChart: {}, ReportResearchView: {}, EquityEvidence: {}, formatFuturesPrice, messageAiUsage, SymbolPicker: {}, QuantCat: {}, ResearchChart: {}, AiModelPicker: {}, AiUsageReceipt: {}, ResearchDocuments: {}, ResearchTaskCard: {} }
+  Object.assign(scope, { ReportText: {}, buildHistoryResultPayload, reportActionVisibility, reportCurrentPrice, reportProseAttrs })
   runInNewContext(script, scope)
   return scope.component
 }
@@ -36,6 +39,46 @@ test('AI quote header, report price and history use the contract identity', () =
   assert.match(read('src/views/ai-analysis/History.vue'), /formatNumber\(item.price, item.market, item.symbol\)/)
   const view = { instrument: { market: 'Futures', canonical_symbol: '6JZ26' }, $i18n: { locale: 'de-DE' } }
   assert.equal(report.formatPrice.call(view, 0.0066555), '0,0066555')
+})
+
+test('history displays the saved report currency and percentage without inventing missing prices', () => {
+  const history = options('src/views/ai-analysis/History.vue')
+  const sample = {
+    schema_version: 'professional_report_v1', instrument: { quote_currency: 'HKD' },
+    decision_profile: { decision: 'BUY', confidence: 1 },
+    language: 'ar-SA', research_note: { headline: '09636.HK — نظرة عامة', standfirst: 'For review.' },
+    methodology: { action_supplied: true, action_confidence_supplied: true },
+    evidence_snapshot: { observations: [{ metric: 'quote.price', value: 24.7 }] }
+  }
+  const rows = [
+    { full_result: JSON.stringify({ report: sample }), decision: 'HOLD', confidence: 0.7, price: 12 },
+    { full_result: { professional_report: { ...sample, methodology: {}, evidence_snapshot: {} } }, price: '0.00', confidence: 0.5 },
+    { full_result: { schema_version: '1.0', instrument: {}, decision_profile: { decision: 'HOLD' } }, confidence: 0.5, price: 7 },
+    { full_result: 'malformed' }
+  ]
+  const [saved, sparse, legacy, unknown] = history.computed.list.call({ ...history.methods, aiStore: { history: rows } })
+  assert.equal(saved.currency, 'HKD')
+  assert.equal(saved.summary, sample.research_note.headline)
+  assert.equal(saved.prose.dir, 'rtl')
+  assert.equal(history.methods.getMarketName.call({ $t: key => key.split('.').pop() }, 'CNStock'), 'market_chinastock')
+  assert.equal(saved.price, 24.7)
+  assert.equal(saved.decision, 'BUY')
+  assert.equal(saved.displayConfidence, 1)
+  assert.equal(sparse.visibility.action, false)
+  assert.equal(sparse.displayConfidence, null)
+  assert.equal(sparse.price, null)
+  assert.equal(legacy.displayConfidence, 50)
+  assert.equal(legacy.price, 7)
+  assert.equal(unknown.currentReport, false)
+  assert.equal(rows[0].price, 12)
+})
+
+test('the full report does not repeat a first paragraph selected as the fallback lead', () => {
+  const summary = options('src/components/ProfessionalAnalysisReport.vue').computed.summary
+  const vm = { note: { sections: [{ paragraphs: ['Body.'] }] }, report: { executive_summary: 'Body.' }, cleanText: text => text }
+  assert.equal(summary.call(vm), '')
+  vm.note.standfirst = 'A distinct lead.'
+  assert.equal(summary.call(vm), 'A distinct lead.')
 })
 
 test('watchlist and chart header retain futures precision and legacy fallbacks', () => {

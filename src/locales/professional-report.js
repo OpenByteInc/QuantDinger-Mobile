@@ -1,4 +1,5 @@
 const en = {
+  publication: { incomplete: 'The response ended early. Only complete passages are shown.', sources: 'Sources', appendix: 'Data & methodology', close: 'Closing prices', points: '{count} bars', cited: 'Source {number}' },
   title: 'Evidence & data-quality audit', professional_tier: 'Professional data', community_tier: 'Community data',
   contract_required: 'This report needs updating', contract_required_desc: 'Run a new analysis to view the full evidence and an updated report.', regenerate: 'Regenerate',
   model_strength: 'Model strength, not win rate', market_bias: 'Market bias', bias_bullish: 'Bullish', bias_bearish: 'Bearish', bias_neutral: 'Neutral', trade_action: 'Trade action', executive_summary: 'Executive summary', current_price: 'Snapshot price', price_change: 'Price change', timeframe: 'Timeframe', data_quality: 'Data quality', coverage: 'Coverage', freshness: 'Freshness', conflict: 'Conflict', conclusion_strength: 'Conclusion strength', data_as_of: 'Data as of', audit_warnings: 'Audit findings',
@@ -97,6 +98,7 @@ const en = {
 }
 
 const zhCN = {
+  publication: { incomplete: '本次报告生成中断，仅展示已完整生成的内容。', sources: '资料来源', appendix: '数据与方法', close: '收盘价走势', points: '{count} 根 K 线', cited: '来源 {number}' },
   title: '证据与数据质量审计', professional_tier: '专业数据', community_tier: '社区数据',
   contract_required: '这份报告需要更新', contract_required_desc: '重新分析后，可查看完整证据和更新后的报告。', regenerate: '重新生成',
   model_strength: '模型判断强度，不是胜率', market_bias: '市场方向', bias_bullish: '偏多', bias_bearish: '偏空', bias_neutral: '中性', trade_action: '交易动作', executive_summary: '执行摘要', current_price: '快照价格', price_change: '价格涨跌', timeframe: '分析周期', data_quality: '数据质量', coverage: '核心指标覆盖率', freshness: '数据新鲜度', conflict: '证据冲突率', conclusion_strength: '结论强度', data_as_of: '数据截止时间', audit_warnings: '审计发现',
@@ -189,6 +191,7 @@ const zhCN = {
 }
 
 const zhTW = {
+  publication: { incomplete: '本次報告生成中斷，僅顯示已完整產生的內容。', sources: '資料來源', appendix: '資料與方法', close: '收盤價走勢', points: '{count} 根 K 線', cited: '來源 {number}' },
   title: '證據與資料品質審核',
   professional_tier: '專業資料',
   community_tier: '社群資料',
@@ -500,6 +503,7 @@ const zhTW = {
 }
 
 const jaJP = {
+  publication: { incomplete: 'レポートの生成が途中で終了したため、完結した部分のみを表示しています。', sources: '出典', appendix: 'データと分析手法', close: '終値の推移', points: 'ローソク足 {count} 本', cited: '出典 {number}' },
   title: 'エビデンスとデータ品質の監査',
   professional_tier: 'プロフェッショナルデータ',
   community_tier: 'コミュニティデータ',
@@ -811,6 +815,7 @@ const jaJP = {
 }
 
 const koKR = {
+  publication: { incomplete: '보고서 생성이 중단되어 완성된 부분만 표시합니다.', sources: '출처', appendix: '데이터 및 방법론', close: '종가 추이', points: '캔들 {count}개', cited: '출처 {number}' },
   title: '근거 및 데이터 품질 감사',
   professional_tier: '전문 데이터',
   community_tier: '커뮤니티 데이터',

@@ -1,8 +1,93 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { reportHasTradingLevels, reportSummarySegments, reportResearchView } from '../../src/utils/professionalReport.js'
+import { reportActionVisibility, reportHasTradingLevels, reportPriceSeries, reportProseAttrs, reportProseParts, reportResearchNote, reportSummarySegments, reportResearchView } from '../../src/utils/professionalReport.js'
 
 const report = risk_plan => ({ schema_version: 'professional_report_v1', risk_plan })
+
+test('research text keeps its own language and reading direction across UI locales', () => {
+  for (const lang of ['ar-SA', 'ar', 'zh-CN', 'zh-TW', 'en-US', 'de-DE', 'fr-FR', 'ko-KR', 'ja-JP', 'th-TH', 'ru-RU', 'vi-VN']) {
+    assert.deepEqual(reportProseAttrs(lang), { lang, dir: lang.startsWith('ar') ? 'rtl' : 'ltr' })
+  }
+  assert.deepEqual(reportProseAttrs('ar_SA'), { lang: 'ar-SA', dir: 'rtl' })
+  assert.deepEqual(reportProseAttrs(null), { dir: 'auto' })
+})
+
+test('Arabic title and body keep intact financial tokens and can be copied verbatim', () => {
+  const text = '09636.HK: صعود السعر عند 25.6–25.8 HKD؛ -1.5%، +2.6%.'
+  const parts = reportProseParts(text)
+  assert.equal(parts.join(''), text)
+  assert.deepEqual(parts.filter((_, i) => i % 2), ['09636.HK', '25.6–25.8 HKD', '-1.5%', '+2.6%'])
+  assert.deepEqual(reportProseParts('09636.HK: HKD 24.70'), ['09636.HK: HKD 24.70'])
+})
+
+test('research notes distinguish authored decisions and strengths from schema defaults', () => {
+  const legacy = { ...report(), decision_profile: { decision: 'HOLD', confidence: 50 } }
+  assert.deepEqual(reportActionVisibility(legacy), { action: true, confidence: true })
+  const note = { ...legacy, research_note: { standfirst: 'Few observations' } }
+  const visibility = methodology => reportActionVisibility({ report: { ...note, methodology } })
+  assert.deepEqual(visibility(undefined), { action: false, confidence: false })
+  assert.deepEqual(visibility({ action_supplied: false, action_confidence_supplied: true }), { action: false, confidence: false })
+  assert.deepEqual(visibility({ action_supplied: true }), { action: true, confidence: false })
+  assert.deepEqual(visibility({ action_supplied: true, action_confidence_supplied: 'false' }), { action: true, confidence: false })
+  assert.deepEqual(visibility({ action_supplied: true, action_confidence_supplied: true }), { action: true, confidence: true })
+})
+
+test('partial reports retain a complete lead even when no full section was returned', () => {
+  const value = { ...report(), methodology: { note_incomplete: true }, research_note: { standfirst: 'A complete opening.' } }
+  const note = reportResearchNote(value)
+  assert.equal(note.standfirst, 'A complete opening.')
+  assert.deepEqual(note.sections, [])
+  assert.deepEqual(reportActionVisibility(value), { action: false, confidence: false })
+})
+
+test('research notes preserve authored text and number matching sources in publication order', () => {
+  const note = {
+    headline: ' Growth and pricing ', standfirst: 'A measured change.',
+    sections: [null, { title: 'Demand', paragraphs: [null, {}, 'Volume fell.', ' ', 'Mix improved.'], evidence_refs: ['b', 'a', 'b', 'unmatched'] }],
+    sources: [
+      { id: 'a', title: 'Filing', url: 'https://example.org/filing', source: 'SEC', date: '2026-09-30' },
+      { id: 'b', title: 'Coverage', url: 'javascript:alert(1)' },
+      { id: 'a', title: 'Duplicate', url: 'https://other.example.org' },
+      { id: 'c', title: 'Unverified', url: 'https://user:pwd@example.org' }
+    ]
+  }
+  const value = { ...report(), research_note: note }
+  const parsed = reportResearchNote({ report: value })
+  assert.equal(parsed.headline, 'Growth and pricing')
+  assert.equal(parsed.standfirst, note.standfirst)
+  assert.equal(parsed.sections.length, 1)
+  assert.deepEqual(parsed.sections[0].paragraphs, ['Volume fell.', 'Mix improved.'])
+  assert.deepEqual(parsed.sections[0].citations.map(item => item.number), [2, 1])
+  assert.deepEqual(parsed.sources.map(item => item.url), ['https://example.org/filing', '', ''])
+  assert.equal(parsed.sources[0].credit, 'SEC · 2026-09-30')
+  assert.equal(note.sections[1].paragraphs.length, 5)
+})
+
+test('legacy and incomplete reports still use the original presentation without invented prose', () => {
+  assert.equal(reportResearchNote(report()), null)
+  assert.equal(reportResearchNote({ ...report(), research_note: { headline: {}, sections: [{ paragraphs: [' '] }] } }), null)
+  const sparse = reportResearchNote({ professional_report: { ...report(), research_note: { standfirst: 'New listing' } } })
+  assert.deepEqual(sparse.sections, [])
+  assert.deepEqual(sparse.sources, [])
+  assert.equal(reportPriceSeries(report()).length, 0)
+})
+
+test('the close chart only uses time-ordered actual observations without filling gaps or missing prices', () => {
+  const bars = [
+    { timestamp: '2026-11-25T13:00:00Z', close: 33.25 },
+    { timestamp: '2026-11-26T13:00:00Z', close: null },
+    { timestamp: '2026-11-27T13:00:00Z', close: ' ' },
+    { timestamp: '2026-11-28T13:00:00Z', close: false },
+    { timestamp: '2026-11-29T13:00:00Z', close: 0 },
+    { timestamp: '2026-11-25T13:00:00Z', close: '33.50' },
+    { timestamp: 'invalid', close: '22' },
+    { timestamp: '2026-11-20', close: -1.42 }
+  ]
+  const points = reportPriceSeries({ ...report(), price_chart: { bars } })
+  assert.deepEqual(points.map(point => point.close), [-1.42, 33.5, 0])
+  assert.equal(points[0].timestamp, Date.parse('2026-11-20'))
+  assert.equal(bars[0].close, 33.25)
+})
 
 test('research preserves opposite horizons and both conditions without changing execution', () => {
   const value = {

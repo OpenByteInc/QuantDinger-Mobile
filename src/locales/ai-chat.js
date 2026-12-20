@@ -1,5 +1,8 @@
+const researchBrand = 'RESEARCH'
+
 export default {
   'zh-CN': {
+    researchBrand,
     title: 'AI 投研',
     welcomeTitle: '你的专属 AI 自动化交易系统',
     welcomeDesc: '用一句话完成行情诊断、策略参数和交易研究。',
@@ -129,6 +132,7 @@ export default {
     taskRadarDesc: '扫描未来 24 小时触发条件'
   },
   'zh-TW': {
+    researchBrand,
     title: 'AI 投研',
     welcomeTitle: '你的專屬 AI 自動化交易系統',
     welcomeDesc: '用一句話完成行情診斷、策略參數和交易研究。',
@@ -251,6 +255,7 @@ export default {
     taskRadarDesc: '掃描未來 24 小時觸發條件'
   },
   'en-US': {
+    researchBrand,
     title: 'AI Research',
     welcomeTitle: 'Your personal AI automated trading system',
     welcomeDesc: 'Diagnose markets, shape strategy parameters, and research trades in one sentence.',
@@ -380,6 +385,7 @@ export default {
     taskRadarDesc: 'Scan triggers for the next 24 hours'
   },
   'ja-JP': {
+    researchBrand,
     title: 'AIリサーチ',
     welcomeTitle: 'あなただけの AI クオンツ OS',
     welcomeDesc: '一文で相場診断、戦略パラメータ、取引リサーチを進められます。',
@@ -441,6 +447,7 @@ export default {
     taskRadarDesc: '24時間の発火条件を確認'
   },
   'ko-KR': {
+    researchBrand,
     title: 'AI 리서치',
     welcomeTitle: '나만의 AI 퀀트 운영체제',
     welcomeDesc: '한 문장으로 시장 진단, 전략 파라미터, 거래 리서치를 진행하세요.',

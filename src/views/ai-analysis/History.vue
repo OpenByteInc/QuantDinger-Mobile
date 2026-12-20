@@ -21,7 +21,7 @@
               class="market-tag"
             >{{ getMarketName(item.market) }}</van-tag>
             <span class="symbol">{{ item.symbol || '-' }}</span>
-            <van-tag :type="decisionTone(item)" plain class="decision-tag">{{ decisionText(item) }}</van-tag>
+            <van-tag v-if="item.visibility.action" :type="decisionTone(item)" plain class="decision-tag">{{ decisionText(item) }}</van-tag>
             <van-tag
               :color="getStatusColor(item.status || 'completed')"
               plain
@@ -30,12 +30,12 @@
           </div>
         </div>
 
-        <div v-if="isCurrentReport(item)" class="meta">
-          <span class="confidence">{{ $t('ai_analysis.confidence') }}: {{ formatConfidence(item.confidence) }}%</span>
-          <span v-if="item.price" class="price">${{ formatNumber(item.price, item.market, item.symbol) }}</span>
+        <div v-if="item.currentReport && (item.displayConfidence != null || item.price != null)" class="meta">
+          <span v-if="item.displayConfidence != null" class="confidence">{{ $t('ai_analysis.confidence') }}: {{ item.displayConfidence }}%</span>
+          <span v-if="item.price != null" class="price">{{ formatNumber(item.price, item.market, item.symbol) }} {{ item.currency }}</span>
         </div>
 
-        <div v-if="item.summary" class="summary">{{ truncatedSummary(item.summary) }}</div>
+        <div v-if="item.summary" class="summary" v-bind="item.prose"><ReportText :text="truncatedSummary(item.summary)" /></div>
 
         <div class="meta meta-bottom">
           <span>{{ item.timeframe || '-' }}</span>
@@ -49,7 +49,7 @@
             type="primary"
             :disabled="(item.status || '').toLowerCase() === 'processing'"
             @click="openItem(item)"
-          >{{ $t(isCurrentReport(item)?'ai_analysis.view_result':'professional_report.regenerate') }}</van-button>
+          >{{ $t(item.currentReport ? 'ai_analysis.view_result' : 'professional_report.regenerate') }}</van-button>
           <span class="action-link" @click="removeItem(item)">{{ $t('ai_analysis.delete_record') }}</span>
         </div>
       </div>
@@ -62,7 +62,9 @@
 import { showConfirmDialog, showToast } from 'vant'
 import { aiAnalysisApi } from '@/api'
 import { useAiAnalysisStore } from '@/stores'
+import ReportText from '@/components/ReportText.vue'
 import { buildHistoryResultPayload } from '@/utils/aiAnalysisHistory'
+import { reportActionVisibility, reportCurrentPrice, reportProseAttrs } from '@/utils/professionalReport'
 import { formatFuturesPrice } from '@/utils/futuresPricePrecision'
 
 const MARKET_COLORS = {
@@ -70,6 +72,7 @@ const MARKET_COLORS = {
   USStock: '#1890ff',
   Forex: '#13c2c2',
   ChinaStock: '#fa541c',
+  CNStock: '#fa541c',
   HKStock: '#eb2f96',
   Futures: '#fa8c16',
   Commodities: '#faad14'
@@ -84,6 +87,7 @@ const STATUS_COLORS = {
 
 export default {
   name: 'AiAnalysisHistory',
+  components: { ReportText },
   data() {
     return {
       loading: false,
@@ -93,7 +97,23 @@ export default {
   },
   computed: {
     aiStore() { return useAiAnalysisStore() },
-    list() { return this.aiStore.history }
+    list() {
+      return this.aiStore.history.map(item => {
+        const report = buildHistoryResultPayload(item)?.report
+        const visibility = reportActionVisibility(report)
+        const profile = report?.decision_profile
+        const price = reportCurrentPrice(report) ?? (report?.research_note ? null : item.price)
+        return {
+          ...item, currentReport: Boolean(report), visibility,
+          summary: report?.research_note?.headline || item.summary,
+          prose: reportProseAttrs(report?.language),
+          decision: profile?.decision || item.decision,
+          displayConfidence: visibility.confidence ? this.formatConfidence(item.confidence, profile?.confidence) : null,
+          price: price != null && price !== '' && Number.isFinite(Number(price)) ? price : null,
+          currency: report?.instrument?.quote_currency || item.currency || ''
+        }
+      })
+    }
   },
   mounted() {
     this.page = 1
@@ -151,16 +171,15 @@ export default {
       this.aiStore.setLastResult(payload)
       this.$router.push('/ai-analysis')
     },
-    isCurrentReport(item) { return Boolean(buildHistoryResultPayload(item)) },
     decisionText(item) {
-      if (!this.isCurrentReport(item)) return this.$t('professional_report.contract_required')
+      if (!item.currentReport) return this.$t('professional_report.contract_required')
       const d = String(item.decision || '').toUpperCase()
       if (d.includes('BUY')) return this.$t('ai_analysis.decision_buy')
       if (d.includes('SELL')) return this.$t('ai_analysis.decision_sell')
       return this.$t('ai_analysis.decision_hold')
     },
     decisionTone(item) {
-      if (!this.isCurrentReport(item)) return 'warning'
+      if (!item.currentReport) return 'warning'
       const d = String(item.decision || '').toUpperCase()
       if (d.includes('BUY')) return 'success'
       if (d.includes('SELL')) return 'danger'
@@ -170,7 +189,8 @@ export default {
       return MARKET_COLORS[market] || '#8c8c8c'
     },
     getMarketName(market) {
-      const key = `ai_analysis.market_${String(market || '').toLowerCase()}`
+      const raw = String(market || '').toLowerCase()
+      const key = `ai_analysis.market_${raw === 'cnstock' ? 'chinastock' : raw}`
       const text = this.$t(key)
       return text === key ? (market || '-') : text
     },
@@ -182,18 +202,18 @@ export default {
       const text = this.$t(key)
       return text === key ? status : text
     },
-    formatConfidence(value) {
-      const num = Number(value || 0)
-      if (!Number.isFinite(num)) return '0'
-      if (num <= 1) return (num * 100).toFixed(0)
-      return num.toFixed(0)
+    formatConfidence(value, reportPercent) {
+      const raw = reportPercent ?? value
+      if (raw == null || raw === '' || !Number.isFinite(Number(raw))) return null
+      const num = Number(raw)
+      return Math.round(reportPercent == null && num <= 1 ? num * 100 : num)
     },
     formatNumber(value, market, symbol) {
       const num = Number(value || 0)
       if (!Number.isFinite(num) || num === 0) return '0'
       const futuresPrice = formatFuturesPrice(value, market, symbol, this.$i18n.locale)
       if (futuresPrice !== null) return futuresPrice
-      if (num >= 1000) return num.toLocaleString('en-US', { maximumFractionDigits: 2 })
+      if (num >= 1000) return num.toLocaleString(this.$i18n.locale, { maximumFractionDigits: 2 })
       return num.toFixed(num < 1 ? 6 : 4)
     },
     truncatedSummary(text) {
@@ -259,7 +279,7 @@ export default {
 }
 .meta .confidence { font-weight: 600; color: var(--text-2); }
 .meta .price { font-weight: 700; color: var(--c-amber); font-variant-numeric: tabular-nums; }
-.summary { margin-top: 10px; font-size: 12px; color: var(--text-2); line-height: 1.6; }
+.summary { margin-top: 10px; font-size: 12px; color: var(--text-2); line-height: 1.6; overflow-wrap: anywhere; }
 .meta-bottom { margin-top: 8px; font-size: 11px; }
 .actions {
   margin-top: 12px;

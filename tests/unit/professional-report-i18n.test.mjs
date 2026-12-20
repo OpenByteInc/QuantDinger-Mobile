@@ -17,7 +17,7 @@ test('partial market coverage is localized independently of directional scores',
 })
 const script = source.match(/<script>([\s\S]*?)<\/script>/)[1]
   .replace(/^import\s+[\s\S]*?\s+from\s+['"][^'"]+['"]\s*$/gm, '')
-const scope = { ReportSummary: {}, ReportResearchView: {}, EquityEvidence: {}, blsRows, hiborRows }
+const scope = { ReportText: {}, ReportSummary: {}, ReportPublication: {}, ReportCloseChart: {}, ReportResearchView: {}, EquityEvidence: {}, blsRows, hiborRows }
 runInNewContext(script.replace('export default', 'component ='), scope)
 const component = scope.component
 const flatten = (value, prefix = '') => Object.fromEntries(Object.entries(value).flatMap(([key, child]) => (
@@ -44,6 +44,20 @@ test('event status distinguishes failed collection, no matches and title-only ev
   }
   assert.match(source, /safeUrl\(event.url\)/)
   assert.match(source, /formatTime\(event.published_at\)/)
+})
+
+test('report timestamps use the selected locale and market zone without shifting calendar dates', () => {
+  const instant = '2026-12-18T01:00:00Z'
+  for (const locale of Object.keys(messages)) {
+    const view = reportView(locale)
+    view.$i18n = { locale }
+    view.instrument = { timezone: 'America/New_York' }
+    const formatted = timeZone => new Date(instant).toLocaleString(locale, { timeZone, timeZoneName: 'short' })
+    assert.equal(view.formatTime(instant), formatted('America/New_York'))
+    assert.equal(view.formatTime('2026-12-18'), '2026-12-18')
+    view.instrument.timezone = 'invalid'
+    assert.equal(view.formatTime(instant), formatted('UTC'))
+  }
 })
 
 test('report copy is complete and translated in all five mobile languages', () => {
