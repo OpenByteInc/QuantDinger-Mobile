@@ -1,11 +1,27 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
+import locales from '../../src/locales/equity-research.js'
 import { blsRows, hiborRows, pollDelay } from '../../src/utils/equityEvidence.mjs'
 
 const source = readFileSync(new URL('../../src/components/EquityEvidence.vue', import.meta.url), 'utf8')
 const script = source.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .+$/gm, '').replace('export default', 'return')
 const component = equityContext => new Function('aiAnalysisApi', 'blsRows', 'hiborRows', 'pollDelay', script)({ equityContext }, blsRows, hiborRows, pollDelay)
+
+test('daily gaps show missing sessions once without counting observed bars or guessing a legacy count', () => {
+  const { methods, computed } = component()
+  const view = { sessions: 116, gaps: ['daily_window', 'daily', 'news'], missing_sessions: ['2026-11-02', '2026-11-13', '2026-11-17', '2026-11-23'] }
+  for (const locale of Object.values(locales)) {
+    const vm = { ...methods, view, $t: key => locale[key] }
+    const daily = locale['equityResearch.dailyBars']
+    assert.ok(daily)
+    assert.deepEqual(computed.gaps.call(vm), [daily + ' (4)', locale['equityResearch.news']])
+    vm.view = { gaps: ['daily'] }
+    assert.deepEqual(computed.gaps.call(vm), [daily])
+    vm.view = { gaps: [] }
+    assert.deepEqual(computed.gaps.call(vm), [])
+  }
+})
 
 test('missing data is never converted into a zero CPI or an unrelated macro series', () => {
   const rows = blsRows({ macro_series: [
