@@ -460,8 +460,8 @@ import EquityEvidence from '@/components/EquityEvidence.vue'
 import ReportPublication from '@/components/ReportPublication.vue'
 import ReportResearchView from '@/components/ReportResearchView.vue'
 import { renderMobileMarkdown } from '@/utils/mobileMarkdown.mjs'
-import { formatFuturesPrice } from '@/utils/futuresPricePrecision'
 import {
+  formatReportPrice,
   professionalReportArtifact,
   professionalReportEnvelope,
   reportActionVisibility,
@@ -642,12 +642,7 @@ export default {
       this.quoteTimer = null
     },
     formatMarketPrice(value, instrument = this.context) {
-      const number = Number(value)
-      if (!Number.isFinite(number)) return '--'
-      const futuresPrice = formatFuturesPrice(value, instrument.market, instrument.symbol || instrument.canonical_symbol, this.$i18n.locale)
-      if (futuresPrice !== null) return futuresPrice
-      const digits = Math.abs(number) < 1 ? 6 : 2
-      return number.toLocaleString(undefined, { maximumFractionDigits: digits })
+      return formatReportPrice(value, instrument, this.$i18n.locale)
     },
     newChat() { if (this.sending) return; this.$refs.documents?.clear(); this.sessionId = null; this.messages = []; this.composer = ''; this.attachments = []; this.composerTask = null; this.draftReferencedReportId = null; this.sessionMemory = null; this.contextUsage = null; this.sessionLoadToken++ },
     renderMarkdown(content) {

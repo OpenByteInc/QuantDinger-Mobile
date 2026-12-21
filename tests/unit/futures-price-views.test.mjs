@@ -5,7 +5,7 @@ import test from 'node:test'
 import { formatFuturesPrice, futuresPriceDecimals } from '../../src/utils/futuresPricePrecision.js'
 import { messageAiUsage } from '../../src/utils/aiUsageDisplay.js'
 import { buildHistoryResultPayload } from '../../src/utils/aiAnalysisHistory.js'
-import { reportActionVisibility, reportCurrentPrice, reportProseAttrs } from '../../src/utils/professionalReport.js'
+import { formatReportPrice, reportActionVisibility, reportCurrentPrice, reportProseAttrs } from '../../src/utils/professionalReport.js'
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
 function options(path) {
@@ -14,7 +14,7 @@ function options(path) {
     .replace(/^import\s+['"][^'"]+['"]\s*$/gm, '')
     .replace('export default', 'component =')
   const scope = { WorkspaceHeader: {}, ReportSummary: {}, ReportPublication: {}, ReportCloseChart: {}, ReportResearchView: {}, EquityEvidence: {}, formatFuturesPrice, messageAiUsage, SymbolPicker: {}, QuantCat: {}, ResearchChart: {}, AiModelPicker: {}, AiUsageReceipt: {}, ResearchDocuments: {}, ResearchTaskCard: {} }
-  Object.assign(scope, { ReportText: {}, buildHistoryResultPayload, reportActionVisibility, reportCurrentPrice, reportProseAttrs })
+  Object.assign(scope, { ReportText: {}, buildHistoryResultPayload, formatReportPrice, reportActionVisibility, reportCurrentPrice, reportProseAttrs })
   runInNewContext(script, scope)
   return scope.component
 }
@@ -39,6 +39,22 @@ test('AI quote header, report price and history use the contract identity', () =
   assert.match(read('src/views/ai-analysis/History.vue'), /formatNumber\(item.price, item.market, item.symbol\)/)
   const view = { instrument: { market: 'Futures', canonical_symbol: '6JZ26' }, $i18n: { locale: 'de-DE' } }
   assert.equal(report.formatPrice.call(view, 0.0066555), '0,0066555')
+})
+
+test('report cards and close charts remove float tails without losing small prices', () => {
+  const hub = options('src/views/ai-hub/index.vue').methods
+  const report = options('src/components/ProfessionalAnalysisReport.vue').methods
+  for (const [market, price, expected] of [
+    ['HKStock', Math.fround(25.36), '25.36'], ['HKStock', Math.fround(0.805), '0.805'],
+    ['USStock', Math.fround(219.24), '219.24'], ['USStock', 0.1234, '0.1234'],
+    ['Crypto', 0.00001234, '0.00001234'], ['Crypto', 1.234e-8, '0.00000001234'],
+    ['HKStock', null, '--'], ['HKStock', 0, '0.00']
+  ]) {
+    const view = { context: { market }, instrument: { market }, $i18n: { locale: 'zh-CN' } }
+    assert.equal(hub.formatMarketPrice.call(view, price), expected)
+    assert.equal(report.formatPrice.call(view, price), expected)
+  }
+  assert.match(read('src/components/ProfessionalAnalysisReport.vue'), /<ReportCloseChart [^>]*:format="formatPrice"/)
 })
 
 test('history displays the saved report currency and percentage without inventing missing prices', () => {

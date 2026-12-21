@@ -26,6 +26,17 @@
         </div>
       </div>
       <ReportCloseChart :report="report" :format="formatPrice" />
+      <div v-if="financials" class="market-snapshot statement-snapshot">
+        <div>
+          <span>{{ $t(financials.periodKey) }} · {{ financials.period.currency }}</span>
+          <strong><bdi>{{ financials.period.period_end }}</bdi></strong>
+        </div>
+        <div v-for="row in financials.figures" :key="row.label">
+          <span>{{ $t('equityResearch.' + row.label) }}</span>
+          <strong><bdi>{{ row.value.toLocaleString($i18n.locale, { notation: 'compact', maximumFractionDigits: 2 }) }}</bdi></strong>
+          <span v-if="row.change != null">{{ $t('equityResearch.yoy') }} <bdi>{{ signedPercent(row.change) }}</bdi></span>
+        </div>
+      </div>
       <ReportResearchView v-if="researchView" :view="researchView" :compact="hasNote" />
 
       <div v-if="visibility.action && quality.directional_conclusion_allowed === false" class="quality-gate">
@@ -85,6 +96,32 @@
           </section>
         </div>
       </article>
+
+      <section v-if="optionMarket" class="report-card option-market">
+        <h3>{{ $t('equityResearch.optionTitle') }}</h3>
+        <div class="option-range">
+          <strong dir="ltr">{{ optionMarket.move }}</strong>
+          <bdi v-if="optionMarket.low" dir="ltr">{{ optionMarket.low }} – {{ optionMarket.high }} {{ optionMarket.currency }}</bdi>
+        </div>
+        <div class="option-basis">
+          <span>{{ $t('equityResearch.optionExpiry') }} <bdi dir="ltr">{{ optionMarket.expiry }}</bdi></span>
+          <span>{{ $t('equityResearch.optionSpot') }} <bdi dir="ltr">{{ optionMarket.spot }} {{ optionMarket.currency }}</bdi></span>
+        </div>
+        <dl class="option-metrics">
+          <div v-for="row in optionMarket.rows" :key="row.key">
+            <dt>{{ $t('equityResearch.' + row.key, { days: optionMarket.days }) }}</dt>
+            <dd><bdi dir="ltr">{{ row.value }}</bdi></dd>
+          </div>
+        </dl>
+        <small>{{ $t('equityResearch.optionNote') }}
+          <span v-if="optionMarket.delay">{{ $t('equityResearch.optionDelay', { hours: optionMarket.delay }) }}</span>
+        </small>
+        <small v-if="optionMarket.source || optionMarket.asOf" class="option-basis">
+          <a v-if="optionMarket.source && safeUrl(optionMarket.url)" :href="safeUrl(optionMarket.url)" target="_blank" rel="noopener noreferrer">{{ optionMarket.source }}</a>
+          <span v-else-if="optionMarket.source">{{ optionMarket.source }}</span>
+          <time v-if="optionMarket.asOf" :datetime="optionMarket.timestamp">{{ optionMarket.asOf }}</time>
+        </small>
+      </section>
 
       <article v-if="scenarios.length && !hasNote" class="report-card">
         <h3><van-icon name="cluster-o" />{{ $t('professional_report.scenarios') }}</h3>
@@ -282,8 +319,8 @@
 </template>
 
 <script>
-import { formatFuturesPrice } from '@/utils/futuresPricePrecision'
-import { blsRows, hiborRows } from '@/utils/equityEvidence.mjs'
+import { optionSnapshot } from '@/utils/optionSnapshot.mjs'
+import { blsRows, hiborRows, latestFinancials } from '@/utils/equityEvidence.mjs'
 import EquityEvidence from '@/components/EquityEvidence.vue'
 import ReportPublication from '@/components/ReportPublication.vue'
 import ReportCloseChart from '@/components/ReportCloseChart.vue'
@@ -293,6 +330,7 @@ import ReportResearchView from '@/components/ReportResearchView.vue'
 import {
   evidenceProviderTokens,
   formatEvidenceObservation,
+  formatReportPrice,
   professionalReportArtifact,
   reportActionVisibility,
   reportChangePercent,
@@ -328,6 +366,8 @@ export default {
       return this.note?.standfirst || this.cleanText(lead)
     },
     equityEvidence() { return this.report?.evidence_snapshot?.collection?.equity },
+    financials() { return latestFinancials(this.equityEvidence) },
+    optionMarket() { return optionSnapshot(this.report, this.$i18n.locale, this.formatPrice) },
     runtime() { return this.value?.runtime || {} },
     instrument() { return this.report?.instrument || {} },
     decision() { return this.report?.decision_profile || {} },
@@ -482,13 +522,7 @@ export default {
       }
     },
     formatPrice(value) {
-      if (value == null || value === '') return '--'
-      const number = Number(value)
-      if (!Number.isFinite(number)) return '--'
-      const futuresPrice = formatFuturesPrice(value, this.instrument.market, this.instrument.symbol || this.instrument.canonical_symbol, this.$i18n.locale)
-      if (futuresPrice !== null) return futuresPrice
-      if (Math.abs(number) < 1) return number.toFixed(6)
-      return number.toLocaleString(this.$i18n.locale, { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+      return formatReportPrice(value, this.instrument, this.$i18n.locale)
     },
     money(value) {
       const formatted = this.formatPrice(value)

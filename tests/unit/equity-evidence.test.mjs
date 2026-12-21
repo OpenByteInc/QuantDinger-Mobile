@@ -2,11 +2,66 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import locales from '../../src/locales/equity-research.js'
-import { blsRows, hiborRows, pollDelay } from '../../src/utils/equityEvidence.mjs'
+import { blsRows, financialPeriodKey, financialPeriods, hiborRows, latestFinancials, pollDelay } from '../../src/utils/equityEvidence.mjs'
 
 const source = readFileSync(new URL('../../src/components/EquityEvidence.vue', import.meta.url), 'utf8')
 const script = source.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .+$/gm, '').replace('export default', 'return')
-const component = equityContext => new Function('aiAnalysisApi', 'blsRows', 'hiborRows', 'pollDelay', script)({ equityContext }, blsRows, hiborRows, pollDelay)
+const component = equityContext => new Function('aiAnalysisApi', 'blsRows', 'hiborRows', 'pollDelay', 'financialPeriodKey', 'financialPeriods', script)({ equityContext }, blsRows, hiborRows, pollDelay, financialPeriodKey, financialPeriods)
+
+test('company evidence is optional and limits labels, dates, trend rows and outbound links', () => {
+  const { methods, computed } = component()
+  const vm = { ...methods, view: {} }
+  assert.equal(computed.hiring.call(vm), null)
+  assert.deepEqual(computed.companyEvents.call(vm), [])
+  vm.view.hiring = {
+    title: 'Tencent', source_url: 'https://careers.tencent.com/tencentcareer/api/post/Query',
+    display_url: 'https://careers.tencent.com/en-us/search.html',
+    count: 0, as_of: '2026-12-20T12:30:00Z', comparisons: [{ prior_as_of: '2026-12-12', change: -3 }, null]
+  }
+  const hiring = computed.hiring.call(vm)
+  assert.equal(hiring.count, 0)
+  assert.equal(hiring.href, vm.view.hiring.display_url)
+  vm.view.hiring.display_url = 'https://job-boards.greenhouse.io.example.org/'
+  assert.equal(computed.hiring.call(vm).href, vm.view.hiring.source_url)
+  assert.equal(vm.companyLink('https://job-boards.greenhouse.io/neteasegames'), 'https://job-boards.greenhouse.io/neteasegames')
+  assert.equal(hiring.comparisons.length, 1)
+  assert.deepEqual(hiring.roles, [])
+  vm.view.hiring.count = null
+  assert.equal(computed.hiring.call(vm), null)
+  for (const url of ['javascript:alert(1)', 'http://www.sec.gov/', 'https://www.sec.gov.example.org/', 'https://u@www.sec.gov/']) {
+    assert.equal(vm.companyLink(url), undefined)
+  }
+  vm.view.supply_chain = [
+    { kind: 'upstream', date: '2026-10-20', excerpt: 'Vendor terms', source_url: 'https://www.sec.gov/Archives/' },
+    { kind: 'invalid', date: '2026-10-21', title: 'Do not render' }
+  ]
+  vm.view.capital_events = [null, { kind: 'issuance', date: '2026-12-01', title: 'Proposal', source_url: 'javascript:alert(1)' }]
+  const rows = computed.companyEvents.call(vm)
+  assert.deepEqual(rows.map(row => row.kind), ['issuance', 'upstream'])
+  assert.equal(rows[0].href, undefined)
+  assert.equal(rows[1].href, 'https://www.sec.gov/Archives/')
+  assert.equal(rows[1].title, 'Vendor terms')
+  for (const locale of Object.values(locales)) {
+    for (const key of ['companySignals', 'upstream', 'downstream', 'industry_chain', 'executive_change', 'insider_trade', 'buyback', 'issuance', 'newsLead', 'boardPositions', 'boardAds', 'boardScope', 'roleExamples']) {
+      assert.ok(locale['equityResearch.' + key], key)
+    }
+  }
+})
+
+test('Form 4 distinguishes an option exercise from an insider purchase in all locales', () => {
+  for (const locale of Object.values(locales)) {
+    const vm = { ...component().methods, $t: (key, opts) => locale[key].replace('{id}', opts?.id) }
+    assert.equal(vm.filingTitle('Form 4'), vm.filingTitle('4'))
+    assert.match(vm.filingTitle('4/A'), /4\/A/)
+    for (const [code, key] of Object.entries({ M: 'exercise', F: 'taxOrExercise', P: 'purchase', S: 'sale', A: 'award', G: 'gift', D: 'issuerTransfer', C: 'conversion' })) {
+      const line = vm.transactionLine({ code, date: '2026-12-01', shares: '239', price: '0', side: 'A' })
+      assert.ok(line.includes(locale['equityResearch.' + key]))
+      assert.ok(line.includes('239') && line.includes(locale['equityResearch.unitPrice'] + ' 0'))
+      assert.doesNotMatch(line, /code=|side=|kind=/)
+      if (code === 'M') assert.ok(!line.includes(locale['equityResearch.purchase']))
+    }
+  }
+})
 
 test('daily gaps show missing sessions once without counting observed bars or guessing a legacy count', () => {
   const { methods, computed } = component()
@@ -136,6 +191,7 @@ test('financial periods show genuine zeroes and keep legacy annual points only f
     financial_periods: [
       { period_end: '2025-12-31', period_type: 'annual', currency: 'CNY', total_revenue: 100, net_income: -5 },
       { period_end: '2026-06-30', period_type: 'interim', currency: 'CNY', net_income: 0 },
+      { period_end: '2024-12-31', period_type: 'ttm', currency: 'CNY', total_revenue: 123 },
       { period_end: '2026-06-30', period_type: 'quarterly', currency: 'USD', net_income: null },
       { period_end: '2026-06-30', period_type: 'quarterly', total_revenue: 432 }
     ],
@@ -143,7 +199,8 @@ test('financial periods show genuine zeroes and keep legacy annual points only f
   }
   const vm = { ...options.methods, view, $i18n: { locale: 'en-US' } }
   vm.periods = options.computed.periods.call(vm)
-  assert.deepEqual(vm.periods, view.financial_periods.slice(0, 2))
+  assert.deepEqual(vm.periods, view.financial_periods.slice(0, 3))
+  assert.equal(vm.financialPeriodKey(vm.periods[2].period_type), 'professional_report.metric_part.ttm')
   assert.deepEqual(options.computed.annualHistory.call(vm), [view.revenue[0]])
   assert.equal(vm.delta(0), '0')
   assert.equal(vm.delta(-5), '-5')
@@ -151,6 +208,20 @@ test('financial periods show genuine zeroes and keep legacy annual points only f
   assert.doesNotMatch(source, /v-html/)
   assert.match(source, /row\.transactions/)
   assert.match(source, /item\.observed_window\.volume_vs_prior_20x/)
+})
+
+test('standalone trailing figures retain period labels and defer to same-date filings', () => {
+  const ttm = { period_type: 'ttm', period_end: '2026-06-30', currency: 'CNY', net_income: 88416000 }
+  const annual = { ...ttm, period_type: 'annual', period_end: '2025-12-31' }
+  const interim = { ...ttm, period_type: 'interim', net_income: 31940000, net_income_yoy_pct: -96.3 }
+  const latest = (...financial_periods) => latestFinancials({ financial_periods })
+  assert.equal(latest(), null)
+  assert.equal(latest(ttm).periodKey, 'professional_report.metric_part.ttm')
+  assert.equal(latest(annual, ttm).period, ttm)
+  assert.equal(latest(ttm, interim).period, interim)
+  assert.deepEqual(latest(ttm, interim).figures, [{ label: 'netIncome', value: 31940000, change: -96.3 }])
+  assert.equal(latest(interim, ttm).periodKey, 'equityResearch.interim')
+  assert.equal(latest({ ...ttm, period_type: 'quarterly' }, ttm).periodKey, 'equityResearch.quarter')
 })
 
 test('macro explanations override templates only when explicitly selected and nonempty', () => {

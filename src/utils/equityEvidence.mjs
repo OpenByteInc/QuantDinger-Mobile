@@ -12,6 +12,30 @@ function numericValue(raw) {
   return Number.isFinite(value) ? value : null
 }
 
+export function financialPeriodKey(type) {
+  if (type === 'ttm') return 'professional_report.metric_part.ttm'
+  return 'equityResearch.' + (type === 'quarterly' ? 'quarter' : type)
+}
+
+export function financialPeriods(view) {
+  if (!Array.isArray(view?.financial_periods)) return []
+  return view.financial_periods.filter(row =>
+    row?.period_end && row.currency && ['quarterly', 'annual', 'interim', 'ttm'].includes(row.period_type) &&
+    (Number.isFinite(row.total_revenue) || Number.isFinite(row.net_income))
+  )
+}
+
+export function latestFinancials(view) {
+  const [period] = financialPeriods(view).sort((a, b) =>
+    String(b.period_end).localeCompare(String(a.period_end)) || Number(a.period_type === 'ttm') - Number(b.period_type === 'ttm')
+  )
+  if (!period) return null
+  const figures = [['sales', 'total_revenue', 'revenue_yoy_pct'], ['netIncome', 'net_income', 'net_income_yoy_pct']]
+    .map(([label, key, yoy]) => ({ label, value: period[key], change: numericValue(period[yoy]) }))
+    .filter(row => Number.isFinite(row.value))
+  return { period, figures, periodKey: financialPeriodKey(period.period_type) }
+}
+
 export function hiborRows(view, facts = []) {
   const rates = view?.macro?.HKMA
   const rows = []

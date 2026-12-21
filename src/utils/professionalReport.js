@@ -1,3 +1,5 @@
+import { formatFuturesPrice } from './futuresPricePrecision.js'
+
 export const PROFESSIONAL_REPORT_SCHEMA = 'professional_report_v1'
 export const PROFESSIONAL_ENVELOPE_SCHEMA = 'professional_analysis_envelope_v1'
 
@@ -198,6 +200,19 @@ export function reportResearchNote(value) {
   return headline || standfirst || sections.length
     ? { headline, standfirst, sections, sources: [...byId.values()] }
     : null
+}
+
+export function formatReportPrice(value, instrument = {}, locale) {
+  const price = Number(value)
+  if (value == null || value === '' || !Number.isFinite(price)) return '--'
+  const futuresPrice = formatFuturesPrice(price, instrument.market, instrument.symbol || instrument.canonical_symbol, locale)
+  if (futuresPrice !== null) return futuresPrice
+  const market = String(instrument.market || '').replace(/[\s_-]/g, '').toLowerCase()
+  const amount = Math.abs(price)
+  if (market === 'usstock' || market === 'usequity') return localeNumber(price, locale, 2, amount < 1 ? 4 : 2)
+  if (['hkstock', 'hshare', 'ashare', 'astock', 'cnstock'].includes(market)) return localeNumber(price, locale, 2, 3)
+  if (amount > 0 && amount < 1e-6) return price.toLocaleString(locale, { maximumSignificantDigits: 5 })
+  return localeNumber(price, locale, 2, amount < 1 ? 8 : amount < 1000 ? 4 : 2)
 }
 
 export function reportPriceSeries(value) {
