@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
+import { resolveProfessionalTask } from '../../src/utils/professionalTask.mjs'
 
 const { parse, compileScript } = createRequire(import.meta.url)('vue/compiler-sfc')
 const source = readFileSync(new URL('../../src/views/ai-hub/index.vue', import.meta.url), 'utf8')
@@ -20,7 +21,7 @@ const code = methods.filter(node => needed.includes(node.key?.name))
 
 function workspace(api) {
   return {
-    ...new Function('aiChatApi', 'showToast', 'aiAnalysisApi', 'professionalReportEnvelope', 'return ({' + code + '})')(api, () => {}, api, report => report),
+    ...new Function('aiChatApi', 'showToast', 'aiAnalysisApi', 'professionalReportEnvelope', 'resolveProfessionalTask', 'return ({' + code + '})')(api, () => {}, api, report => report, resolveProfessionalTask),
     messages: [{ role: 'user', content: 'question' }, { role: 'assistant', localId: 'a', loading: true }],
     $t: key => key, text: { sending: 'sending' }, $nextTick() {}, scrollToBottom() {},
     attachments: [], documents: [], composer: ''
@@ -142,10 +143,24 @@ test('new US/HK selections use daily evidence only for the selected listing and 
   assert.equal(vm.context.timeframe, '1H')
 })
 
+test('expired previews never pin chat or new reports, even before a suspended timer runs', async () => {
+  const vm = workspace({ analyze: async payload => payload })
+  vm.context = { market: 'HKStock', symbol: '09636', timeframe: '1D' }
+  vm.equityVersion = { ...vm.context, id: 'old', expiresAt: Date.now() - 1 }
+  assert.equal(vm.buildChatContext().equity_snapshot_id, undefined)
+  const request = await vm.fetchProfessionalAnalysis(vm.context)
+  assert.equal(request.use_equity_context, true)
+  assert.equal(request.equity_snapshot_id, undefined)
+  vm.equityVersion = { ...vm.context, id: 'fresh', expiresAt: Date.now() + 600000 }
+  assert.equal(vm.buildChatContext().equity_snapshot_id, 'fresh')
+  assert.equal((await vm.fetchProfessionalAnalysis(vm.context)).equity_snapshot_id, 'fresh')
+})
+
 test('only daily professional reports opt into research, retaining matching evidence', async () => {
   const vm = workspace({ analyze: async payload => payload })
   const target = { market: 'USStock', symbol: 'MSFT', timeframe: '1d' }
   const first = await vm.fetchProfessionalAnalysis(target)
+  assert.equal(first.prefer_background, true)
   assert.equal(first.timeframe, '1D')
   assert.equal(first.use_equity_context, true)
   assert.equal(first.equity_snapshot_id, undefined)

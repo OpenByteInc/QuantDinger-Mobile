@@ -495,6 +495,7 @@ export const strategyApi = {
 }
 
 export const aiAnalysisApi = {
+  professionalTask: (id) => http.get(`/api/fast-analysis/reports/${id}`, { suppressErrorToast: true }),
   equityContext: (payload) => http.post('/api/fast-analysis/equity-context', payload, { timeout: 4000, suppressErrorToast: true }),
   analyze: (payload) => http.post('/api/fast-analysis/analyze', payload, { timeout: 300000 }),
   getAllHistory: async (params = {}) => {

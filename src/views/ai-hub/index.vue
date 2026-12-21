@@ -457,6 +457,7 @@ import { documentPayloads, DOCUMENT_LIMITS } from '@/utils/documents/documentChu
 import SymbolPicker from '@/components/SymbolPicker.vue'
 import ResearchChart from '@/components/ResearchChart.vue'
 import EquityEvidence from '@/components/EquityEvidence.vue'
+import { resolveProfessionalTask } from '@/utils/professionalTask.mjs'
 import ReportPublication from '@/components/ReportPublication.vue'
 import ReportResearchView from '@/components/ReportResearchView.vue'
 import { renderMobileMarkdown } from '@/utils/mobileMarkdown.mjs'
@@ -1126,7 +1127,7 @@ export default {
       if (version?.disabled) return {}
       return {
         ...(professional ? { use_equity_context: true } : {}),
-        ...(version?.id ? { equity_snapshot_id: version.id } : {})
+        ...(version?.id && (version.expiresAt == null || version.expiresAt > Date.now()) ? { equity_snapshot_id: version.id } : {})
       }
     },
     analysisTarget() {
@@ -1257,7 +1258,8 @@ export default {
       return message || this.$t('ai_analysis.error_tip')
     },
     async fetchProfessionalAnalysis(target) {
-      const res = await aiAnalysisApi.analyze({
+      const submitted = await aiAnalysisApi.analyze({
+        prefer_background: true,
         market: target.market,
         symbol: target.symbol,
         exchange_id: target.exchange_id || undefined,
@@ -1270,6 +1272,7 @@ export default {
         reasoning_choice: this.reasoning || undefined,
         response_contract: 'professional_report_v1'
       })
+      const res = await resolveProfessionalTask(submitted, aiAnalysisApi.professionalTask)
       if (res?.code === 0) throw new Error(this.professionalAnalysisError(res.msg))
       const envelope = professionalReportEnvelope(res)
       if (!envelope) throw new Error(this.$t('professional_report.contract_required_desc'))

@@ -2,11 +2,26 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import locales from '../../src/locales/equity-research.js'
-import { blsRows, financialPeriodKey, financialPeriods, hiborRows, latestFinancials, pollDelay } from '../../src/utils/equityEvidence.mjs'
+import { blsRows, financialPeriodKey, financialPeriods, hiborRows, latestFinancials, pollDelay, previewTiming } from '../../src/utils/equityEvidence.mjs'
 
 const source = readFileSync(new URL('../../src/components/EquityEvidence.vue', import.meta.url), 'utf8')
 const script = source.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .+$/gm, '').replace('export default', 'return')
-const component = equityContext => new Function('aiAnalysisApi', 'blsRows', 'hiborRows', 'pollDelay', 'financialPeriodKey', 'financialPeriods', script)({ equityContext }, blsRows, hiborRows, pollDelay, financialPeriodKey, financialPeriods)
+const component = equityContext => new Function('aiAnalysisApi', 'blsRows', 'hiborRows', 'pollDelay', 'previewTiming', 'financialPeriodKey', 'financialPeriods', script)({ equityContext }, blsRows, hiborRows, pollDelay, previewTiming, financialPeriodKey, financialPeriods)
+
+test('preview lifetime follows collection time, including on market holidays', async () => {
+  const now = Date.parse('2026-12-20T15:21:00+08:00')
+  const record = { status: 'ready', id: 'fresh', last_session: '2026-12-18', available_at: '2026-12-20T15:19:00+08:00' }
+  assert.deepEqual(previewTiming(record, now), { expiresAt: now + 480000, refreshIn: 600000 })
+  assert.ok(previewTiming({ as_of: '2026-12-20T00:39:00+08:00' }, now).expiresAt < now)
+  assert.equal(previewTiming({ as_of: 'invalid' }, now).expiresAt, 0)
+  record.available_at = new Date(Date.now() - 120000).toISOString()
+  const events = []
+  const vm = { ...component(async () => ({ data: record })).methods, market: 'HKStock', symbol: '09636', generation: 1,
+    $emit: (...args) => events.push(args) }
+  await vm.load(1)
+  vm.cancel()
+  assert.deepEqual(events, [['ready', { market: vm.market, symbol: vm.symbol, id: record.id, expiresAt: Date.parse(record.available_at) + 600000 }]])
+})
 
 test('company evidence is optional and limits labels, dates, trend rows and outbound links', () => {
   const { methods, computed } = component()
