@@ -600,8 +600,8 @@ export default defineComponent({
         const marketCategory = String(this.marketCategory || '')
         if (exchange === 'forthright') return ['USStock', 'HKStock'].includes(marketCategory) && item.account_type === 'securities'
         if (marketCategory === 'Crypto') return LIVE_CRYPTO_EXCHANGES.has(exchange)
-        if (marketCategory === 'USStock') return ['alpaca', 'ibkr', 'tiger', 'webull'].includes(exchange)
-        if (marketCategory === 'HKStock') return exchange === 'tiger'
+        if (marketCategory === 'USStock') return ['alpaca', 'ibkr', 'tiger', 'webull', 'futu'].includes(exchange)
+        if (marketCategory === 'HKStock') return ['tiger', 'forthright', 'futu'].includes(exchange)
         return false
       })
     },

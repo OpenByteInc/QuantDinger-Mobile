@@ -18,6 +18,13 @@ export const EXCHANGE_BRANDS = {
     brandColor: '#5b7cff',
     docsUrl: 'https://developer.webull.com/'
   },
+  futu: {
+    name: 'Futu',
+    short: 'FT',
+    brandBg: 'rgba(255, 106, 0, 0.18)',
+    brandColor: '#ff6a00',
+    docsUrl: 'https://openapi.futunn.com/futu-api-doc/'
+  },
   binance: {
     name: 'Binance',
     short: 'BN',
@@ -92,12 +99,12 @@ export const EXCHANGE_BRANDS = {
 
 export const SUPPORTED_TRADING_EXCHANGE_IDS = ['binance', 'okx', 'bitget', 'bybit', 'gate', 'htx']
 
-export const STOCK_BROKER_IDS = ['alpaca', 'forthright', 'tiger', 'webull', 'ibkr']
+export const STOCK_BROKER_IDS = ['alpaca', 'forthright', 'tiger', 'webull', 'futu', 'ibkr']
 export const DIRECT_OPENAPI_BROKER_IDS = ['tiger', 'webull', 'forthright']
 export const US_STOCK_BROKER_IDS = new Set(STOCK_BROKER_IDS)
-export const HK_STOCK_BROKER_IDS = new Set(['tiger', 'forthright'])
+export const HK_STOCK_BROKER_IDS = new Set(['tiger', 'forthright', 'futu'])
 
-export const EXCHANGE_OPTIONS = [...SUPPORTED_TRADING_EXCHANGE_IDS, 'alpaca', 'forthright', 'tiger', 'webull'].map((id) => ({
+export const EXCHANGE_OPTIONS = [...SUPPORTED_TRADING_EXCHANGE_IDS, 'alpaca', 'forthright', 'tiger', 'webull', 'futu'].map((id) => ({
   value: id,
   label: EXCHANGE_BRANDS[id].name
 }))

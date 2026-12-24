@@ -199,7 +199,7 @@ export default {
 
     credentialScopeLabel(item) {
       if (item?.exchange_id === 'forthright') return this.$t(item.account_type === 'futures' ? 'brokerAccounts.forthright.futures' : 'brokerAccounts.forthright.securities')
-      if (isStockBroker(item?.exchange_id)) return this.$t(item?.exchange_id === 'tiger' ? 'broker_mobile.stockMarket' : 'account_ui.usStocks')
+      if (isStockBroker(item?.exchange_id)) return this.$t(['tiger', 'futu', 'forthright'].includes(item?.exchange_id) ? 'broker_mobile.stockMarket' : 'account_ui.usStocks')
       const scope = String(item?.market_scope || 'both').toLowerCase()
       if (scope === 'spot') return this.$t('credentials.market_scope_spot')
       if (scope === 'swap') return this.$t('credentials.market_scope_swap')

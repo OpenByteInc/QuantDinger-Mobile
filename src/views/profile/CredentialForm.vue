@@ -111,6 +111,22 @@
         <van-field label-align="top" v-model="form.access_token" type="password" :label="$t('broker_mobile.accessTokenOptional')" />
         <van-field label-align="top" v-model="form.account_id" :label="$t('broker_mobile.accountIdOptional')" />
       </template>
+      <template v-else-if="isFutu">
+        <van-field label-align="top" v-model="form.futu_host" :label="$t('broker_mobile.opendHost')" :placeholder="$t('broker_mobile.opendHostHint')" />
+        <van-field label-align="top" v-model="form.futu_port" type="digit" :label="$t('broker_mobile.opendPort')" />
+        <p class="section-note">{{ $t('broker_mobile.opendDockerHint') }}</p>
+        <van-field label-align="top" :label="$t('broker_mobile.tradeMarket')">
+          <template #input>
+            <van-radio-group v-model="form.trade_market" direction="horizontal">
+              <van-radio name="HK">{{ $t('broker_mobile.hkStocks') }}</van-radio>
+              <van-radio name="US">{{ $t('broker_mobile.usStocks') }}</van-radio>
+            </van-radio-group>
+          </template>
+        </van-field>
+        <van-field label-align="top" v-model="form.security_firm" :label="$t('broker_mobile.securityFirm')" />
+        <van-field label-align="top" v-model="form.acc_id" :label="$t('broker_mobile.accIdOptional')" />
+        <van-field label-align="top" v-model="form.unlock_password" type="password" autocomplete="new-password" :label="$t('broker_mobile.unlockPasswordOptional')" :placeholder="$t('broker_mobile.unlockPasswordHint')" />
+      </template>
       <template v-else>
       <van-field label-align="top"
         v-model="form.api_key"
@@ -220,6 +236,12 @@ export default {
         app_key: '',
         app_secret: '',
         access_token: '',
+        futu_host: '127.0.0.1',
+        futu_port: '11111',
+        trade_market: 'HK',
+        security_firm: 'FUTUSECURITIES',
+        acc_id: '',
+        unlock_password: '',
         environment: 'live',
         market_scope: 'both'
       }
@@ -231,7 +253,8 @@ export default {
     isForthright() { return this.form.exchange_id === 'forthright' },
     isTiger() { return this.form.exchange_id === 'tiger' },
     isWebull() { return this.form.exchange_id === 'webull' },
-    isDirectBroker() { return isDirectOpenApiBroker(this.form.exchange_id) },
+    isFutu() { return this.form.exchange_id === 'futu' },
+    isDirectBroker() { return isDirectOpenApiBroker(this.form.exchange_id) || this.isFutu },
     isStockBroker() { return stockBroker(this.form.exchange_id) },
     credentialsStore() {
       return useCredentialsStore()
@@ -262,6 +285,7 @@ export default {
       if (['binance', 'okx', 'bitget', 'bybit'].includes(this.form.exchange_id)) return [live, demo]
       if (this.form.exchange_id === 'gate') return [live, testnet]
       if (this.form.exchange_id === 'tiger') return [{ value: 'paper', label: this.$t('broker_mobile.paper') }, live]
+      if (this.form.exchange_id === 'futu') return [{ value: 'demo', label: this.$t('broker_mobile.paper') }, live]
       if (['webull', 'forthright'].includes(this.form.exchange_id)) return [{ value: 'sandbox', label: this.$t('broker_mobile.sandbox') }, live]
       return [live]
     },
@@ -318,7 +342,7 @@ export default {
   beforeUnmount() { this.clearCredentialSecrets() },
   methods: {
     clearCredentialSecrets() {
-      for (const key of ['private_key', 'trade_password', 'secret_key', 'api_key', 'app_key', 'app_secret', 'access_token', 'passphrase']) {
+      for (const key of ['private_key', 'trade_password', 'secret_key', 'api_key', 'app_key', 'app_secret', 'access_token', 'passphrase', 'unlock_password']) {
         if (Object.prototype.hasOwnProperty.call(this.form, key)) this.form[key] = ''
       }
     },
@@ -359,7 +383,7 @@ export default {
         this.form.passphrase = ''
       }
       if (!this.environmentOptions.some(item => item.value === this.form.environment)) {
-        this.form.environment = this.form.exchange_id === 'tiger' ? 'paper' : this.form.exchange_id === 'webull' ? 'sandbox' : 'live'
+        this.form.environment = this.form.exchange_id === 'tiger' ? 'paper' : this.form.exchange_id === 'webull' ? 'sandbox' : this.form.exchange_id === 'futu' ? 'demo' : 'live'
       }
       this.showExchangePicker = false
     },
@@ -409,6 +433,10 @@ export default {
         showToast({ message: this.$t('broker_mobile.credentialsRequired'), type: 'fail' })
         return false
       }
+      if (this.isFutu && (!String(this.form.futu_host || '').trim() || !Number(this.form.futu_port))) {
+        showToast({ message: this.$t('broker_mobile.credentialsRequired'), type: 'fail' })
+        return false
+      }
       if (!this.isDirectBroker && (!this.form.api_key.trim() || !this.form.secret_key.trim())) {
         showToast({ message: this.$t('credentials.keys_required'), type: 'fail' })
         return false
@@ -437,6 +465,19 @@ export default {
         accessToken: this.form.access_token.trim(),
         accountId: this.form.account_id.trim(),
         environment: this.form.environment
+      }
+      if (this.isFutu) {
+        const accId = String(this.form.acc_id || '').trim()
+        return {
+          name: this.form.name.trim(),
+          host: this.form.futu_host.trim(),
+          port: Number(this.form.futu_port) || 11111,
+          trade_env: this.form.environment === 'live' ? 'live' : 'demo',
+          trade_market: this.form.trade_market || 'HK',
+          security_firm: this.form.security_firm.trim() || 'FUTUSECURITIES',
+          acc_id: accId ? Number(accId) : 0,
+          unlock_password: this.form.unlock_password
+        }
       }
       if (this.isAlpaca) return { name: this.form.name.trim(), exchange_id: 'alpaca', api_key: this.form.api_key.trim(), secret_key: this.form.secret_key.trim() }
       return {

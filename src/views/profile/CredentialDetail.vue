@@ -199,7 +199,7 @@ async function closePosition(row){
     await brokerApi.closePosition(credentialId,payload);showToast(t('account_ui.submitted'))
   }catch(e){if(e?.message)showToast(forthrightErrorMessage(e,t))}finally{busy.value=false;await refresh()}
 }
-function openChart(symbol,market){if(!symbol)return;const isHongKong=['tiger','forthright'].includes(credential.value?.exchange_id)&&(/hkstock|hong.?kong|^hk$/i.test(String(market||''))||/\.HK$|^HK[:.]/i.test(symbol));const stockMarket=credential.value?.account_type==='futures'?'Futures':isHongKong?'HKStock':'USStock';router.push({path:'/indicators/chart',query:{market:isStockBroker.value?stockMarket:'Crypto',symbol,credential_id:id.value,exchange_id:credential.value.exchange_id,market_type:market||'spot',timeframe:'1D'}})}
+function openChart(symbol,market){if(!symbol)return;const isHongKong=['tiger','forthright','futu'].includes(credential.value?.exchange_id)&&(/hkstock|hong.?kong|^hk$/i.test(String(market||''))||/\.HK$|^HK[:.]/i.test(symbol));const stockMarket=credential.value?.account_type==='futures'?'Futures':isHongKong?'HKStock':'USStock';router.push({path:'/indicators/chart',query:{market:isStockBroker.value?stockMarket:'Crypto',symbol,credential_id:id.value,exchange_id:credential.value.exchange_id,market_type:market||'spot',timeframe:'1D'}})}
 watch(id,()=>{++sequence;loading.value=false;credential.value=null;activeTab.value='overview';marketFilter.value='all';refresh()},{immediate:true})
 const stopPolling=startVisiblePolling(()=>refresh(true),{enabled:()=>credential.value?.exchange_id==='forthright'&&credential.value?.account_type==='futures'&&!loading.value&&!busy.value})
 onBeforeUnmount(()=>{alive=false;++sequence;stopPolling()})
