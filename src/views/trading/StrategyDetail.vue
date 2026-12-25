@@ -308,7 +308,6 @@ export default {
       logFilter: 'all',
       logPage: 1,
       pageSize: 10,
-      equityCurve: [],
       performance: {},
       costSummary: {},
       aiDecisions: [],
@@ -402,7 +401,12 @@ export default {
         wins, completedTrades, grossExposure: this.finite(this.runtimeHealth.gross_exposure) ?? 0
       }
     },
-    equityPoints() { return (Array.isArray(this.equityCurve) ? this.equityCurve : []).map(item => ({ value: this.finite(item?.equity ?? item?.value), time: item?.timestamp || item?.time || item?.created_at })).filter(item => item.value != null) },
+    equityPoints() {
+      const curve = this.performance.equity_curve
+      return (Array.isArray(curve) ? curve : []).map(item => ({
+        value: this.finite(item?.equity ?? item?.value), time: item?.timestamp || item?.time || item?.created_at
+      })).filter(item => item.value != null)
+    },
     curveMaxDrawdown() { let peak = this.equityPoints[0]?.value || 0; let max = 0; this.equityPoints.forEach(({ value }) => { peak = Math.max(peak, value); if (peak > 0) max = Math.max(max, (peak - value) / peak * 100) }); return max },
     chartCoordinates() { const values = this.equityPoints.map(item => item.value); if (values.length < 2) return []; const min = Math.min(...values); const max = Math.max(...values); const range = max - min || 1; return values.map((value, index) => ({ x: index / (values.length - 1) * 320, y: 116 - (value - min) / range * 96 })) },
     equityPolyline() { return this.chartCoordinates.map(point => `${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(' ') },
@@ -563,23 +567,32 @@ export default {
         this.stopReleasePending = false
       }
     },
+    async loadPerformance() {
+      const { data } = await strategyApi.getPerformance(this.strategyId)
+      if (Array.isArray(data?.equity_curve)) return data
+      // Older backends may return only summary metrics.
+      const curve = await strategyApi.getEquityCurve(this.strategyId)
+      return { ...data, equity_curve: curve.data }
+    },
     async load() {
       if (this.loading) return
+      const id = this.strategyId
+      const mode = this.strategy?.execution_mode
       this.loading = true
       this.exposureReady = false
       this.detailFailed = false
       try {
-        const [detail, positions, ledger, logs, performance, curve, decisions] = await Promise.allSettled([
+        const [detail, positions, ledger, logs, performance, decisions] = await Promise.allSettled([
           strategyApi.getDetail(this.strategyId),
           strategyApi.getPositions(this.strategyId),
           strategyApi.getTradeLedger(this.strategyId, 100, { group_by: 'order' }),
           strategyApi.getLogs(this.strategyId, 1000),
-          strategyApi.getPerformance(this.strategyId),
-          strategyApi.getEquityCurve(this.strategyId),
+          this.loadPerformance(),
           strategyApi.getAiDecisions(this.strategyId)
         ])
+        if (id !== this.strategyId) return
         this.exposureReady = detail.status === 'fulfilled' && positions.status === 'fulfilled'
-        this.detailFailed = [detail, positions, ledger, logs, performance, curve].some(result => result.status === 'rejected')
+        this.detailFailed = [detail, positions, ledger, logs, performance].some(result => result.status === 'rejected')
         this.runtimeCheckFailed = detail.status !== 'fulfilled' || !detail.value.data?.status
         if (detail.status === 'fulfilled') this.strategy = detail.value.data
         this.positions = positions.status === 'fulfilled' ? this.managedPositions(positions.value.data) : []
@@ -591,8 +604,8 @@ export default {
         this.costSummary = ledgerData.cost_summary || {}
         this.logs = logs.status === 'fulfilled' ? logs.value.data || [] : []
         this.logPage = Math.min(this.logPage, Math.max(1, Math.ceil(this.filteredLogs.length / this.pageSize)))
-        this.performance = performance.status === 'fulfilled' ? performance.value.data || {} : {}
-        this.equityCurve = curve.status === 'fulfilled' ? curve.value.data || [] : []
+        if (performance.status === 'fulfilled') this.performance = performance.value
+        else if (mode !== this.strategy?.execution_mode) this.performance = {}
         this.aiDecisions = decisions.status === 'fulfilled' ? decisions.value.data || [] : []
         if (this.isLiveStrategy) await this.loadOwnership(false)
         else this.ownership = { items: [], status: 'ok', advanced_coexistence_available: false }
