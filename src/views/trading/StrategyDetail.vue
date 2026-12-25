@@ -17,13 +17,19 @@
           <h1>{{ strategy.strategy_name || strategy.name }}</h1>
           <div class="hero-tags">
             <strong>{{ strategySymbol }}</strong>
+            <span v-if="strategy.trading_config?.ai_investment">{{ $t('runTools.ai') }} · {{ strategy.trading_config.ai_investment.model }} · {{ $t('runTools.' + strategy.trading_config.ai_investment.frequency) }}</span>
             <span :class="['status-pill', statusTone]">{{ statusText }}</span>
             <span>{{ executionModeText }}</span>
             <span v-if="exchangeName" class="exchange-pill">{{ exchangeName }}</span>
+            <RunShare :key="strategyId" :strategy-id="strategyId" :ai="!!strategy.trading_config?.ai_investment" />
           </div>
+          <InvestmentSettings v-if="strategy.trading_config?.ai_investment" :key="strategyId" :config="strategy.trading_config.ai_investment" />
         </header>
 
-        <button v-if="runtimeErrorText" type="button" class="risk-card" @click="activeTab = 'logs'"><van-icon name="warning-o" /><span><strong>{{ $t('trading.strategy_run_error') }}</strong><small>{{ runtimeErrorText }}</small></span><van-icon name="arrow" /></button>
+        <van-button v-if="externalCloseRow" type="primary" block :loading="!!ownershipRepairKey" :disabled="actionLoading || ownershipLoading || loading" @click="repairOwnership(externalCloseRow, 'reconcile_external_close')">
+          {{ $t('trading.position_fix_action') }} · {{ externalCloseRow.symbol }}
+        </van-button>
+        <button v-else-if="runtimeErrorText" type="button" class="risk-card" @click="activeTab = 'logs'"><van-icon name="warning-o" /><span><strong>{{ $t('trading.strategy_run_error') }}</strong><small>{{ runtimeErrorText }}</small></span><van-icon name="arrow" /></button>
         <button v-else-if="hasOwnershipDrift" type="button" class="risk-card" @click="openOwnershipRepair"><van-icon name="warning-o" /><span><strong>{{ $t('trading.position_ownership_drift_title') }}</strong><small>{{ $t('trading.position_ownership_drift_desc') }}</small></span><van-icon name="arrow" /></button>
         <button v-else-if="hasUnmanagedPosition" type="button" class="risk-card" @click="activeTab = 'overview'"><van-icon name="warning-o" /><span><strong>{{ $t('trading.stopped_with_positions', { count: positions.length }) }}</strong><small>{{ $t('trading.stopped_with_positions_desc') }}</small></span><van-icon name="arrow" /></button>
 
@@ -77,7 +83,7 @@
                 <div class="control-bar">
                   <van-button v-if="isStopping" disabled loading :loading-text="$t('trading.stopping')" />
                   <template v-else-if="isRunning"><van-button plain :loading="actionLoading" @click="confirmStop(false)">{{ $t('live_detail.pauseOnly') }}</van-button><van-button plain type="danger" :loading="actionLoading" @click="confirmStop(true)">{{ $t('live_detail.stopAndClose') }}</van-button></template>
-                  <template v-else><van-button v-if="hasRetainedLivePosition" plain type="danger" :loading="actionLoading" @click="confirmCloseRetained">{{ $t('live_detail.closeRetainedPosition') }}</van-button><van-button v-if="hasRetainedVirtualPosition" plain type="danger" :loading="actionLoading" @click="confirmStop(true)">{{ $t('live_detail.settleVirtual') }}</van-button><van-button type="primary" :loading="actionLoading" :disabled="!exposureReady" @click="start">{{ $t('live_detail.start') }}</van-button><van-button plain @click="edit">{{ $t('live_detail.edit') }}</van-button><van-button plain type="danger" :disabled="hasOpenExposure || !exposureReady" @click="remove">{{ $t('live_detail.delete') }}</van-button></template>
+                  <template v-else><van-button v-if="hasRetainedLivePosition" plain type="danger" :loading="actionLoading" @click="confirmCloseRetained">{{ $t('live_detail.closeRetainedPosition') }}</van-button><van-button v-if="hasRetainedVirtualPosition" plain type="danger" :loading="actionLoading" @click="confirmStop(true)">{{ $t('live_detail.settleVirtual') }}</van-button><van-button type="primary" :loading="actionLoading" :disabled="!exposureReady" @click="start">{{ $t('live_detail.start') }}</van-button><van-button v-if="!strategy.trading_config?.ai_investment" plain @click="edit">{{ $t('live_detail.edit') }}</van-button><van-button plain type="danger" :disabled="hasOpenExposure || !exposureReady" @click="remove">{{ $t('live_detail.delete') }}</van-button></template>
                 </div>
               </section>
               <section class="metric-section">
@@ -142,6 +148,10 @@
                   </svg>
                   <div class="chart-axis"><span>{{ curveStartLabel }}</span><span>{{ curveEndLabel }}</span></div>
                 </div>
+                <p v-else-if="equityPoints.length === 1" class="empty-line">
+                  {{ $t('live_detail.currentEquity') }} · <strong>{{ money(equityPoints[0].value) }} {{ currency }}</strong>
+                  <time v-if="equityPoints[0].time"> · {{ time(equityPoints[0].time) }}</time>
+                </p>
                 <p v-else class="empty-line">{{ $t('live_detail.noEquity') }}</p>
               </article>
             </section>
@@ -244,21 +254,35 @@
               <AppPagination v-if="logPageCount > 1" v-model="logPage" class="record-pagination" @change="revealTabStart" :total-items="filteredLogs.length" :items-per-page="pageSize" :show-page-size="3" force-ellipses />
             </section>
           </van-tab>
+          <van-tab v-if="isAiInvestment" :title="$t('runTools.planHistory')" name="investment-decisions">
+            <InvestmentHistory v-if="activeTab === 'investment-decisions'" :key="strategyId" :strategy-id="strategyId" view="decisions" />
+          </van-tab>
+          <van-tab v-if="isAiInvestment" :title="$t('runTools.creditHistory')" name="investment-credits">
+            <InvestmentHistory v-if="activeTab === 'investment-credits'" :key="strategyId" :strategy-id="strategyId" view="credits" />
+          </van-tab>
         </van-tabs>
       </template>
 
       <van-empty v-else :description="$t('audit.loadFailed')"><van-button @click="load">{{ $t('common.retry') }}</van-button></van-empty>
     </div>
     <van-popup v-model:show="showOwnershipRepair" position="bottom" round teleport="body" class="ownership-sheet">
-      <div class="sheet-head"><div><strong>{{ $t('trading.position_ownership_title') }}</strong><small>{{ $t('trading.position_ownership_risk_title') }}</small></div><button type="button" :aria-label="$t('common.close')" @click="showOwnershipRepair = false"><van-icon name="cross" /></button></div><div class="sheet-warning"><van-icon name="warning-o" /><span>{{ $t('trading.position_ownership_risk_desc') }}</span></div><van-loading v-if="ownershipLoading" class="section-loading" vertical>{{ $t('common.loading') }}</van-loading>
+      <div class="sheet-head"><div><strong>{{ $t('trading.position_ownership_title') }}</strong><small v-if="!ownershipRows.some(canFixPosition)">{{ $t('trading.position_ownership_risk_title') }}</small></div><button type="button" :aria-label="$t('common.close')" @click="showOwnershipRepair = false"><van-icon name="cross" /></button></div>
+      <div v-if="!ownershipRows.some(canFixPosition)" class="sheet-warning"><van-icon name="warning-o" /><span>{{ $t('trading.position_ownership_risk_desc') }}</span></div>
+      <van-loading v-if="ownershipLoading" class="section-loading" vertical>{{ $t('common.loading') }}</van-loading>
       <van-empty v-else-if="ownershipFailed" :description="$t('trading.position_ownership_load_failed')"><van-button type="primary" @click="loadOwnership()">{{ $t('common.retry') }}</van-button></van-empty>
-      <div v-else-if="ownershipRows.length" class="record-list"><article v-for="row in ownershipRows" :key="`${row.symbol}:${row.side}`" class="ownership-card"><div class="record-head"><div><strong>{{ row.symbol }}</strong><small>{{ sideText(row.side) }}</small></div><em :class="{ danger: row.status === 'drift_blocked' }">{{ $t(row.status === 'drift_blocked' ? 'trading.position_ownership_blocked' : 'trading.position_ownership_normal') }}</em></div><dl><div><dt>{{ $t('trading.position_ownership_account') }}</dt><dd>{{ ownershipQty(row.account_qty) }}</dd></div><div><dt>{{ $t('trading.position_ownership_strategy') }}</dt><dd>{{ ownershipQty(row.strategy_qty) }}</dd></div><div><dt>{{ $t('trading.position_ownership_protected') }}</dt><dd>{{ ownershipQty(row.protected_qty) }}</dd></div><div><dt>{{ $t('trading.position_ownership_unknown') }}</dt><dd :class="{ loss: ownershipHasUnknown(row) }">{{ ownershipQty(row.unknown_qty) }}</dd></div></dl><div class="ownership-actions"><van-button v-if="ownership.advanced_coexistence_available && (row.coexistence_mode !== 'advanced' || ownershipHasUnknown(row))" size="small" type="warning" plain :loading="ownershipRepairKey === `${row.symbol}:${row.side}:protect_manual`" @click="repairOwnership(row, 'protect_manual')">{{ $t('trading.position_ownership_protect') }}</van-button><van-button v-else-if="row.coexistence_mode === 'advanced'" size="small" plain :loading="ownershipRepairKey === `${row.symbol}:${row.side}:strict_mode`" @click="repairOwnership(row, 'strict_mode')">{{ $t('trading.position_ownership_use_strict') }}</van-button><van-button size="small" type="primary" plain :loading="ownershipRepairKey === `${row.symbol}:${row.side}:recheck`" @click="repairOwnership(row, 'recheck')">{{ $t('trading.position_ownership_recheck') }}</van-button></div></article></div><van-empty v-else :description="$t('trading.no_positions')" />
+      <div v-else-if="ownershipRows.length" class="record-list"><article v-for="row in ownershipRows" :key="`${row.symbol}:${row.side}`" class="ownership-card"><div class="record-head"><div><strong>{{ row.symbol }}</strong><small>{{ sideText(row.side) }}</small></div><em v-if="!canFixPosition(row)" :class="{ danger: row.status === 'drift_blocked' }">{{ $t(row.status === 'drift_blocked' ? 'trading.position_ownership_blocked' : 'trading.position_ownership_normal') }}</em></div><dl><div><dt>{{ $t('trading.position_ownership_account') }}</dt><dd>{{ ownershipQty(row.account_qty) }}</dd></div><div><dt>{{ $t('trading.position_ownership_strategy') }}</dt><dd>{{ ownershipQty(row.strategy_qty) }}</dd></div><template v-if="!canFixPosition(row)"><div><dt>{{ $t('trading.position_ownership_protected') }}</dt><dd>{{ ownershipQty(row.protected_qty) }}</dd></div><div><dt>{{ $t('trading.position_ownership_unknown') }}</dt><dd :class="{ loss: ownershipHasUnknown(row) }">{{ ownershipQty(row.unknown_qty) }}</dd></div></template></dl><div class="ownership-actions">
+        <van-button v-if="canFixPosition(row)" size="small" type="primary" :loading="ownershipRepairKey === `${row.symbol}:${row.side}:reconcile_external_close`" :disabled="!!ownershipRepairKey || actionLoading" @click="repairOwnership(row, 'reconcile_external_close')">{{ $t('trading.position_fix_action') }}</van-button>
+        <template v-else><van-button v-if="Number(row.account_qty) >= Number(row.strategy_qty) && ownership.advanced_coexistence_available && (row.coexistence_mode !== 'advanced' || ownershipHasUnknown(row))" size="small" type="warning" plain :loading="ownershipRepairKey === `${row.symbol}:${row.side}:protect_manual`" @click="repairOwnership(row, 'protect_manual')">{{ $t('trading.position_ownership_protect') }}</van-button><van-button v-else-if="row.coexistence_mode === 'advanced'" size="small" plain :loading="ownershipRepairKey === `${row.symbol}:${row.side}:strict_mode`" @click="repairOwnership(row, 'strict_mode')">{{ $t('trading.position_ownership_use_strict') }}</van-button><van-button size="small" type="primary" plain :loading="ownershipRepairKey === `${row.symbol}:${row.side}:recheck`" @click="repairOwnership(row, 'recheck')">{{ $t('trading.position_ownership_recheck') }}</van-button></template></div></article></div><van-empty v-else :description="$t('trading.no_positions')" />
     </van-popup>
   </div>
 </template>
 
 <script>
 import AppPagination from '@/components/AppPagination.vue'
+import RunShare from '@/components/run-tools/RunShare.vue'
+import { isPaperRun, paperAccounts } from '@/components/run-tools/client'
+import InvestmentSettings from '@/components/run-tools/InvestmentSettings.vue'
+import InvestmentHistory from '@/components/run-tools/InvestmentHistory.vue'
 import { showConfirmDialog, showToast } from 'vant'
 import { strategyApi } from '@/api'
 import { strategyStopPending, waitForStrategyCommand } from '@/utils/strategyCommandPolling'
@@ -269,11 +293,12 @@ import { translateStrategyRuntimeMessage } from '@/utils/strategyLogs'
 const EXIT_TYPES = ['close_long', 'close_short', 'reduce_long', 'reduce_short', 'sell', 'close', 'liquidation']
 
 export default {
-  components: { AppPagination },
+  components: { AppPagination, RunShare, InvestmentSettings, InvestmentHistory },
   name: 'StrategyDetail',
   data() {
     return {
       strategy: null,
+      paperAccountIds: [],
       positions: [],
       trades: [],
       tradeStats: null,
@@ -319,6 +344,10 @@ export default {
       return this.$t('trading.grid_orders_sync_failed')
     },
     strategyId() { return Number(this.$route.params.id) },
+    externalCloseRow() {
+      const rows = this.ownershipRows.filter(this.canFixPosition)
+      return rows.length === 1 ? rows[0] : null
+    },
     reviewOpen() { return this.$route.name === 'StrategyReview' },
     runtimeHealth() { return this.strategy?.runtime_health && typeof this.strategy.runtime_health === 'object' ? this.strategy.runtime_health : {} },
     isRunning() { return String(this.strategy?.status || '').toLowerCase() === 'running' },
@@ -332,6 +361,8 @@ export default {
     healthText() { return this.$t(`live_detail.${['healthy', 'degraded', 'stale', 'offline', 'inactive'].includes(this.healthState) ? this.healthState : 'unknown'}`) },
     healthTone() { return `health-${this.healthState}` },
     runtimeErrorText() {
+      if (this.runtimeHealth.trade_block) return this.$t(this.runtimeHealth.trade_block)
+      if (this.runtimeHealth.delayed_orders) return this.$t('runTools.delayedNotice')
       const message = this.strategy?.error_message || this.runtimeHealth.last_error || ''
       return message ? translateStrategyRuntimeMessage(message, (key, params) => this.$t(key, params), this.runtimeHealth.exchange_error) : ''
     },
@@ -341,7 +372,10 @@ export default {
     pendingLabel() { return this.$t(this.isLiveStrategy ? 'live_detail.pendingOrders' : 'live_detail.pendingSignals') },
     lastActivity() { return this.runtimeHealth.last_heartbeat_at || this.strategy?.trading_config?.last_execution_time || this.strategy?.trading_config?.last_signal_time || this.strategy?.updated_at || this.strategy?.created_at },
     executionMode() { return this.strategy?.execution_mode === 'live' ? 'live' : 'signal' },
-    executionModeText() { return this.$t(`indicator_bot.execution_mode_${this.executionMode}`) },
+    executionModeText() {
+      if (isPaperRun(this.strategy, this.paperAccountIds)) return this.$t('runTools.paper')
+      return this.$t(`indicator_bot.execution_mode_${this.executionMode}`)
+    },
     isLiveStrategy() { return this.executionMode === 'live' },
     strategySymbol() { return String(this.strategy?.symbol || this.strategy?.trading_config?.symbol || '-') },
     exchangeId() { return String(this.strategy?.exchange_config?.exchange_id || this.strategy?.trading_config?.exchange_id || '').toLowerCase() },
@@ -375,8 +409,20 @@ export default {
     equityAreaPoints() { return this.chartCoordinates.length ? `0,126 ${this.equityPolyline} 320,126` : '' },
     curveStartLabel() { return this.shortTime(this.equityPoints[0]?.time) }, curveEndLabel() { return this.shortTime(this.equityPoints[this.equityPoints.length - 1]?.time) },
     isGridStrategy() { const config = this.strategy?.trading_config || {}; const type = String(this.strategy?.resolved_bot_type || this.strategy?.bot_type || config.bot_type || config.executor_type || '').toLowerCase().replace(/-/g, '_'); const params = config.bot_params && typeof config.bot_params === 'object' ? config.bot_params : {}; const keys = Object.keys(params).map(key => key.toLowerCase().replace(/_/g, '')); return type === 'grid' || ['gridcount', 'lowerprice', 'upperprice'].every(key => keys.includes(key)) || String(this.strategy?.template_key || config.template_key || '').toLowerCase().includes('robot_v2_grid') || String(this.runtimeHealth.trigger_mode || '').toLowerCase() === 'exchange_resting_orders' },
-    aiDecisionEnabled() { return Boolean(this.strategy?.trading_config?.ai_decision_filter) },
-    hasOpenExposure() { return this.positions.length > 0 || this.pendingCount > 0 }, hasRetainedLivePosition() { return !this.isRunning && this.isLiveStrategy && this.positions.length > 0 }, hasRetainedVirtualPosition() { return !this.isRunning && !this.isLiveStrategy && Math.abs(this.performanceSummary.grossExposure) > 1e-8 }, hasUnmanagedPosition() { return !this.isRunning && this.positions.length > 0 },
+    isAiInvestment() { return Boolean(this.strategy?.trading_config?.ai_investment) },
+    aiDecisionEnabled() {
+      const enabled = this.strategy?.trading_config?.ai_decision_filter
+      return !this.isAiInvestment && /^(true|1|yes|on)$/i.test(String(enabled).trim())
+    },
+    hasOpenExposure() { return this.positions.length > 0 || this.pendingCount > 0 },
+    hasRetainedLivePosition() {
+      if (this.isRunning || !this.isLiveStrategy) return false
+      return this.positions.some(position => !this.ownershipRows.some(row =>
+        this.canFixPosition(row) && Number(row.account_qty) === 0 &&
+        position.symbol === row.symbol && position.side === row.side
+      ))
+    },
+    hasRetainedVirtualPosition() { return !this.isRunning && !this.isLiveStrategy && Math.abs(this.performanceSummary.grossExposure) > 1e-8 }, hasUnmanagedPosition() { return !this.isRunning && this.positions.length > 0 },
     logFilterOptions() { return ['all', 'trade', 'signal', 'warning', 'error'].map(value => ({ value, label: this.$t(`live_detail.log${value.replace(/^./, letter => letter.toUpperCase())}`), count: value === 'all' ? this.logs.length : this.logs.filter(item => this.normalizeLogLevel(item) === value).length })) },
     filteredLogs() { return this.logFilter === 'all' ? this.logs : this.logs.filter(item => this.normalizeLogLevel(item) === this.logFilter) },
     tradePageCount() { return Math.max(1, Math.ceil(this.trades.length / this.pageSize)) },
@@ -415,6 +461,7 @@ export default {
     logFilter() { this.logPage = 1 }
   },
   mounted() {
+    paperAccounts().then(ids => { this.paperAccountIds = ids })
     this.componentActive = true
     document.addEventListener('visibilitychange', this.syncVisibility)
     if (!this.reviewOpen) this.load()
@@ -535,7 +582,7 @@ export default {
         this.detailFailed = [detail, positions, ledger, logs, performance, curve].some(result => result.status === 'rejected')
         this.runtimeCheckFailed = detail.status !== 'fulfilled' || !detail.value.data?.status
         if (detail.status === 'fulfilled') this.strategy = detail.value.data
-        this.positions = positions.status === 'fulfilled' ? positions.value.data || [] : []
+        this.positions = positions.status === 'fulfilled' ? this.managedPositions(positions.value.data) : []
         this.ledgerFailed = ledger.status === 'rejected'
         const ledgerData = ledger.status === 'fulfilled' ? ledger.value.data || {} : {}
         this.trades = ledgerData.items || []
@@ -622,11 +669,19 @@ export default {
     },
     async openOwnershipRepair() { this.showOwnershipRepair = true; await this.loadOwnership() },
     ownershipQty(value) { const amount = this.finite(value); return amount == null ? '-' : amount.toLocaleString(undefined, { maximumFractionDigits: 8 }) }, ownershipHasUnknown(row) { return Math.abs(Number(row?.unknown_qty || 0)) > Math.abs(Number(row?.tolerance || 0)) },
+    managedPositions(rows) {
+      return (rows || []).filter(row => !(this.isLiveStrategy && row.market_type === 'spot' && row.position_state === 'exit_residual'))
+    },
+    canFixPosition(row) {
+      return this.isLiveStrategy && !this.isRunning && !this.isStopping && this.strategyId > 0 && Number(row.reconcile_strategy_id) === this.strategyId
+    },
     async repairOwnership(row, action) {
       const key = `${row.symbol}:${row.side}:${action}`
       if (this.ownershipRepairKey || this.ownershipLoading || this.ownershipFailed) return
       const id = this.strategyId
-      if (action !== 'recheck') {
+      const external = action === 'reconcile_external_close'
+      if (external && (!this.canFixPosition(row) || this.loading || this.actionLoading)) return
+      if (!external && action !== 'recheck') {
         const protect = action === 'protect_manual'
         const confirmed = await this.confirmStrategyAction(
           protect ? 'trading.position_ownership_protect_confirm_title' : 'trading.position_ownership_strict_confirm_title',
@@ -636,12 +691,28 @@ export default {
       }
       this.ownershipRepairKey = key
       try {
-        await strategyApi.repairPositionOwnership({ id, symbol: row.symbol, side: row.side, action })
+        const response = await strategyApi.repairPositionOwnership({ id, symbol: row.symbol, side: row.side, action })
         if (!this.componentActive || id !== this.strategyId) return
+        if (external) {
+          const result = response?.data || {}
+          if (!['adjusted', 'reconciled'].includes(result.status)) {
+            const reason = ['balance', 'orders'].includes(result.reason) ? result.reason : 'retry'
+            showToast(this.$t(`trading.position_fix_${reason}`))
+            return
+          }
+          this.showOwnershipRepair = false
+          showToast({ message: this.$t(result.status === 'adjusted' ? 'trading.position_fix_adjusted' : 'trading.position_fix_fixed'), type: 'success' })
+          await this.load()
+          return
+        }
         showToast({ message: this.$t('trading.position_ownership_repair_success'), type: 'success' })
         const [positions] = await Promise.all([strategyApi.getPositions(id), this.loadOwnership(false)])
-        this.positions = positions?.data || []
+        this.positions = this.managedPositions(positions?.data)
       } catch {
+        if (external) {
+          if (this.componentActive && id === this.strategyId) showToast(this.$t('trading.position_fix_retry'))
+          return
+        }
         showToast({ message: this.$t('trading.position_ownership_repair_failed'), type: 'fail' })
       } finally {
         this.ownershipRepairKey = ''

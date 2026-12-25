@@ -5,6 +5,12 @@ import { t } from '@/locales'
 
 const routes = [
   {
+    path: '/run/share/:token',
+    name: 'PublicRun',
+    component: () => import('@/components/run-tools/PublicRun.vue'),
+    meta: { titleKey: 'runTools.public', public: true }
+  },
+  {
     path: '/',
     redirect: assetStart
   },

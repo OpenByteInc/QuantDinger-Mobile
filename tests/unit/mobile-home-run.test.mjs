@@ -191,6 +191,7 @@ test('delayed marketplace availability cannot move or override the selected stra
     useRoute: () => ({ query: {} }),
     useRouter: () => ({ replace () {} }),
     marketApi: { marketplaceEnabled: () => available },
+    paperAccounts: async () => [],
     strategyApi: { getList: async () => ({ data: [] }), getUnreadNotificationCount: async () => ({ data: 0 }) },
     localStorage: { getItem: () => null },
     window: { setInterval: () => 1 },

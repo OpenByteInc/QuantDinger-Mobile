@@ -58,3 +58,40 @@ test('repeated refresh cannot overwrite an in-flight snapshot', async () => {
   assert.equal(state.ownership.items[0].account_qty, 50)
   assert.equal(state.ownershipLoading, false)
 })
+
+const repairMethods = source.slice(source.indexOf('    managedPositions('), source.indexOf('    finite(value)'))
+const buildRepair = new Function('strategyApi', 'showToast', `return ({${repairMethods}})`)
+
+test('ignore only confirmed live spot dust and keep fractional shares, contracts and virtual positions', () => {
+  const state = { ...buildRepair(), isLiveStrategy: true }
+  const rows = [
+    { market_type: 'spot', position_state: 'exit_residual', size: 0.00037 },
+    { market_type: 'spot', position_state: 'open', size: 0.00037 },
+    { market_type: 'USStock', size: 0.01 }, { market_type: 'HKStock', size: 1 },
+    { market_type: 'swap', size: 0.00037 }
+  ]
+  assert.deepEqual(state.managedPositions(rows), rows.slice(1))
+  state.isLiveStrategy = false
+  assert.deepEqual(state.managedPositions(rows), rows)
+})
+
+test('one click fixes an external exit, refreshes and ignores double taps', async () => {
+  const calls = []
+  const notifications = []
+  const api = { async repairPositionOwnership(payload) { calls.push(payload); return { data: { status: 'reconciled' } } } }
+  const state = {
+    ...buildRepair(api, message => notifications.push(message)), componentActive: true,
+    strategyId: 7, isLiveStrategy: true, showOwnershipRepair: true, $t: key => key,
+    load: async () => notifications.push('refresh')
+  }
+  const row = { symbol: 'PYTH/USDT', side: 'long', strategy_qty: 69.56037, reconcile_strategy_id: 7 }
+  const repair = () => state.repairOwnership(row, 'reconcile_external_close')
+  state.isRunning = true
+  await repair()
+  assert.equal(calls.length, 0)
+  state.isRunning = false
+  await Promise.all([repair(), repair()])
+  assert.deepEqual(calls, [{ id: 7, symbol: row.symbol, side: 'long', action: 'reconcile_external_close' }])
+  assert.equal(state.showOwnershipRepair, false)
+  assert.deepEqual(notifications, [{ message: 'trading.position_fix_fixed', type: 'success' }, 'refresh'])
+})

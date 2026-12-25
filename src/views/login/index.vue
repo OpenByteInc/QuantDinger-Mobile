@@ -687,6 +687,7 @@ export default {
       deep: true,
       handler() {
         const q = this.$route.query || {}
+        this.applyReferral(q)
         if (q.oauth_token || q.oauth_error) {
           this.$nextTick(() => this.handleOAuthCallback())
         }
@@ -695,6 +696,7 @@ export default {
   },
 
   async mounted() {
+    this.applyReferral(this.$route.query || {})
     await this.handleOAuthCallback()
     await this.initSecurity()
   },
@@ -708,6 +710,13 @@ export default {
   },
 
   methods: {
+    applyReferral(query) {
+      if (query.oauth_token || query.oauth_error) return
+      const ref = query.ref || query.referral_code
+      if (typeof ref !== 'string' || !/^(?:\d{1,20}|rs_[a-f0-9]{32})$/.test(ref)) return
+      this.registerForm.referralCode = ref
+      this.switchMode('register')
+    },
     authMessage(error, fallbackKey) {
       return error?.localizedMessage || authErrorMessage(error, this.$t, { fallbackKey })
     },

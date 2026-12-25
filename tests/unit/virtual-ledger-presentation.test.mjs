@@ -28,7 +28,7 @@ test('the stale price error is readable in each mobile locale', () => {
 
 const source = readFileSync(new URL('../../src/views/trading/StrategyDetail.vue', import.meta.url), 'utf8')
 const script = source.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '').replace('export default', 'globalThis.component =')
-const context = vm.createContext({ AppPagination: {}, StrategyReviewAssistant: {}, strategyStopPending })
+const context = vm.createContext({ AppPagination: {}, RunShare: {}, InvestmentSettings: {}, InvestmentHistory: {}, StrategyReviewAssistant: {}, strategyStopPending })
 vm.runInContext(script, context)
 const options = context.component
 function instance() {

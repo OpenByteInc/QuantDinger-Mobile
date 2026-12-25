@@ -147,6 +147,7 @@
 
 <script setup>
 import AssetLogo from '@/components/AssetLogo.vue'
+import { isPaperRun, paperAccounts } from '@/components/run-tools/client'
 import StrategyHub from './StrategyHub.vue'
 import RunSummary from './RunSummary.vue'
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
@@ -261,9 +262,12 @@ const emptyDescription = computed(() => {
 })
 
 let activation = 0
+const paperAccountIds = ref([])
 onActivated(async () => {
   amountsHidden.value = localStorage.getItem('qd.asset.hidden') === '1'
   const request = ++activation
+  paperAccountIds.value = []
+  paperAccounts().then(ids => { if (request === activation) paperAccountIds.value = ids })
   const revision = sectionRevision
   const enabled = marketApi.marketplaceEnabled().catch(() => false)
   if (route.query.section !== 'discover') void loadData()
@@ -323,6 +327,7 @@ function executionModeOf(item) {
 }
 
 function executionModeLabel(item) {
+  if (isPaperRun(item, paperAccountIds.value)) return t('runTools.paper')
   return t(executionModeOf(item) === 'live' ? 'audit.liveMode' : 'audit.signalMode')
 }
 

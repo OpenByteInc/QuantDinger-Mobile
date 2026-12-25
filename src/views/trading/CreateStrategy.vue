@@ -2,6 +2,12 @@
   <div class="page running-create-page">
     <van-nav-bar fixed placeholder safe-area-inset-top :title="pageTitle" left-arrow @click-left="$router.back()" />
 
+    <van-tabs v-if="!isEditMode" v-model:active="runType">
+      <van-tab name="classic" :title="$t('runTools.classic')" />
+      <van-tab name="ai" :title="$t('runTools.ai')" />
+    </van-tabs>
+    <InvestmentForm v-if="!isEditMode && runType === 'ai'" @saved="$router.replace('/trading')" />
+    <template v-else>
     <section v-if="!isEditMode" :class="['source-card', 'source-selector', { empty: !sourceId }]">
       <template v-if="sourceId">
         <div :class="['source-icon', isPortfolioSource(source) ? 'portfolio' : 'script']"><van-icon :name="isPortfolioSource(source) ? 'cluster-o' : 'description'" /></div>
@@ -463,10 +469,12 @@
       :selected-symbol="runtimeDraft.symbol || ''"
       @pick="selectRuntimeSymbol"
     />
+    </template>
   </div>
 </template>
 
 <script>
+import InvestmentForm from '@/components/run-tools/InvestmentForm.vue'
 import { defineComponent } from 'vue'
 import { contractChanged } from '@/utils/strategyDisplay'
 import SymbolPicker from '@/components/SymbolPicker.vue'
@@ -541,11 +549,12 @@ const directionModePositionSide = (value) => {
 
 export default defineComponent({
   name: 'CreateStrategy',
-  components: { SymbolPicker },
+  components: { SymbolPicker, InvestmentForm },
   data() {
     return {
       loading: false,
       submitting: false,
+      runType: 'classic',
       editId: null,
       sourceId: null,
       source: null,
@@ -1124,7 +1133,7 @@ export default defineComponent({
       this.form.equityTakeProfitPct = equityTakeProfitPct > 0 ? equityTakeProfitPct : 0.5
       this.form.directionMode = normalizeDirectionMode(config.direction_mode || config.position_side)
       this.form.disclaimer = deployment.execution_mode === 'live'
-      this.form.aiDecisionFilter = Boolean(config.ai_decision_filter)
+      this.form.aiDecisionFilter = /^(true|1|yes|on)$/i.test(String(config.ai_decision_filter).trim())
       const channels = deployment.notification_config?.channels
       if (Array.isArray(channels)) this.applyNotificationChannelDefaults(channels)
       if (this.sourceId) await this.loadSource(this.sourceId)

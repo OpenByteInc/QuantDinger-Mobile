@@ -10,7 +10,7 @@ function setupState (t) {
   const script = source.match(/<script>([\s\S]*?)<\/script>/)[1]
     .replace(/^import[\s\S]*?from ['"][^'"]+['"]\s*$/gm, '')
     .replace('export default', 'component =')
-  const scope = { defineComponent, SymbolPicker: {}, useCredentialsStore: () => ({ items: [] }) }
+  const scope = { defineComponent, InvestmentForm: {}, SymbolPicker: {}, useCredentialsStore: () => ({ items: [] }) }
   runInNewContext(script, scope)
   const options = scope.component
   const renderer = createRenderer({

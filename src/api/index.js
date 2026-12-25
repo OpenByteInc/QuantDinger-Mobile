@@ -185,6 +185,7 @@ http.interceptors.response.use(
       : localizedApiMessage(apiErrorMessage(res))
     if (!response.config?.suppressErrorToast) showToast({ message, type: 'fail' })
     const error = new Error(message)
+    error.orderHint = res?.error_hint
     error.localizedMessage = message
     error.backendMessage = res?.msg || res?.message || ''
     error.ai_usage = res?.ai_usage || res?.data?.ai_usage
@@ -318,7 +319,7 @@ export const quickTradeApi = {
       data: unwrapItems(res.data, 'positions')
     }
   },
-  placeOrder: (payload) => submitOrderOnce('/api/quick-trade/place-order', payload, (data, headers) => http.post('/api/quick-trade/place-order', data, { headers })),
+  placeOrder: (payload) => submitOrderOnce('/api/quick-trade/place-order', payload, (data, headers) => http.post('/api/quick-trade/place-order', data, { headers, suppressErrorToast: true })),
   closePosition: (payload) => http.post('/api/quick-trade/close-position', payload),
   cancelOrder: (tradeId) => http.post('/api/quick-trade/cancel-order', { trade_id: tradeId }),
   getHistory: async (params = {}) => {
@@ -426,7 +427,9 @@ export const strategyApi = {
       data: res.data || { items: [], orders: [], summary: {} }
     }
   },
-  repairPositionOwnership: (payload) => http.post('/api/strategies/position-ownership/repair', payload),
+  repairPositionOwnership: (payload) => http.post('/api/strategies/position-ownership/repair', payload, {
+    suppressErrorToast: true
+  }),
   getEquityCurve: async (id) => {
     const res = await http.get('/api/strategies/equityCurve', {
       params: { id }
@@ -1027,7 +1030,10 @@ export const brokerApi = {
   instrumentRules: (credentialId, symbol, broker = 'forthright') => brokerRequest(broker, 'get', 'instrument-rules', { credential_id: credentialId, symbol }),
   closePosition: (credentialId, payload) => brokerRequest('forthright', 'post', 'close-position', { credential_id: credentialId, ...payload }),
   authorization: credentialId => brokerRequest('forthright', 'get', 'authorization', { credential_id: credentialId }),
-  unlock: (credentialId, smsCode = '', tradePassword = '') => brokerRequest('forthright', 'post', 'unlock', { credential_id: credentialId, smsCode, ...(tradePassword && !smsCode ? { tradePassword } : {}) }, { suppressErrorToast: true }),
+  unlock: (credentialId, smsCode = '', tradePassword = '') => brokerRequest('forthright', 'post', 'unlock', {
+    credential_id: credentialId, smsCode,
+    ...(tradePassword && !smsCode ? { tradePassword, saveTradePassword: true } : {})
+  }, { suppressErrorToast: true }),
   contracts: (credentialId, instrumentCode = '') => brokerRequest('forthright', 'get', 'contracts', { credential_id: credentialId, instrument_code: instrumentCode }),
   accounts: (id) => brokerRequest(id, 'get', 'accounts'),
   status: (id, credentialId) => brokerRequest(id, 'get', 'status', { credential_id: credentialId }),
