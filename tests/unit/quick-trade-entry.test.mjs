@@ -51,6 +51,8 @@ test('spot sells remain available and a stale account cannot block a new pair', 
   assert.equal(panel.computed.entryHint.call(state), '')
   state.marketType = 'swap'
   assert.ok(panel.computed.entryHint.call(state))
+  state.activeOrderSide = 'buy'
+  assert.ok(panel.computed.entryHint.call(state))
   state.accountDataCurrent = false
   state.balance = panel.computed.balance.call(state)
   assert.equal(panel.computed.entryHint.call(state), '')

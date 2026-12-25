@@ -221,6 +221,10 @@ import { startAccountUpdates } from '@/utils/accountUpdates'
 
 const SUPPORTED_EXCHANGES = new Set(['binance', 'okx', 'bitget', 'bybit', 'gate', 'htx'])
 
+function isEntryOrder(marketType, side) {
+  return marketType === 'swap' || side === 'buy'
+}
+
 export default {
   name: 'ChartTradePanel',
   components: { AccountSyncStatus, AppPagination, ExchangeLogo, StockTradePanel, ForthrightFuturesPanel, TradeOptionPicker },
@@ -320,8 +324,9 @@ export default {
     accountDataCurrent() { return this.contextKey===JSON.stringify([this.selectedCredentialId,this.marketType,this.normalizedSymbol,this.product?.instrument_id||'',this.product?.product_type||'',this.product?.api_family||'']) },
     balance() { return this.accountDataCurrent ? this.quickTradeStore.balance : null },
     entryHint() {
-      const key=this.balance?.entry_error_hint
-      return key && (this.marketType==='swap'||this.activeOrderSide==='buy') ? this.$t(key) : ''
+      if (!isEntryOrder(this.marketType, this.activeOrderSide)) return ''
+      const key = this.balance?.entry_error_hint
+      return key ? this.$t(key) : ''
     },
     positions() { return this.accountDataCurrent ? this.quickTradeStore.positions : [] },
     history() { return this.accountDataCurrent ? this.quickTradeStore.history : [] },
