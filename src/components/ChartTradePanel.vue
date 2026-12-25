@@ -11,7 +11,7 @@
       </header>
       <AccountSyncStatus v-if="selectedCredentialId && initialized" :updated-at="positionSyncedAt" :loading="refreshing" :failed="Boolean(dataError)" />
       <div class="inline-ticket">
-        <p v-if="orderError || dataError" class="data-error" role="alert">{{ orderError || dataError }}</p>
+        <p v-if="orderError || dataError || entryHint" ref="orderNotice" class="data-error" role="alert">{{ orderError || dataError || entryHint }}</p>
         <div class="ticket-mode">
           <div class="product-tabs">
             <button :class="{active:marketType==='spot'}" :aria-pressed="marketType==='spot'" :disabled="selectedCredential?.market_scope==='swap' || submitting" @click="setMarketType('spot')">{{ $t('chart_trade.spot') }}</button>
@@ -207,6 +207,7 @@ import StockTradePanel from '@/components/StockTradePanel.vue'
 import ForthrightFuturesPanel from '@/components/ForthrightFuturesPanel.vue'
 import TradeOptionPicker from '@/components/TradeOptionPicker.vue'
 import {chartAccount,buildOrder,validateOrder,tradeProductFields,isCryptoProduct,OPEN_ORDER_STATUSES} from '@/utils/tradeOrder'
+import { quickOrderMessage } from '@/utils/quickOrderMessage'
 import {balanceIssue,localizedBalanceIssue} from '@/utils/balanceIssue'
 import ExchangeOrderBookWs from '@/utils/exchangeOrderBookWs'
 import {normalizeContractOrderBook,usesNativeContractQuantity} from '@/utils/orderBookUnits'
@@ -318,6 +319,10 @@ export default {
     marketType() { return this.quickTradeStore.marketType },
     accountDataCurrent() { return this.contextKey===JSON.stringify([this.selectedCredentialId,this.marketType,this.normalizedSymbol,this.product?.instrument_id||'',this.product?.product_type||'',this.product?.api_family||'']) },
     balance() { return this.accountDataCurrent ? this.quickTradeStore.balance : null },
+    entryHint() {
+      const key=this.balance?.entry_error_hint
+      return key && (this.marketType==='swap'||this.activeOrderSide==='buy') ? this.$t(key) : ''
+    },
     positions() { return this.accountDataCurrent ? this.quickTradeStore.positions : [] },
     history() { return this.accountDataCurrent ? this.quickTradeStore.history : [] },
     openOrders() { return this.history.filter(row=>OPEN_ORDER_STATUSES.has(String(row.status).toLowerCase())&&!this.isMarketOrderPositionConfirmed(row)) },
@@ -476,6 +481,7 @@ export default {
       return this.activeBalanceAvailable*Math.max(1,Number(this.form.leverage)||1)
     },
     canSubmitSide(side) {
+      if(this.entryHint)return false
       if (!this.isCrypto || !this.initialized || !this.accountDataCurrent) return false
       const requested=this.marketType==='spot'?Number(this.spotInputValue(side)):Number(this.form.amount)
       return Boolean(this.balanceReady&&!this.submitting&&this.selectedCredential&&requested>0&&requested<=this.availableForSide(side)&&(this.form.order_type!=='limit'||Number(this.form.price)>0)&&(this.marketType!=='swap'||(Number(this.form.leverage)>=1&&Number(this.form.leverage)<=125)))
@@ -649,7 +655,7 @@ export default {
       this.connectOrderBookStream()
     },
     async submitOrder(side) {
-      if(this.submitting)return
+      if(this.submitting||this.entryHint)return
       if(!this.isCrypto){showToast(this.$t('account_ui.unsupported'));return}
       this.orderError=''
       let payload
@@ -673,7 +679,12 @@ export default {
           showToast(this.$t('quickTrade.protection.pendingFill'))
         } else showToast({message:this.$t('chart_trade.order_success'),type:'success'})
         this.clearSpotInputs();void this.refreshTradeData({freshPositions:true});this.activeTab='positions'
-      } catch(error) { if(key===this.contextKey&&error!=='cancel'&&error!=='close'&&error?.message)this.orderError=error.localizedMessage||error.message }
+      } catch(error) {
+        if(key===this.contextKey&&error!=='cancel'&&error!=='close'&&error?.message){
+          this.orderError=quickOrderMessage(error,this.$t.bind(this))
+          this.$nextTick(()=>this.$refs.orderNotice?.scrollIntoView?.({block:'nearest'}))
+        }
+      }
       finally {this.submitting=false}
     },
     prepareClose(position,orderType='market') {
@@ -819,6 +830,7 @@ export default {
     },
     statusText(value) {
       const status = String(value || 'submitted').toLowerCase()
+      if (status === 'expired') return this.$t('quickTrade.status.expired')
       const known = ['filled', 'submitted', 'failed', 'canceled'].includes(status) ? status : null
       if(!known)return status
       return this.$t(`chart_trade.status_${known}`)

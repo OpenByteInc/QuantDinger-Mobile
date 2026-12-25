@@ -99,6 +99,24 @@ test('a password challenge blocks trading until a separate SMS verification succ
   assert.equal(state.code.value, '')
 })
 
+test('mobile sends a replacement only with a new password and never with a code', async () => {
+  const api = fs.readFileSync(new URL('../../src/api/index.js', import.meta.url), 'utf8')
+  const body = api.match(/unlock: (\(credentialId,[\s\S]*?\{ suppressErrorToast: true \}\)),/)[1]
+  const unlock = vm.runInNewContext(body, { brokerRequest: (...args) => args[3] })
+  assert.equal(unlock(18, '', 'updated').saveTradePassword, true)
+  assert.equal(unlock(18, '1234', 'updated').saveTradePassword, undefined)
+  assert.equal(unlock(18).saveTradePassword, undefined)
+  const calls = []
+  const state = setup({ unlock: async (...args) => {
+    calls.push(args)
+    return { data: { authorization: { state: 'verified' } } }
+  } })
+  state.password.value = 'new-test-value'
+  await state.unlock('')
+  await state.unlock('')
+  assert.deepEqual(calls, [[18, '', 'new-test-value'], [18, '', '']])
+})
+
 test('mobile restores historical verification and polls the new SMS requirement without unlocking', async () => {
   let latest = 'verified'
   const state = setup({ authorization: async id => {

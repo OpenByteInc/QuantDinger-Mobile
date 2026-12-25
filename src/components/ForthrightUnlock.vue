@@ -21,10 +21,11 @@
         <p v-else>{{ t(phase === 'verify' ? 'brokerAccounts.forthright.secondAuthRequired' : 'brokerAccounts.forthright.unlockHelp') }}</p>
       </div>
       <template v-if="!inline || phase !== 'verify' || retryOpen">
-        <label v-if="phase !== 'unlocked'" class="unlock-label">
+        <label v-if="!inline || phase !== 'unlocked'" class="unlock-label">
           {{ t('brokerAccounts.forthright.oncePassword') }}
           <input v-model="password" type="password" autocomplete="off" class="unlock-password"
             :disabled="busy" maxlength="256" @keydown.enter.prevent="unlock('')" />
+          <span v-if="password">{{ t('brokerAccounts.forthright.saveTradePassword') }}</span>
         </label>
         <van-button size="small" plain :loading="busy" @click="unlock('')">{{ t(phase === 'unlocked' ? 'brokerAccounts.forthright.reverify' : 'brokerAccounts.forthright.unlock') }}</van-button>
       </template>
@@ -98,12 +99,11 @@ async function restore() {
     const nextPhase = data.state === 'verified' ? 'unlocked' : data.state === 'needs_sms' ? 'verify' : 'idle'
     if (phase.value !== nextPhase) {
       retryOpen.value = false
-      if (props.inline) password.value = ''
+      password.value = ''
       code.value = ''; message.value = ''
       if (nextPhase === 'verify') expanded.value = true
     }
     phase.value = nextPhase
-    if (nextPhase === 'unlocked') password.value = ''
     setBlocked(nextPhase === 'verify' || (nextPhase === 'idle' && Boolean(data.checked_at)))
   } catch (error) {
     if (alive && props.credentialId === selectedId && currentRequest === requestId) message.value = t('brokerAccounts.accountLoadFailed')
@@ -141,6 +141,7 @@ async function unlock(smsCode) {
 }
 </script>
 <style scoped>
+.unlock-label span { display: block; margin-bottom: 10px; }
 .forthright-unlock .unlock-label { display: block; color: var(--text-2); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .unlock-password { display: block; margin-top: 5px; box-sizing: border-box; min-width: 0; width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: var(--bg); font-size: 16px; margin-bottom: 10px; }
 .forthright-unlock { margin: 14px 0; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-elevated); }
