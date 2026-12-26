@@ -154,6 +154,7 @@ import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { runtimeNotice } from '@/utils/runtimeNotice'
 import { marketApi, strategyApi } from '@/api'
 import { useNotificationStore, useStrategyStore } from '@/stores'
 
@@ -357,6 +358,8 @@ function statusTone(item) {
 }
 
 function statusLabel(item) {
+  const notice = runtimeNotice(item)
+  if (notice.label) return t(notice.label)
   if (needsAttention(item)) {
     const state = healthState(item)
     return t(`v2.live.health_${['degraded', 'stale', 'offline'].includes(state) ? state : 'attention'}`)

@@ -242,7 +242,7 @@
                   <component :is="item.details ? 'summary' : 'div'">
                     <span class="log-meta">
                       <span :class="['log-level', `level-${item.level}`]">{{ item.label }}</span>
-                      <time>{{ item.time }}</time>
+                      <time>{{ item.time }}<small v-if="item.repeats > 1"> ×{{ item.repeats }}</small></time>
                       <span v-if="item.details" class="log-toggle">{{ $t('live_detail.technicalDetails') }} <van-icon name="arrow-down" /></span>
                     </span>
                     <span class="log-text">{{ item.summary }}</span>
@@ -285,6 +285,7 @@ import InvestmentSettings from '@/components/run-tools/InvestmentSettings.vue'
 import InvestmentHistory from '@/components/run-tools/InvestmentHistory.vue'
 import { showConfirmDialog, showToast } from 'vant'
 import { strategyApi } from '@/api'
+import { runtimeNotice } from '@/utils/runtimeNotice'
 import { strategyStopPending, waitForStrategyCommand } from '@/utils/strategyCommandPolling'
 import { strategyStopFeedback } from '@/utils/strategyStopFeedback'
 import { strategyExecutions } from '@/utils/strategyTrades'
@@ -354,12 +355,20 @@ export default {
       return strategyStopPending(this.strategy) ||
         Array.from(this.stopCommandTrackers).some(key => key.startsWith(`${this.strategyId}:`))
     },
-    statusText() { const key = `trading.${this.isStopping ? 'stopping' : this.strategy?.status || 'stopped'}`; const value = this.$t(key); return value === key ? String(this.strategy?.status || '-') : value },
+    statusText() {
+      const notice = runtimeNotice(this.strategy)
+      if (!this.isStopping && notice.label) return this.$t(notice.label)
+      const key = 'trading.' + (this.isStopping ? 'stopping' : this.strategy?.status || 'stopped')
+      const value = this.$t(key)
+      return value === key ? String(this.strategy?.status || '-') : value
+    },
     statusTone() { return this.needsAttention ? 'attention' : this.isRunning ? 'running' : 'stopped' },
     healthState() { if (this.runtimeHealth.position_drift_blocked || Number(this.runtimeHealth.position_drift_count || 0) > 0) return 'degraded'; return String(this.runtimeHealth.health || (this.isRunning ? 'unknown' : 'inactive')).toLowerCase() },
     healthText() { return this.$t(`live_detail.${['healthy', 'degraded', 'stale', 'offline', 'inactive'].includes(this.healthState) ? this.healthState : 'unknown'}`) },
     healthTone() { return `health-${this.healthState}` },
     runtimeErrorText() {
+      const notice = runtimeNotice(this.strategy)
+      if (!this.isStopping && notice.message) return this.$t(notice.message)
       if (this.runtimeHealth.trade_block) return this.$t(this.runtimeHealth.trade_block)
       if (this.runtimeHealth.delayed_orders) return this.$t('runTools.delayedNotice')
       const message = this.strategy?.error_message || this.runtimeHealth.last_error || ''
@@ -438,7 +447,7 @@ export default {
         const raw = this.rawLogText(item)
         const summary = this.logSummary(item)
         return {
-          id: item?.id, time: this.time(item?.created_at || item?.timestamp),
+          id: item?.id, repeats: item?.repeat_count, time: this.time(item?.last_seen_at || item?.created_at || item?.timestamp),
           level: this.normalizeLogLevel(item), label: this.logLevelText(item),
           summary, details: summary !== raw ? raw : ''
         }
