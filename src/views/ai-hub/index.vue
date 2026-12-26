@@ -20,11 +20,11 @@
         </div>
       </div>
       <div v-if="messages.length" class="chat-panel">
-        <div ref="messageList" class="message-list">
+        <div ref="messageList" class="message-list" @click="handleReadingClick">
           <div
             v-for="msg in messages"
             :key="msg.localId || msg.id"
-            :class="['message-row', msg.role]"
+            :class="['message-row', msg.role, { 'report-row': msg.report || msg.reportLoading || msg.reportError }]"
           >
             <div class="message-avatar"><img v-if="msg.role === 'assistant'" src="@/assets/brand-mark.png" :alt="$t('common.app_name')" /><img v-else-if="userAvatar" :src="userAvatar" :alt="userName" @error="$event.target.style.display = 'none'" /><van-icon v-else name="user-o" /></div>
             <div class="bubble-wrap">
@@ -149,7 +149,7 @@
               <div v-if="replyIssue(msg)" class="reply-issue" role="status">
                 <span v-if="msg.request_status || msg.intent === 'interrupted'">{{ $t('ai_parity.' + replyIssue(msg)) }}</span>
                 <button v-if="replyIssue(msg) === 'creditLimit'" type="button" @click="$router.push({ name: 'ProfileCredits' })">{{ $t('ai_parity.checkBalance') }}</button>
-                <button v-if="editableQuestion(msg)" type="button" @click="composer = editableQuestion(msg)">{{ $t('ai_parity.editAgain') }}</button>
+                <button v-if="editableQuestion(msg)" type="button" @click="composer = editableQuestion(msg); expandComposer()">{{ $t('ai_parity.editAgain') }}</button>
               </div>
               <div class="message-footer">
                 <div v-if="canRateReply(msg)" class="answer-rating" role="group" :aria-label="$t('ai_parity.answerRating')">
@@ -198,7 +198,7 @@
         </div>
       </div>
 
-      <div class="composer-wrap">
+      <div class="composer-wrap" :class="{ reading: readingMode, referencing: draftReferencedReportId }">
       <EquityEvidence
         v-if="dailyEquity(context)"
         :market="context.market"
@@ -208,34 +208,47 @@
         @reset="equityVersion = null"
       />
       <div class="ask-card" :class="{ compact: !messages.length && context.symbol && !composer && !attachments.length && !documents.length && !draftReferencedReportId }">
-        <button type="button" class="context-chip" :aria-label="text.selectSymbol" @click="showSymbolPicker = true">
-          <van-icon name="chart-trending-o" />
-          <strong>{{ context.symbol || $t('assetHome.reviewScope') }}</strong>
-          <span>{{ context.timeframe }}</span>
-          <van-icon name="arrow-down" />
-        </button>
-        <div v-if="draftReferencedReportId" class="report-reference-chip">
-          <van-icon name="link-o" />
-          <span>{{ text.reportReferenceReady }}</span>
-          <button type="button" :aria-label="text.cancelReportReference" @click="draftReferencedReportId = null">
-            <van-icon name="cross" />
+        <div v-if="!readingMode" :class="{ 'composer-top-row': messages.length }">
+          <button type="button" class="context-chip" :aria-label="text.selectSymbol" @click="showSymbolPicker = true">
+            <van-icon name="chart-trending-o" />
+            <strong>{{ context.symbol || $t('assetHome.reviewScope') }}</strong>
+            <span>{{ context.timeframe }}</span>
+            <van-icon name="arrow-down" />
           </button>
+          <div v-if="draftReferencedReportId" class="report-reference-chip" :title="text.reportReferenceReady">
+            <van-icon name="link-o" />
+            <span>{{ text.reportLinked }}</span>
+            <button type="button" :aria-label="text.cancelReportReference" @click="clearReportReference">
+              <van-icon name="cross" />
+            </button>
+          </div>
         </div>
+        <button
+          v-if="messages.length"
+          type="button"
+          class="composer-toggle"
+          :aria-expanded="!readingMode"
+          :aria-label="readingMode ? text.expandComposer : text.collapseComposer"
+          @click="readingMode ? expandComposer() : collapseComposer()"
+        >
+          <van-icon :name="readingMode ? 'arrow-up' : 'arrow-down'" />
+        </button>
 
+        <span v-if="readingMode" class="composer-mark" aria-hidden="true">
+          <van-icon :name="draftReferencedReportId || attachments.length || documents.length ? 'link-o' : 'edit'" />
+        </span>
         <textarea
           ref="composerInput"
           :value="composer"
           :placeholder="$t('research_home.placeholder')"
           :aria-label="$t('research_home.placeholder')"
-          rows="2"
+          :rows="readingMode ? 1 : 2"
           inputmode="text"
           enterkeyhint="send"
           autocapitalize="none"
           autocorrect="off"
           spellcheck="false"
-          @focus="composerFocused = true"
-          @click="composerFocused = true"
-          @blur="composerFocused = false"
+          @focus="composerExpanded = true"
           @compositionstart="handleComposerCompositionStart"
           @compositionend="handleComposerCompositionEnd"
           @input="handleComposerInput"
@@ -487,7 +500,7 @@ export default {
         timeframe: '1H'
       },
       composer: '',
-      composerFocused: false,
+      composerExpanded: false,
       messages: [],
       attachments: [],
       documents: [],
@@ -518,6 +531,7 @@ export default {
     text() { return this.$tm('ai_chat') },
     userAvatar() { return useUserStore().userInfo?.avatar || '' },
     userName() { return useUserStore().userInfo?.nickname || useUserStore().userInfo?.username || '' },
+    readingMode() { return this.messages.length > 0 && !this.composerExpanded },
     canSend() {
       return !this.documents.some(item => item.status !== 'ready') && Boolean((this.composer || '').trim() || this.attachments.length || this.documents.length)
     },
@@ -562,7 +576,7 @@ export default {
     this.startQuoteRefresh()
   },
   deactivated() {
-    this.composerFocused = false
+    this.composerExpanded = false
     this.stopQuoteRefresh()
   },
   beforeUnmount() {
@@ -606,6 +620,7 @@ export default {
         this.$nextTick(() => this.$refs.composerInput?.focus())
         return
       }
+      if (query.market || query.symbol) this.checkReportTarget(query.market, query.symbol)
       if (query.market || query.symbol || query.timeframe) this.selectTimeframe(query.market || this.context.market, query.timeframe)
       if (query.market || query.symbol) delete this.context.instrument
       if (query.market) this.context.market = String(query.market)
@@ -679,6 +694,18 @@ export default {
       const key = ['diagnose', 'research', 'technical', 'plan', 'chart', 'news', 'macro', 'radar'].includes(task.key) ? task.key : 'diagnose'
       return this.$t('research_home.prompts.' + key, { target })
     },
+    expandComposer() {
+      this.composerExpanded = true
+      this.$nextTick(() => this.$refs.composerInput?.focus({ preventScroll: true }))
+    },
+    collapseComposer() {
+      this.$refs.composerInput?.blur()
+      this.composerExpanded = false
+    },
+    handleReadingClick(event) {
+      if (!this.composerExpanded || event.target.closest('button, a, summary, input, textarea, select')) return
+      this.collapseComposer()
+    },
     handleComposerCompositionStart() {
       this.isComposerComposing = true
     },
@@ -725,6 +752,7 @@ export default {
         loading: true
       }
       this.messages.push(userMsg, pendingMsg)
+      this.collapseComposer()
       this.composer = ''
       this.attachments = []
       this.$refs.documents?.clear()
@@ -775,7 +803,7 @@ export default {
       } finally {
         this.updatePendingMessage(pendingMsg, { loading: false, reportLoading: false })
         this.sending = false
-        this.scrollToBottom()
+        if (this.nearLatestReply()) this.scrollToBottom()
       }
     },
     replyIssue(msg) {
@@ -847,11 +875,16 @@ export default {
       Object.assign(pendingMsg, nextMsg)
       return nextMsg
     },
+    nearLatestReply() {
+      const list = this.$refs?.messageList
+      return !list || list.scrollHeight - list.scrollTop - list.clientHeight <= 48
+    },
     async revealStreamText(pendingMsg, text) {
       if (!text) return
+      const following = this.nearLatestReply()
       this.updatePendingMessage(pendingMsg, { content: (pendingMsg.content || '') + text, loading: false })
       await this.$nextTick()
-      this.scrollToBottom()
+      if (following) this.scrollToBottom()
     },
     async sendMessageStream(payload, pendingMsg) {
       let hasContent = false
@@ -1105,6 +1138,7 @@ export default {
         this.runProfessionalAnalysis()
       } else {
         this.composer = action.payload?.prompt || action.label || ''
+        this.expandComposer()
       }
     },
     researchTimeframe(market, timeframe) {
@@ -1233,7 +1267,7 @@ export default {
         reportTarget: target
       }
       this.messages.push(userMsg, assistantMsg)
-      this.composer = ''
+      this.collapseComposer()
       this.sending = true
       this.scrollToBottom()
       try {
@@ -1402,19 +1436,40 @@ export default {
       const value = Number(message?.id)
       return Number.isInteger(value) && value > 0 ? value : null
     },
+    clearReportReference() {
+      if (this.composerTask?.reportPrompt) {
+        if (this.composer === this.composerTask.reportPrompt) this.composer = ''
+        this.composerTask = null
+      }
+      this.draftReferencedReportId = null
+    },
+    checkReportTarget(market, symbol) {
+      if (!this.draftReferencedReportId) return
+      if ((market && market !== this.context.market) || (symbol && symbol !== this.context.symbol)) {
+        this.clearReportReference()
+      }
+    },
     askAboutReport(message) {
       const reportId = this.reportReferenceId(message)
       if (!reportId) return
       const report = professionalReportArtifact(message?.report) || {}
       const instrument = report.instrument || {}
       const target = message?.reportTarget || {}
+      this.clearReportReference()
+      if (this.composerTask?.portfolioReviewScope && this.composer === this.composerTask.prompt) this.composer = ''
+      this.composerTask = null
+      delete this.context.holding
       delete this.context.instrument
       this.context.market = instrument.market || target.market || this.context.market
       this.context.symbol = instrument.canonical_symbol || instrument.symbol || target.symbol || this.context.symbol
       this.context.timeframe = this.researchTimeframe(this.context.market, report.evidence_snapshot?.timeframe || target.timeframe) || this.context.timeframe
       this.draftReferencedReportId = reportId
-      const label = [this.context.market, this.context.symbol].filter(Boolean).join(':')
-      this.composer = this.$t('research_home.prompts.follow_up', { target: label })
+      if (!this.composer.trim()) {
+        const label = [this.context.market, this.context.symbol].filter(Boolean).join(':')
+        this.composer = this.$t('research_home.prompts.follow_up', { target: label })
+        this.composerTask = { reportPrompt: this.composer }
+      }
+      this.expandComposer()
     },
     isImageAttachment(att) {
       return typeof att?.data_url === 'string' && att.data_url.startsWith('data:image/')
@@ -1496,14 +1551,16 @@ export default {
         const context = res.data?.session || session
         const rawMarket = String(context.context_market || session.context_market || '')
         const market = ({CRYPTO:'Crypto',USSTOCK:'USStock',ASTOCK:'AStock',HKSTOCK:'HKStock',FOREX:'Forex',FUTURES:'Futures'})[rawMarket.toUpperCase()] || rawMarket
+        const symbol = context.context_symbol || session.context_symbol || ''
+        if (this.draftReferencedReportId && (market !== this.context.market || symbol !== this.context.symbol)) this.clearReportReference()
         this.context = {
-          market,
-          symbol: context.context_symbol || session.context_symbol || '',
+          market, symbol,
           timeframe: this.researchTimeframe(market, context.context_timeframe || session.context_timeframe)
         }
         this.contextQuote = { price: null, changePercent: null }
         this.refreshContextQuote()
         this.sessionId = session.id
+        this.composerExpanded = false
         this.messages = (res.data?.messages || []).map((msg) => ({
           id: msg.id,
           feedback: msg.feedback || '',
@@ -1556,7 +1613,7 @@ export default {
           this.messages = []
           this.sessionMemory = { summary: {}, recent_requests: [], version: 0 }
           this.contextUsage = null
-          this.draftReferencedReportId = null
+          this.clearReportReference()
         }
         showToast({ message: this.text.deleteSessionSuccess, type: 'success' })
       } catch (err) {
@@ -1566,6 +1623,7 @@ export default {
       }
     },
     onSymbolPicked(item) {
+      this.checkReportTarget(item.market || 'Crypto', item.symbol)
       if (this.composerTask?.portfolioReviewScope) this.composerTask = null
       delete this.context.holding
       this.selectTimeframe(item.market || 'Crypto', item.timeframe)
@@ -1658,7 +1716,13 @@ export default {
     scrollToBottom() {
       this.$nextTick(() => {
         const el = this.$refs.messageList
-        if (el) el.scrollTop = el.scrollHeight
+        if (!el) return
+        const last = el.lastElementChild
+        if (last?.classList.contains('report-row')) {
+          el.scrollTop += last.getBoundingClientRect().top - el.getBoundingClientRect().top
+        } else {
+          el.scrollTop = el.scrollHeight
+        }
       })
     },
     formatTime(val) {
@@ -1748,11 +1812,9 @@ export default {
 
 .composer-top-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 4px;
+  gap: 6px;
+  margin: 0 40px 6px 0;
 }
 
 .context-chip strong {
@@ -1795,28 +1857,30 @@ export default {
 }
 
 .report-reference-chip {
-  min-height: 30px;
+  min-width: 52px;
   display: flex;
   align-items: center;
-  gap: 7px;
-  margin: 2px 0 6px;
-  padding: 5px 9px;
+  gap: 4px;
+  padding-left: 7px;
   border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 9%, transparent);
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 500;
 }
 
 .report-reference-chip span {
   min-width: 0;
-  flex: 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
 
 .report-reference-chip button {
-  width: 24px;
-  height: 24px;
+  flex: none;
+  width: 32px;
+  height: 34px;
   border: 0;
   color: inherit;
   background: transparent;

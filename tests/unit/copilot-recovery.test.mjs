@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 import { resolveProfessionalTask } from '../../src/utils/professionalTask.mjs'
+import { professionalReportArtifact } from '../../src/utils/professionalReport.js'
 
 const { parse, compileScript } = createRequire(import.meta.url)('vue/compiler-sfc')
 const source = readFileSync(new URL('../../src/views/ai-hub/index.vue', import.meta.url), 'utf8')
@@ -15,18 +16,100 @@ const needed = ['marketObservationRows', 'agentUsageAction', 'replyIssue', 'edit
   'sendMessageStream', 'sendMessageReliable', 'replyRating', 'rateReply', 'canRateReply',
   'loadSession', 'loadSessionMemory', 'buildChatContext', 'snapshotFor', 'dailyEquity', 'selectTimeframe',
   'researchTimeframe', 'analysisTarget', 'messageEquity', 'fetchProfessionalAnalysis', 'onSymbolPicked',
-  'professionalAnalysisError', 'retryProfessionalAnalysis']
+  'professionalAnalysisError', 'retryProfessionalAnalysis', 'askAboutReport', 'reportReferenceId',
+  'expandComposer', 'collapseComposer', 'handleReadingClick', 'scrollToBottom', 'nearLatestReply',
+  'clearReportReference', 'checkReportTarget', 'applyRouteContext', 'handleComposerInput']
 const code = methods.filter(node => needed.includes(node.key?.name))
   .map(node => descriptor.script.content.slice(node.start, node.end)).join(',')
 
 function workspace(api) {
   return {
-    ...new Function('aiChatApi', 'showToast', 'aiAnalysisApi', 'professionalReportEnvelope', 'resolveProfessionalTask', 'return ({' + code + '})')(api, () => {}, api, report => report, resolveProfessionalTask),
+    ...new Function('aiChatApi', 'showToast', 'aiAnalysisApi', 'professionalReportEnvelope',
+      'resolveProfessionalTask', 'professionalReportArtifact', 'return ({' + code + '})')(
+      api, () => {}, api, report => report, resolveProfessionalTask, professionalReportArtifact),
     messages: [{ role: 'user', content: 'question' }, { role: 'assistant', localId: 'a', loading: true }],
-    $t: key => key, text: { sending: 'sending' }, $nextTick() {}, scrollToBottom() {},
+    $t: key => key, text: { sending: 'sending' }, $nextTick() {},
     attachments: [], documents: [], composer: ''
   }
 }
+
+test('report follow-ups focus the referenced instrument and keep drafts while reading', () => {
+  const vm = workspace({})
+  let focused = false
+  vm.$nextTick = fn => fn()
+  vm.$refs = { composerInput: { focus() { focused = true }, blur() { focused = false } } }
+  vm.context = { market: 'USStock', symbol: 'GILD', timeframe: '1D' }
+  vm.equityVersion = { ...vm.context, id: 'unrelated' }
+  vm.askAboutReport({ id: 42, report: {
+    schema_version: 'professional_report_v1', instrument: { market: 'HKStock', symbol: '09636.HK' }
+  } })
+  assert.equal(focused, true)
+  assert.equal(vm.composerExpanded, true)
+  assert.equal(vm.buildChatContext().symbol, '09636.HK')
+  assert.equal(vm.buildChatContext().equity_snapshot_id, undefined)
+  vm.composer = 'question'
+  vm.handleReadingClick({ target: { closest: () => null } })
+  assert.equal(focused, false)
+  assert.equal(vm.composerExpanded, false)
+  vm.expandComposer()
+  assert.equal(vm.draftReferencedReportId, 42)
+  assert.equal(vm.composer, 'question')
+})
+
+test('switching research targets unlinks a report, clearing only the generated prompt', () => {
+  const vm = workspace({})
+  vm.context = { market: 'USStock', symbol: 'GILD', timeframe: '1D', holding: { holding_scope: 'paper' } }
+  vm.refreshContextQuote = () => {}
+  const instrument = { market: 'HKStock', symbol: '09636.HK' }
+  const message = { id: 42, report: { schema_version: 'professional_report_v1', instrument } }
+  vm.askAboutReport(message)
+  assert.equal(vm.context.holding, undefined)
+  vm.onSymbolPicked(instrument)
+  assert.equal(vm.draftReferencedReportId, 42)
+  assert.ok(vm.composer)
+  vm.onSymbolPicked({ market: 'USStock', symbol: 'AAPL' })
+  assert.equal(vm.draftReferencedReportId, null)
+  assert.equal(vm.composer, '')
+  vm.composer = 'draft'
+  vm.askAboutReport(message)
+  assert.equal(vm.composer, 'draft')
+  vm.clearReportReference()
+  assert.equal(vm.composer, 'draft')
+  vm.askAboutReport(message)
+  vm.handleComposerInput({ target: { value: 'edited draft' } })
+  vm.$route = { query: { market: 'Crypto', symbol: 'BTC/USDT' } }
+  vm.applyRouteContext()
+  assert.equal(vm.draftReferencedReportId, null)
+  assert.equal(vm.composer, 'edited draft')
+  assert.equal(vm.buildChatContext().symbol, 'BTC/USDT')
+})
+
+test('streaming replies only follow the tail when the reader is near it', async () => {
+  const vm = workspace({})
+  const list = { scrollHeight: 1200, scrollTop: 100, clientHeight: 400 }
+  vm.$refs = { messageList: list }
+  vm.$nextTick = callback => callback?.()
+  const pending = vm.messages[1]
+  await vm.revealStreamText(pending, 'first')
+  assert.equal(list.scrollTop, 100)
+  list.scrollTop = 800
+  await vm.revealStreamText(pending, ' second')
+  assert.equal(list.scrollTop, 1200)
+  assert.equal(pending.content, 'first second')
+})
+
+test('a long report opens at its title while ordinary messages stay at the bottom', () => {
+  const vm = workspace({})
+  vm.$nextTick = fn => fn()
+  const last = { classList: { contains: name => name === 'report-row' }, offsetHeight: 760, getBoundingClientRect: () => ({ top: 186 }) }
+  const list = { lastElementChild: last, scrollTop: 90, scrollHeight: 980, clientHeight: 400, getBoundingClientRect: () => ({ top: 56 }) }
+  vm.$refs = { messageList: list }
+  vm.scrollToBottom()
+  assert.equal(list.scrollTop, 220)
+  last.classList.contains = () => false
+  vm.scrollToBottom()
+  assert.equal(list.scrollTop, list.scrollHeight)
+})
 
 test('opening history drops an unedited portfolio preset and stale position scope', async () => {
   const vm = workspace({

@@ -1,7 +1,12 @@
-.analysis-report-card { white-space: normal; min-width: 0; width: 100%; padding: 14px 0; background: var(--bg-elevated); color: var(--report-ink); overflow-wrap: anywhere; }
-.analysis-report-card .publication { margin-bottom: 16px; }
+.analysis-report-card { white-space: normal; min-width: 0; width: 100%; padding: 14px; background: var(--bg-elevated); color: var(--report-ink); overflow-wrap: anywhere; }
+.analysis-report-card .publication { margin-bottom: 12px; }
+.analysis-report-card .publication :deep(h3) { font-size: clamp(18px, 5.1vw, 21px); line-height: 1.4; }
+.analysis-report-card .publication :deep(.report-summary-prose) { font-size: 15px; line-height: 1.68; }
+.analysis-report-card .publication :deep(.report-summary-periods) { grid-template-columns: 1fr; }
 .analysis-report-card .research-view { margin-bottom: 12px; }
 .analysis-report-card .equity-evidence { border-inline: 0; border-radius: 0; border-color: var(--report-line); }
+.analysis-report-card .research-view + .equity-evidence { border-top: 0; margin-top: -8px; }
+.analysis-report-card .equity-evidence :deep(> summary) { padding-inline: 0; }
 .report-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-bottom: 14px; }
 .report-head > div { display: grid; min-width: 0; gap: 5px; }
 .report-head span { color: var(--text-2); font-size: 11px; }
@@ -18,7 +23,7 @@
 .report-plan span { color: var(--text-2); font-size: 10px; }
 .report-plan strong { display: block; margin-top: 4px; color: var(--text); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .report-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 10px; }
-.report-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--border); border-radius: 3px; color: var(--text); background: transparent; font-size: 12px; font-weight: 500; cursor: pointer; }
+.report-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--border); border-radius: 9px; color: var(--text); background: transparent; font-size: 13px; font-weight: 500; cursor: pointer; }
 .report-actions .report-detail-button { border-color: transparent; color: var(--bg-elevated); background: var(--report-ink); }
 .report-actions button:hover:not(:disabled) { border-color: var(--accent); }
 .report-actions button:active:not(:disabled) { opacity: .85; }

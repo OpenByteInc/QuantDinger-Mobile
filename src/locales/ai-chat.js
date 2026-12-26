@@ -4,6 +4,9 @@ export default {
   'zh-CN': {
     researchBrand,
     title: 'AI 投研',
+    expandComposer: '展开输入区',
+    collapseComposer: '收起输入区',
+    reportLinked: '已引用报告',
     welcomeTitle: '你的专属 AI 自动化交易系统',
     welcomeDesc: '用一句话完成行情诊断、策略参数和交易研究。',
     sessions: '历史',
@@ -134,6 +137,9 @@ export default {
   'zh-TW': {
     researchBrand,
     title: 'AI 投研',
+    expandComposer: '展開輸入區',
+    collapseComposer: '收起輸入區',
+    reportLinked: '已引用報告',
     welcomeTitle: '你的專屬 AI 自動化交易系統',
     welcomeDesc: '用一句話完成行情診斷、策略參數和交易研究。',
     sessions: '歷史',
@@ -257,6 +263,9 @@ export default {
   'en-US': {
     researchBrand,
     title: 'AI Research',
+    expandComposer: 'Expand message editor',
+    collapseComposer: 'Collapse message editor',
+    reportLinked: 'Report',
     welcomeTitle: 'Your personal AI automated trading system',
     welcomeDesc: 'Diagnose markets, shape strategy parameters, and research trades in one sentence.',
     sessions: 'History',
@@ -387,6 +396,9 @@ export default {
   'ja-JP': {
     researchBrand,
     title: 'AIリサーチ',
+    expandComposer: '入力欄を開く',
+    collapseComposer: '入力欄を折りたたむ',
+    reportLinked: 'レポート引用中',
     welcomeTitle: 'あなただけの AI クオンツ OS',
     welcomeDesc: '一文で相場診断、戦略パラメータ、取引リサーチを進められます。',
     sessions: '履歴',
@@ -449,6 +461,9 @@ export default {
   'ko-KR': {
     researchBrand,
     title: 'AI 리서치',
+    expandComposer: '입력창 펼치기',
+    collapseComposer: '입력창 접기',
+    reportLinked: '보고서 인용 중',
     welcomeTitle: '나만의 AI 퀀트 운영체제',
     welcomeDesc: '한 문장으로 시장 진단, 전략 파라미터, 거래 리서치를 진행하세요.',
     sessions: '기록',
