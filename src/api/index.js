@@ -9,6 +9,7 @@ import { getLocale, t } from '@/locales'
 import { apiErrorMessage } from '@/utils/apiError'
 import { authErrorMessage, isAuthFeedbackRequest } from '@/utils/authError'
 import { normalizeStrategyTrade as normalizeTrade } from '@/utils/strategyTrades'
+import { strategyTotalPnl } from '@/utils/strategyDisplay'
 
 const http = axios.create({
   timeout: 30000,
@@ -50,7 +51,7 @@ const normalizeStrategy = (raw = {}) => {
   const performance = raw.performance && typeof raw.performance === 'object'
     ? raw.performance
     : {
-        total_pnl: Number(raw.total_pnl || raw.total_profit || raw.pnl || 0),
+        total_pnl: strategyTotalPnl(raw),
         win_rate: Number(raw.win_rate || 0),
         total_trades: Number(raw.total_trades || 0),
         profit_factor: Number(raw.profit_factor || 0)
@@ -61,7 +62,7 @@ const normalizeStrategy = (raw = {}) => {
     name,
     symbol: raw.symbol || tradingConfig.symbol || '',
     timeframe: raw.timeframe || tradingConfig.timeframe || '',
-    initial_capital: raw.initial_capital ?? tradingConfig.initial_capital ?? 0,
+    initial_capital: raw.initial_capital ?? tradingConfig.initial_capital ?? null,
     execution_mode: raw.execution_mode || tradingConfig.execution_mode || 'signal',
     trading_config: tradingConfig,
     exchange_config: exchangeConfig,
@@ -359,9 +360,10 @@ export const strategyApi = {
   delete: (id) => http.delete(`/api/strategies/${id}`),
   getList: async () => {
     const res = await http.get('/api/strategies')
+    if (!Array.isArray(res.data) || res.data.some(row => row?.id == null)) throw new Error('invalid_strategy_list')
     return {
       ...res,
-      data: ensureArray(res.data).map(normalizeStrategy)
+      data: res.data.map(normalizeStrategy)
     }
   },
   getPortfolioSummary: async () => {

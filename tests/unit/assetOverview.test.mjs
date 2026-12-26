@@ -248,6 +248,16 @@ test('mixed portfolios keep identical symbols and account totals separate', () =
   assert.deepEqual(summaries.map(s => [s.cash, s.pnl]), [[11, 1], [22, null]])
 })
 
+test('a missing simulation valuation leaves live amounts visible and does not reuse them for paper', () => {
+  const [live, paper] = accountSummaries({
+    accounts: [{ rows: [] }, { paper: true, rows: [{ symbol: 'AAPL', market: 'USStock' }] }],
+    cash: 100, pnl: 0, exposure: 20
+  })
+  assert.deepEqual([live.cash, live.pnl, live.exposure], [100, 0, 20])
+  assert.deepEqual([paper.cash, paper.pnl, paper.exposure], [null, null, null])
+  assert.equal(paper.count, 1)
+})
+
 test('simulation breaks performance history when coverage changes', () => {
   const a = { scope: ['a'], total: 50, flows: 0, at: 1 }
   const b = { ...a, scope: ['a', 'b'], total: 200, at: 2 }

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { compile, computed, createSSRApp, nextTick, reactive, ref, watch } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { homePortfolioGroups, recordRunTrends } from '../../src/utils/homePortfolio.js'
+import { homePortfolioGroups } from '../../src/utils/homePortfolio.js'
 import { holdingSections, markets } from '../../src/views/asset-overview/analytics.mjs'
 import { assetLabels } from '../../src/locales/asset-overview.js'
 
@@ -12,7 +12,7 @@ function setup (view, fields, mocks) {
   const source = readFileSync(new URL('../../src/views/' + view + '.vue', import.meta.url), 'utf8')
   const script = source.match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '')
   const env = {
-    computed, ref, watch,
+    computed, ref, watch, isPaperRun: () => false,
     defineOptions () {}, defineExpose () {}, onMounted () {}, onBeforeUnmount () {},
     onActivated () {}, onDeactivated () {},
     useI18n: () => ({ t: key => key, locale: ref('en-US') }),
@@ -145,18 +145,65 @@ test('run defaults to active strategies, separates attention, and resets filters
   assert.deepEqual(ids(), [2])
 })
 
+test('the live summary excludes broker simulations without dropping list rows or counting unverified accounts', async () => {
+  const client = readFileSync(new URL('../../src/components/run-tools/client.js', import.meta.url), 'utf8')
+  const { isPaperRun, paperAccounts } = new Function('http', client.replace(/^import .*$/gm, '').replaceAll('export ', '') +
+    '\nreturn { isPaperRun, paperAccounts }')(async () => { throw new Error('offline') })
+  const rows = [1, 2].map(id => ({ id, status: 'running', market: 'USStock', execution_mode: 'live',
+    exchange_config: { exchange_id: 'alpaca', credential_id: id }, total_pnl: id === 1 ? 1400 : 30 }))
+  const vm = setup('v2/LiveOverview', 'paperAccountIds, summaryStrategies, filteredStrategies, executionModeLabel, executionMode, modeFilters, failed, degraded, checkingAccounts', {
+    useStrategyStore: () => ({ strategies: rows }), useNotificationStore: () => ({}), useRoute: () => ({ query: {} }), isPaperRun
+  })
+  assert.equal(vm.summaryStrategies.value.length, 0)
+  assert.equal(vm.checkingAccounts.value, true)
+  assert.equal(vm.degraded.value, false)
+  vm.paperAccountIds.value = await paperAccounts()
+  assert.equal(vm.degraded.value, true)
+  assert.equal(vm.executionModeLabel(rows[0]), '—')
+  assert.equal(vm.summaryStrategies.value.length, 0)
+  vm.paperAccountIds.value = ['alpaca:1']
+  assert.equal(vm.executionModeLabel(rows[0]), 'runTools.paper')
+  assert.equal(vm.filteredStrategies.value.length, 2)
+  assert.deepEqual(vm.modeFilters.value.map(mode => mode.count), [2, 1, 1, 0])
+  vm.executionMode.value = 'paper'
+  assert.deepEqual(vm.filteredStrategies.value.map(item => item.id), [1])
+  vm.executionMode.value = 'live'
+  assert.deepEqual(vm.filteredStrategies.value.map(item => item.id), [2])
+  assert.equal(homePortfolioGroups(vm.summaryStrategies.value)[0].pnl, 30)
+  vm.failed.value = true
+  assert.equal(vm.summaryStrategies.value.length, 0)
+})
+
+test('running strategies keep desktop API order through heartbeat and alert changes', () => {
+  const store = reactive({ strategies: [31, 23, 12].map(id => ({
+    id, status: 'running', runtime_health: { last_heartbeat_at: 100 - id, needs_attention: id === 23 }
+  })) })
+  const vm = setup('v2/LiveOverview', 'filteredStrategies, statusFilter', {
+    useStrategyStore: () => store,
+    useNotificationStore: () => ({}),
+    useRoute: () => ({ query: {} })
+  })
+  const ids = () => vm.filteredStrategies.value.map(item => item.id)
+  assert.deepEqual(ids(), [31, 23, 12])
+  store.strategies = store.strategies.map(row => ({
+    ...row, runtime_health: { last_heartbeat_at: row.id, needs_attention: row.id !== 31 }
+  }))
+  assert.deepEqual(ids(), [31, 23, 12])
+  vm.statusFilter.value = 'attention'
+  assert.deepEqual(ids(), [23, 12])
+})
+
 test('run summary displays one currency, preserves selection on refresh and falls back when a group disappears', async () => {
   const rows = ['HKD', 'USD', 'USDT'].map((currency, id) => ({
     currency, id, execution_mode: 'live', status: 'running', initial_capital: 1000, total_pnl: [-12, 50, 200][id]
   }))
-  const props = reactive({ strategies: rows, refreshedAt: new Date(100000) })
+  const props = reactive({ strategies: rows })
   const vm = setup('v2/RunSummary',
-    't, portfolioGroups, runningLiveCount, group, selectedKey, hidden, points, formatPortfolioValue, formatPortfolioPercent, valueTone, periodLabel',
-    { defineProps: () => props, homePortfolioGroups, recordRunTrends, localStorage: { getItem: () => null } })
+    't, portfolioGroups, group, selectedKey, hidden, formatPortfolioValue, formatPortfolioPercent, valueTone',
+    { defineProps: () => props, homePortfolioGroups, localStorage: { getItem: () => null } })
   const source = readFileSync(new URL('../../src/views/v2/RunSummary.vue', import.meta.url), 'utf8')
   const render = compile(source.split('<template>')[1].split('\n</template>')[0])
-  const html = () => renderToString(createSSRApp({ setup: () => vm, render })
-    .component('ValueTrend', { props: ['currency'], template: '<i>{{ currency }}</i>' }))
+  const html = () => renderToString(createSSRApp({ setup: () => vm, render }))
   const first = await html()
   assert.equal((first.match(/class="portfolio-group"/g) || []).length, 1)
   assert.equal((first.match(/aria-pressed=/g) || []).length, 3)
@@ -164,11 +211,11 @@ test('run summary displays one currency, preserves selection on refresh and fall
   assert.doesNotMatch(first, /<details|1,050\.00|1,200\.00/)
   vm.selectedKey.value = 'USD'
   props.strategies = [rows[2], rows[0], { ...rows[1], total_pnl: 75 }]
-  props.refreshedAt = new Date(130000)
   await nextTick()
   assert.equal(vm.group.value.currency, 'USD')
-  assert.deepEqual(vm.points.value, [[100, 50], [130, 75]])
   const second = await html()
+  assert.doesNotMatch(second, /ValueTrend|value-trend|run-period|<svg|<canvas/)
+  assert.match(second, /\+75\.00/)
   assert.match(second, /1,075\.00/)
   assert.match(second, /\+7\.5%/)
   vm.hidden.value = true
@@ -252,11 +299,33 @@ test('watchlist return takes priority over an earlier strategy holding shortcut'
   dashboard.methods.restoreHomeTab.call(vm)
   assert.equal(destination, 'watchlist')
 })
-function dashboardOptions () {
+function dashboardOptions (query) {
   const source = readFileSync(new URL('../../src/views/asset-overview/dashboard.js', import.meta.url), 'utf8')
-  return new Function('return ' + source.split('export default ')[1]
-    .replace(/components: \{[^}]+\}/, 'components: {}'))()
+  return new Function('query', 'return ' + source.split('export default ')[1]
+    .replace(/components: \{[^}]+\}/, 'components: {}'))(query)
 }
+
+test('invalid portfolio responses keep the last rendered snapshot and allow retry', async () => {
+  const valid = { config: { accounts: [], positions: [] }, snapshot: { accounts: [] }, credentials: [] }
+  let data = valid
+  const { methods } = dashboardOptions(async () => ({ code: 1, data }))
+  const view = { ...methods, state: await methods.request() }
+  for (const invalid of [null, [], {}, { ...valid, credentials: null }, { ...valid, snapshot: { accounts: [{}] } }]) {
+    data = invalid
+    await view.run()
+    assert.equal(view.state, valid)
+    assert.equal(view.issueKey, 'unavailable')
+    assert.equal(view.loading, false)
+  }
+  data = { accounts: [{}] }
+  await assert.rejects(view.request({ op: 'marks' }), /unavailable/)
+  data = { accounts: [{ rows: [] }] }
+  assert.equal(await view.request({ op: 'marks' }), data)
+  data = { rows: [] }
+  assert.equal(await view.request({ op: 'extract' }), data)
+  data = valid
+  assert.equal(await view.request({ op: 'refresh' }), valid)
+})
 
 const row = {
   id: 1, account: 'a', owner: 'Broker A', market: 'USStock', currency: 'USD',

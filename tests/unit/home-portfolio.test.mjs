@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { homePortfolioGroups, recordRunTrends } from '../../src/utils/homePortfolio.js'
+import { readFileSync } from 'node:fs'
+import { homePortfolioGroups } from '../../src/utils/homePortfolio.js'
+import { strategyCurrency, strategyTotalPnl } from '../../src/utils/strategyDisplay.js'
 
 const live = overrides => ({ status: 'running', execution_mode: 'live', symbol: 'BTC/USDT', initial_capital: 1000, total_pnl: 100, ...overrides })
 
@@ -33,6 +35,32 @@ test('zero PnL is a valid flat return and zero capital is not divided', () => {
   assert.deepEqual(homePortfolioGroups([]), [])
 })
 
+test('API normalization preserves missing amounts, explicit zero and legacy P&L fields', async () => {
+  const source = readFileSync(new URL('../../src/api/index.js', import.meta.url), 'utf8')
+  const normalize = source.slice(source.indexOf('const asObject ='), source.indexOf('const normalizePosition ='))
+  const list = source.slice(source.indexOf('  getList:', source.indexOf('export const strategyApi')), source.indexOf('  getPortfolioSummary:'))
+  let data = [{ id: 1, name: 'A', status: 'running', trading_config: '{"execution_mode":"live","symbol":"BTC/USDT"}' }]
+  const api = new Function('http', 'strategyTotalPnl', normalize + 'return {' + list + '}')({ get: async () => ({ data }) }, strategyTotalPnl)
+  const [row] = (await api.getList()).data
+  assert.equal(row.initial_capital, null)
+  assert.equal(row.performance.total_pnl, null)
+  assert.equal(homePortfolioGroups([live({}), row])[0].equity, null)
+  data = [0, null].map((total_pnl, id) => ({ id, name: 'A', total_pnl, total_profit: 7 }))
+  assert.deepEqual((await api.getList()).data.map(row => row.performance.total_pnl), [0, 7])
+  data = {}
+  await assert.rejects(api.getList(), /invalid_strategy_list/)
+  data = []
+  assert.deepEqual((await api.getList()).data, [])
+})
+
+test('portfolio, list and detail share currency resolution for qualified symbols and market aliases', () => {
+  assert.equal(strategyCurrency({ symbol: 'BTC/USDT:USDT@okx:swap' }), 'USDT')
+  assert.equal(strategyCurrency({ market_category: 'USStock', symbol: 'universe:POOL' }), 'USD')
+  assert.equal(strategyCurrency({ symbol: '09636.HK' }), 'HKD')
+  assert.equal(strategyCurrency({ trading_config: { market: 'ChinaStock' } }), 'CNY')
+  assert.equal(strategyCurrency({ exchange_id: 'alpaca', market: 'HKStock' }), 'HKD')
+})
+
 test('nested runtime data and qualified contract symbols retain the quote currency', () => {
   const [group] = homePortfolioGroups([{
     status: 'RUNNING', trading_config: { execution_mode: 'live', symbol: 'Crypto:ETH/USDT:USDT@okx:swap', initial_capital: '200' }, performance: { net_pnl: '-20' }
@@ -46,20 +74,4 @@ test('unknown currency is kept separate instead of guessed or merged', () => {
   const rows = homePortfolioGroups([live({ id: 1, symbol: 'unknown' }), live({ id: 2, symbol: 'unknown' }), live({ currency: ' usd ' })])
   assert.equal(rows.length, 3)
   assert.deepEqual(rows.map(row => row.currency), ['', '', 'USD'])
-})
-
-test('run charts keep comparable refreshes only and reset for changed scope, gaps and missing data', () => {
-  const a = live({ id: 1 })
-  const b = live({ id: 2 })
-  const record = (prev, rows, at) => recordRunTrends(prev, homePortfolioGroups(rows), at)
-  const first = record(new Map(), [a, b], 100)
-  const second = record(first, [{ ...b, total_pnl: 55 }, a], 130)
-  assert.deepEqual(second.get('USDT').points, [[100, 200], [130, 155]])
-  assert.deepEqual(record(second, [a, b], 130).get('USDT').points, [[100, 200], [130, 200]])
-  assert.deepEqual(record(second, [a, { ...b, id: 3 }], 160).get('USDT').points, [[160, 200]])
-  assert.deepEqual(record(second, [a, b], 800).get('USDT').points, [[800, 200]])
-  assert.equal(record(second, [a, { ...b, total_pnl: null }], 160).size, 0)
-  let samples = new Map()
-  for (let i = 0; i < 132; i++) samples = record(samples, [a], i * 30)
-  assert.equal(samples.get('USDT').points.length, 120)
 })

@@ -279,11 +279,11 @@ export function accountSummaries (snapshot) {
     const accounts = (snapshot.accounts || []).filter(a => !!a.paper === paper)
     if (!accounts.length) return []
     const rows = accounts.flatMap(a => a.rows)
-    const totals = paper ? snapshot.paper : snapshot
+    const totals = paper ? snapshot.paper || {} : snapshot
     return [{
       paper, count: rows.filter(r => r.market !== 'Cash').length,
-      pnl: totals.unknown && !rows.some(r => r.pnl != null) ? null : totals.pnl,
-      exposure: totals.exposure, cash: totals.cash, unknown: totals.unknown,
+      pnl: totals.unknown && !rows.some(r => r.pnl != null) ? null : totals.pnl ?? null,
+      exposure: totals.exposure ?? null, cash: totals.cash ?? null, unknown: totals.unknown,
       contracts: rows.some(r => r.contract), marginMissing: accounts.some(a => a.marginMissing)
     }]
   })

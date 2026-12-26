@@ -600,7 +600,17 @@ export default {
     async request (body) {
       const response = await query(body)
       if (!response || response.code !== 1) throw new Error(response && response.msg)
-      return response.data
+      const data = response.data
+      if (['extract', 'researchQuotes'].includes(body?.op)) return data
+      const marks = body?.op === 'marks'
+      const accounts = marks ? data?.accounts : data?.snapshot?.accounts
+      if (accounts != null && (!Array.isArray(accounts) || accounts.some(account => !Array.isArray(account?.rows)))) {
+        throw new Error('unavailable')
+      }
+      if (!marks && (!Array.isArray(data?.config?.accounts) || !Array.isArray(data.config.positions) || !Array.isArray(data.credentials))) {
+        throw new Error('unavailable')
+      }
+      return data
     },
     quoteInfo (row) {
       if (row.mark == null) return this.tr('unpriced')

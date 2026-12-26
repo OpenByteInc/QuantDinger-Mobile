@@ -2,7 +2,7 @@
   <div class="v2-page live-page">
     <WorkspaceHeader :title="t('v2.nav.live')">
       <template #actions>
-        <span v-if="section === 'mine' && refreshedAt && !failed" class="system-status last-sync" role="status" :title="t('v2.live.systemHealthy')">
+        <span v-if="section === 'mine' && refreshedAt && !degraded && !checkingAccounts" class="system-status last-sync" role="status" :title="t('v2.live.systemHealthy')">
           <i aria-hidden="true"></i>{{ refreshedLabel }}
         </span>
         <button type="button" class="workspace-header-action primary" :aria-label="t('v2.common.createStrategy')" :title="t('v2.common.createStrategy')" @click="router.push('/trading/create')"><van-icon name="plus" /></button>
@@ -14,12 +14,13 @@
     </nav>
     <StrategyHub v-if="section === 'discover'" ref="discovery" />
     <template v-else>
-      <div v-if="failed || (section === 'runs' && refreshedAt)" :class="['system-state', { warning: failed }]">
-        <span class="system-status" role="status"><i aria-hidden="true"></i>{{ t(failed ? 'v2.live.systemDegraded' : 'v2.live.systemHealthy') }}</span>
+      <div v-if="degraded || (section === 'runs' && refreshedAt)" :class="['system-state', { warning: degraded }]">
+        <van-loading v-if="checkingAccounts && !failed" size="14">{{ t('common.loading') }}</van-loading>
+        <span v-else class="system-status" role="status"><i aria-hidden="true"></i>{{ t(degraded ? 'v2.live.systemDegraded' : 'v2.live.systemHealthy') }}</span>
         <small>{{ refreshedLabel }}</small>
       </div>
 
-      <RunSummary v-if="section === 'runs'" :strategies="failed ? [] : allStrategies" :refreshed-at="refreshedAt" />
+      <RunSummary v-if="section === 'runs'" :strategies="summaryStrategies" />
       <section class="strategy-section">
         <div class="run-toolbar" :class="{ 'mine-toolbar': section === 'mine' }">
           <h2 v-if="statusFilter === 'all'">{{ t('v2.live.strategyCount', filteredStrategies.length) }}</h2>
@@ -115,7 +116,7 @@
                 <strong :class="pnlClass(totalPnl(item))">{{ money(totalPnl(item)) }}</strong>
               </div>
               <div>
-                <span>{{ t('v2.live.capitalCurrency', { currency: strategyCurrency(item) }) }}</span>
+                <span>{{ t('v2.live.capitalCurrency', { currency: strategyCurrency(item) || '—' }) }}</span>
                 <strong>{{ money(strategyCapital(item), false) }}</strong>
               </div>
             </div>
@@ -155,6 +156,7 @@ import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref } 
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { runtimeNotice } from '@/utils/runtimeNotice'
+import { strategyCurrency, strategyTotalPnl as totalPnl } from '@/utils/strategyDisplay'
 import { marketApi, strategyApi } from '@/api'
 import { useNotificationStore, useStrategyStore } from '@/stores'
 
@@ -183,6 +185,7 @@ const discovery = ref(null)
 const refreshing = computed(() => section.value === 'discover' ? !!discovery.value?.loading : loading.value)
 function refreshSection () {
   if (section.value === 'discover') return discovery.value?.refresh()
+  if (paperAccountIds.value === null) void refreshAccountTypes()
   return loadData()
 }
 let sectionRevision = 0
@@ -220,8 +223,9 @@ const refreshedLabel = computed(() => refreshedAt.value
 const modeFilters = computed(() => [
   { key: 'all', label: t('v2.live.allModes'), count: modeBase.value.length },
   { key: 'live', label: t('audit.liveMode'), count: modeCount('live') },
+  { key: 'paper', label: t('runTools.paper'), count: modeCount('paper') },
   { key: 'signal', label: t('audit.signalMode'), count: modeCount('signal') }
-])
+].filter(mode => mode.key !== 'paper' || mode.count || executionMode.value === 'paper'))
 const statusTabs = computed(() => section.value === 'runs' ? [
   { key: 'running', label: t('v2.live.running'), count: runningStrategies.value.length },
   { key: 'attention', label: t('v2.live.sectionAttention'), count: attentionStrategies.value.length }
@@ -243,16 +247,7 @@ const filteredStrategies = computed(() => {
         ? stoppedStrategies.value
         : modeStrategies.value
   const term = keyword.value.toLowerCase()
-  return source
-    .filter(item => !term || [strategyName(item), strategySymbol(item), exchangeName(item), item.id].join(' ').toLowerCase().includes(term))
-    .slice()
-    .sort((left, right) => {
-      const runningDiff = Number(isRunning(right)) - Number(isRunning(left))
-      if (runningDiff) return runningDiff
-      const attentionDiff = Number(needsAttention(right)) - Number(needsAttention(left))
-      if (attentionDiff) return attentionDiff
-      return activityTimestamp(right) - activityTimestamp(left)
-    })
+  return source.filter(item => !term || [strategyName(item), strategySymbol(item), exchangeName(item), item.id].join(' ').toLowerCase().includes(term))
 })
 const emptyDescription = computed(() => {
   if (keyword.value) return t('v2.live.noMatches')
@@ -263,12 +258,23 @@ const emptyDescription = computed(() => {
 })
 
 let activation = 0
-const paperAccountIds = ref([])
+const paperAccountIds = ref()
+const accountTypesMissing = computed(() => modeBase.value.some(item => executionModeOf(item) === 'unknown'))
+const checkingAccounts = computed(() => paperAccountIds.value === undefined && accountTypesMissing.value)
+const degraded = computed(() => failed.value || (paperAccountIds.value === null && accountTypesMissing.value))
+const summaryStrategies = computed(() => failed.value || accountTypesMissing.value ? [] :
+  allStrategies.value.filter(item => executionModeOf(item) === 'live'))
+
+async function refreshAccountTypes() {
+  const request = activation
+  paperAccountIds.value = undefined
+  const ids = await paperAccounts()
+  if (request === activation) paperAccountIds.value = ids
+}
 onActivated(async () => {
   amountsHidden.value = localStorage.getItem('qd.asset.hidden') === '1'
   const request = ++activation
-  paperAccountIds.value = []
-  paperAccounts().then(ids => { if (request === activation) paperAccountIds.value = ids })
+  void refreshAccountTypes()
   const revision = sectionRevision
   const enabled = marketApi.marketplaceEnabled().catch(() => false)
   if (route.query.section !== 'discover') void loadData()
@@ -287,12 +293,12 @@ onBeforeUnmount(stopRefreshTimer)
 async function loadData() {
   if (loading.value) return
   loading.value = true
-  failed.value = false
   const [strategiesResult, notificationResult] = await Promise.allSettled([
     strategyApi.getList(),
     strategyApi.getUnreadNotificationCount()
   ])
   if (strategiesResult.status === 'fulfilled') {
+    failed.value = false
     store.setStrategies(strategiesResult.value.data || [])
     if (!modeBase.value.length) {
       executionMode.value = 'all'
@@ -309,7 +315,7 @@ async function loadData() {
 function startRefreshTimer() {
   if (refreshTimer) return
   refreshTimer = window.setInterval(() => {
-    if (!document.hidden && section.value !== 'discover') void loadData()
+    if (!document.hidden && section.value !== 'discover') void refreshSection()
   }, 30000)
 }
 
@@ -324,12 +330,17 @@ function modeCount(mode) {
 }
 
 function executionModeOf(item) {
-  return String(item?.execution_mode || item?.trading_config?.execution_mode || 'signal').toLowerCase() === 'live' ? 'live' : 'signal'
+  if (String(item?.execution_mode || item?.trading_config?.execution_mode || 'signal').toLowerCase() !== 'live') return 'signal'
+  const paper = isPaperRun(item, paperAccountIds.value)
+  if (paper == null) return 'unknown'
+  return paper ? 'paper' : 'live'
 }
 
 function executionModeLabel(item) {
-  if (isPaperRun(item, paperAccountIds.value)) return t('runTools.paper')
-  return t(executionModeOf(item) === 'live' ? 'audit.liveMode' : 'audit.signalMode')
+  const mode = executionModeOf(item)
+  if (mode === 'unknown') return '—'
+  if (mode === 'paper') return t('runTools.paper')
+  return t(mode === 'live' ? 'audit.liveMode' : 'audit.signalMode')
 }
 
 function health(item) {
@@ -406,10 +417,6 @@ function todayPnl(item) {
   return firstFinite(item?.performance?.today_pnl, health(item).today_pnl)
 }
 
-function totalPnl(item) {
-  return firstFinite(item?.total_pnl, item?.net_pnl, item?.performance?.total_pnl, item?.performance?.net_pnl)
-}
-
 function firstFinite(...values) {
   for (const value of values) {
     const parsed = finiteValue(value)
@@ -421,18 +428,6 @@ function firstFinite(...values) {
 function finiteValue(value) {
   if (value == null || value === '' || !Number.isFinite(Number(value))) return null
   return Number(value)
-}
-
-function strategyCurrency(item) {
-  const explicit = String(item?.quote_currency || item?.currency || item?.trading_config?.quote_currency || '').toUpperCase()
-  if (explicit) return explicit
-  const symbol = strategySymbol(item).replace(/^[^:]+:/, '').replace(/@(spot|swap|future|futures)$/i, '')
-  if (symbol.includes('/')) return String(symbol.split('/')[1] || '').toUpperCase()
-  const market = String(item?.market || item?.trading_config?.market || '').toLowerCase()
-  if (market === 'usstock' || exchangeId(item) === 'alpaca') return 'USD'
-  if (market === 'astock') return 'CNY'
-  if (market === 'hkstock') return 'HKD'
-  return 'USDT'
 }
 
 function exchangeId(item) {

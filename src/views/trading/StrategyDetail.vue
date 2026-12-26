@@ -99,7 +99,7 @@
                   <article><span>{{ $t('live_detail.leverage') }}</span><strong>{{ leverage }}× <small>{{ marketTypeText }}</small></strong></article>
                   <article><span>{{ $t('live_detail.todayPnl') }}</span><strong :class="pnlClass(todayPnl)">{{ signedMoney(todayPnl) }}</strong></article>
                   <article><span>{{ $t('live_detail.totalReturn') }}</span><strong :class="pnlClass(performanceSummary.totalReturnPct)">{{ signedPercent(performanceSummary.totalReturnPct) }}</strong></article>
-                  <article><span>{{ $t('live_detail.maxDrawdown') }}</span><strong class="warning-value">{{ percent(Math.abs(performanceSummary.maxDrawdownPct)) }}</strong></article>
+                  <article><span>{{ $t('live_detail.maxDrawdown') }}</span><strong class="warning-value">{{ percent(performanceSummary.maxDrawdownPct) }}</strong></article>
                 </div>
                 <div class="win-summary">
                   <span>{{ $t('live_detail.winRate') }} <strong>{{ performanceSummary.completedTrades > 0 ? percent(performanceSummary.winRate) : '—' }}</strong></span>
@@ -281,6 +281,7 @@
 import AppPagination from '@/components/AppPagination.vue'
 import RunShare from '@/components/run-tools/RunShare.vue'
 import { isPaperRun, paperAccounts } from '@/components/run-tools/client'
+import { strategyCurrency, strategyTotalPnl } from '@/utils/strategyDisplay'
 import InvestmentSettings from '@/components/run-tools/InvestmentSettings.vue'
 import InvestmentHistory from '@/components/run-tools/InvestmentHistory.vue'
 import { showConfirmDialog, showToast } from 'vant'
@@ -299,7 +300,7 @@ export default {
   data() {
     return {
       strategy: null,
-      paperAccountIds: [],
+      paperAccountIds: null,
       positions: [],
       trades: [],
       tradeStats: null,
@@ -381,7 +382,9 @@ export default {
     lastActivity() { return this.runtimeHealth.last_heartbeat_at || this.strategy?.trading_config?.last_execution_time || this.strategy?.trading_config?.last_signal_time || this.strategy?.updated_at || this.strategy?.created_at },
     executionMode() { return this.strategy?.execution_mode === 'live' ? 'live' : 'signal' },
     executionModeText() {
-      if (isPaperRun(this.strategy, this.paperAccountIds)) return this.$t('runTools.paper')
+      const paper = isPaperRun(this.strategy, this.paperAccountIds)
+      if (paper == null) return '—'
+      if (paper) return this.$t('runTools.paper')
       return this.$t(`indicator_bot.execution_mode_${this.executionMode}`)
     },
     isLiveStrategy() { return this.executionMode === 'live' },
@@ -391,23 +394,26 @@ export default {
     leverage() { const value = Number(this.strategy?.trading_config?.leverage ?? this.strategy?.leverage ?? 1); return Number.isFinite(value) && value > 0 ? value : 1 },
     marketType() { return String(this.strategy?.trading_config?.market_type || this.strategy?.market_type || 'spot').toLowerCase() },
     marketTypeText() { return this.$t(this.marketType === 'spot' ? 'live_detail.spot' : 'live_detail.perpetual') },
-    currency() { const explicit = String(this.strategy?.quote_currency || this.strategy?.currency || this.strategy?.trading_config?.quote_currency || '').toUpperCase(); if (explicit) return explicit; const symbol = this.strategySymbol.replace(/^[^:]+:/, '').replace(/@(spot|swap|future|futures)$/i, ''); if (symbol.includes('/')) return symbol.split('/')[1].toUpperCase(); const market=String(this.strategy?.market||this.strategy?.trading_config?.market||'').toLowerCase();if(market==='hkstock'||/\.HK$/i.test(symbol))return 'HKD';return ['alpaca','ibkr','tiger','webull','forthright'].includes(this.exchangeId)?'USD':'USDT' },
+    currency() { return strategyCurrency(this.strategy) || '—' },
     financialSuffix() { return this.isLiveStrategy ? this.currency : this.$t('live_detail.virtualAccount') },
     financialContext() { return this.$t(this.isLiveStrategy ? 'live_detail.netPnlBasis' : 'live_detail.virtualBasis') },
     todayPnl() { return this.finite(this.strategy?.today_pnl) },
     executionTrades() { return strategyExecutions(this.trades) },
     performanceSummary() {
-      const capital = this.finite(this.strategy?.initial_capital ?? this.strategy?.trading_config?.initial_capital) ?? 0
+      const capital = this.finite(this.strategy?.initial_capital ?? this.strategy?.trading_config?.initial_capital)
       const lastCurve = this.equityPoints.length ? this.equityPoints[this.equityPoints.length - 1].value : null
-      const latestEquity = this.finite(this.performance.latest_equity) ?? lastCurve ?? (capital + (this.finite(this.strategy?.total_pnl) ?? 0))
-      const netPnl = latestEquity - capital
-      const totalReturnPct = this.finite(this.performance.total_return_pct) ?? (capital ? netPnl / capital * 100 : 0)
-      const maxDrawdownPct = this.finite(this.performance.max_drawdown_pct) ?? this.curveMaxDrawdown
+      const equity = this.finite(this.performance.latest_equity) ?? lastCurve
+      const netPnl = equity != null && capital != null ? equity - capital : strategyTotalPnl(this.strategy)
+      const latestEquity = equity ?? (capital != null && netPnl != null ? capital + netPnl : null)
+      const totalReturnPct = this.finite(this.performance.total_return_pct) ??
+        (capital > 0 && netPnl != null ? netPnl / capital * 100 : null)
+      const maxDrawdownPct = this.finite(this.performance.max_drawdown_pct) ??
+        (this.equityPoints.length >= 2 ? this.curveMaxDrawdown : null)
       const { completedTrades, wins } = this.settlementCounts()
       return {
         capital, latestEquity, netPnl, totalReturnPct, maxDrawdownPct,
         winRate: completedTrades ? wins / completedTrades * 100 : 0,
-        wins, completedTrades, grossExposure: this.finite(this.runtimeHealth.gross_exposure) ?? 0
+        wins, completedTrades, grossExposure: this.finite(this.runtimeHealth.gross_exposure)
       }
     },
     equityPoints() {

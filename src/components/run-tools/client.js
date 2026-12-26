@@ -18,20 +18,26 @@ export function isForthrightPaper (a) {
 
 export async function paperAccounts () {
   try {
-    const { items } = await callRun('credentials/list')
+    const data = await callRun('credentials/list')
+    const items = Array.isArray(data) ? data : data?.items
+    if (!Array.isArray(items)) return null
     return items.filter(a => {
       if (!Number.isSafeInteger(Number(a.id)) || Number(a.id) <= 0) return false
       if (a.exchange_id === 'alpaca') return a.environment === 'demo'
       return isForthrightPaper(a)
     }).map(a => a.exchange_id + ':' + Number(a.id))
   } catch {
-    return []
+    return null
   }
 }
 
 export function isPaperRun (strategy, accountIds) {
   const exchange = strategy?.exchange_config || {}
   const config = strategy?.trading_config || {}
-  return (strategy?.execution_mode || config.execution_mode) === 'live' &&
-    accountIds.includes((exchange.exchange_id || config.exchange_id) + ':' + Number(exchange.credential_id || config.credential_id))
+  if (String(strategy?.execution_mode || config.execution_mode).toLowerCase() !== 'live') return false
+  const broker = String(exchange.exchange_id || config.exchange_id || strategy?.exchange_id || '').toLowerCase()
+  if (!['alpaca', 'forthright'].includes(broker)) return false
+  // Do not count a broker account as live before its environment is known.
+  if (!accountIds) return null
+  return accountIds.includes(broker + ':' + Number(exchange.credential_id || config.credential_id || strategy?.credential_id))
 }

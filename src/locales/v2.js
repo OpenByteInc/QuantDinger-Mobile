@@ -364,7 +364,7 @@ Object.assign(jaJP.strategy, { strategyPortfolio: '戦略ポートフォリオ',
 Object.assign(koKR.strategy, { strategyPortfolio: '전략 포트폴리오', cumulativeReturn: '누적 수익률', totalEquity: '포트폴리오 자산', noPortfolioHistory: '포트폴리오 이력이 없습니다' })
 
 Object.assign(zhCN.strategy, { runningLiveScope: '运行中实盘 · {count} 个策略', livePortfolioEquity: '实盘组合权益' })
-Object.assign(enUS.strategy, { runningLiveScope: 'Running live · {count} strategies', livePortfolioEquity: 'Live portfolio equity' })
+Object.assign(enUS.strategy, { runningLiveScope: 'Running live · {count} strategy | Running live · {count} strategies', livePortfolioEquity: 'Live portfolio equity' })
 Object.assign(zhTW.strategy, { runningLiveScope: '運行中實盤 · {count} 個策略', livePortfolioEquity: '實盤組合權益' })
 Object.assign(jaJP.strategy, { runningLiveScope: '稼働中のライブ · {count}件', livePortfolioEquity: 'ライブ運用資産' })
 Object.assign(koKR.strategy, { runningLiveScope: '실거래 실행 중 · {count}개 전략', livePortfolioEquity: '실거래 포트폴리오 자산' })

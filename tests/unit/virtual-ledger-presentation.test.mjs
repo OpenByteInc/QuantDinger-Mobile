@@ -5,6 +5,7 @@ import test from 'node:test'
 import messages from '../../src/locales/live-detail.js'
 import { translateStrategyRuntimeMessage } from '../../src/utils/strategyLogs.js'
 import { strategyStopPending } from '../../src/utils/strategyCommandPolling.js'
+import { strategyTotalPnl, strategyCurrency } from '../../src/utils/strategyDisplay.js'
 
 test('market data failures are readable in each mobile locale without losing unknown codes', () => {
   const codes = 'region_restricted proxy_failure symbol_not_found rate_limited incomplete_market_data exchange_unavailable unsupported_timeframe no_market_data'.split(' ')
@@ -28,7 +29,7 @@ test('the stale price error is readable in each mobile locale', () => {
 
 const source = readFileSync(new URL('../../src/views/trading/StrategyDetail.vue', import.meta.url), 'utf8')
 const script = source.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '').replace('export default', 'globalThis.component =')
-const context = vm.createContext({ AppPagination: {}, RunShare: {}, InvestmentSettings: {}, InvestmentHistory: {}, StrategyReviewAssistant: {}, strategyStopPending })
+const context = vm.createContext({ AppPagination: {}, RunShare: {}, InvestmentSettings: {}, InvestmentHistory: {}, StrategyReviewAssistant: {}, strategyStopPending, strategyTotalPnl, strategyCurrency })
 vm.runInContext(script, context)
 const options = context.component
 function instance() {
@@ -141,6 +142,24 @@ test('overview uses settled fills after fees, even if orders were grouped or onl
   assert.equal(summary().completedTrades, 3)
   view.ledgerFailed = true
   assert.equal(summary().completedTrades, null)
+})
+
+test('missing values in a strategy snapshot do not manufacture equity, P&L or drawdown', () => {
+  const view = { ...instance(), strategy: { market: 'USStock' }, performance: {}, equityPoints: [], runtimeHealth: {}, executionTrades: [] }
+  const summary = () => options.computed.performanceSummary.call(view)
+  assert.equal(options.computed.currency.call(view), 'USD')
+  for (const key of ['capital', 'netPnl', 'latestEquity', 'totalReturnPct', 'maxDrawdownPct', 'grossExposure']) {
+    assert.equal(summary()[key], null, key)
+  }
+  view.performance.latest_equity = 120
+  assert.equal(summary().latestEquity, 120)
+  assert.equal(summary().netPnl, null)
+  view.performance = {}
+  view.strategy.initial_capital = 100
+  assert.equal(summary().latestEquity, null)
+  view.strategy.net_pnl = 0
+  assert.equal(summary().latestEquity, 100)
+  assert.equal(summary().totalReturnPct, 0)
 })
 
 test('deficit credits do not count as profitable trades or completed exits', () => {

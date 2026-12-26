@@ -9,11 +9,24 @@ export function rankStrategies(items, preference) {
   return [...items].sort((a,b)=>score(b)-score(a))
 }
 export function strategyCurrency(strategy) {
-  if (strategy.quote_currency || strategy.currency) return strategy.quote_currency || strategy.currency
-  const symbol = String(strategy.symbol || strategy.trading_config?.symbol || '')
-  if (symbol.includes('/')) return symbol.split('/')[1].split(':')[0]
-  const market = String(strategy.market || strategy.trading_config?.market || '').toLowerCase()
-  return {usstock:'USD',astock:'CNY',hkstock:'HKD'}[market] || ''
+  const config = strategy?.trading_config
+  const explicit = String(strategy?.quote_currency || strategy?.currency || config?.quote_currency || '').trim()
+  if (explicit) return explicit.toUpperCase()
+  const symbol = String(strategy?.symbol || config?.symbol || '')
+  const quote = symbol.match(/\/([^:@\s]+)/)?.[1]
+  if (quote) return quote.toUpperCase()
+  const market = String(strategy?.market || config?.market || strategy?.market_category || config?.market_category || '').trim().toLowerCase()
+  const currency = { usstock: 'USD', astock: 'CNY', cnstock: 'CNY', chinastock: 'CNY', hkstock: 'HKD', hstock: 'HKD' }[market]
+  if (currency) return currency
+  if (/\.HK$/i.test(symbol)) return 'HKD'
+  const exchange = strategy?.exchange_config?.exchange_id || config?.exchange_id || strategy?.exchange_id
+  return String(exchange).toLowerCase() === 'alpaca' ? 'USD' : ''
+}
+
+export function strategyTotalPnl(strategy) {
+  return number(strategy?.total_pnl) ?? number(strategy?.net_pnl) ??
+    number(strategy?.performance?.total_pnl) ?? number(strategy?.performance?.net_pnl) ??
+    number(strategy?.total_profit) ?? number(strategy?.pnl)
 }
 
 export function contractChanged(deployed, current) {
