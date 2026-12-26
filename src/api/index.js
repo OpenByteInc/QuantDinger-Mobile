@@ -516,18 +516,21 @@ export const aiAnalysisApi = {
   deleteHistory: (memoryId) => http.delete(`/api/fast-analysis/history/${memoryId}`)
 }
 
+const isManagedSource = source => (source?.template_key || source?.templateKey) === 'ai_investment'
+
 export const scriptSourceApi = {
   getList: async () => {
     const res = await http.get('/api/strategies/script-sources')
     return {
       ...res,
-      data: unwrapItems(res.data, 'items')
+      data: unwrapItems(res.data, 'items').filter(item => !isManagedSource(item))
     }
   },
   getDetail: async (id) => {
     const res = await http.get('/api/strategies/script-sources/detail', {
       params: { id }
     })
+    if (isManagedSource(res.data)) throw new Error(t('trading.create_source_load_failed'))
     return {
       ...res,
       data: res.data || null

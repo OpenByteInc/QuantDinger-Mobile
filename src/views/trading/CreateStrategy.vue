@@ -983,7 +983,7 @@ export default defineComponent({
         editing ? Promise.resolve() : this.loadSources()
       ])
       await this.loadEdit()
-      if (!this.isEditMode) await this.loadSourceFromRoute()
+      if (!editing) await this.loadSourceFromRoute()
     } finally {
       this.loading = false
     }
@@ -1105,6 +1105,9 @@ export default defineComponent({
       const deployment = response?.data
       if (!deployment) return
       const config = deployment.trading_config || {}
+      if (config.ai_investment) {
+        return this.$router.replace({ name: 'StrategyDetail', params: { id } })
+      }
       const exchange = deployment.exchange_config || {}
       this.deployedContext = {symbol:deployment.symbol,timeframe:deployment.timeframe,marketType:deployment.market_type || config.market_type}
       this.editId = id
@@ -1140,7 +1143,7 @@ export default defineComponent({
     },
     async loadSourceFromRoute() {
       const id = Number(this.$route.query?.source_id) || null
-      if (id) {
+      if (id && this.sources.some(item => Number(item.id) === id)) {
         await this.loadSource(id)
         this.rememberSource(id)
       }
