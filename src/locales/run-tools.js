@@ -1,5 +1,12 @@
 const labels = {
   'en-US': {
+    currentEquity: 'Current equity',
+    positionMix: 'Position mix',
+    positionMixBasis: 'Share of total position value',
+    instrumentsHeld: 'Instruments',
+    otherHoldings: 'Others',
+    sideCounts: 'Positions by side',
+    runDetails: 'Run details',
     positionDetails: 'Position details',
     decisionDetails: 'AI analysis and history',
     analysisHint: 'AI analysis can mention holdings and amounts. Select the decision log, capital, net P&L, positions, trades and their details to enable it.',
@@ -283,6 +290,13 @@ const labels = {
     peak: 'Leave blank for AI to set and lock a drawdown limit before its first allocation. Drawdown is measured from peak equity. At either portfolio limit the system independently attempts to close and stop. Execution requires quotes and connectivity.'
   },
   'zh-CN': {
+    currentEquity: '当前权益',
+    positionMix: '持仓分布',
+    positionMixBasis: '占持仓总市值比例',
+    instrumentsHeld: '持仓标的',
+    otherHoldings: '其他',
+    sideCounts: '多空持仓数',
+    runDetails: '运行明细',
     positionDetails: '持仓明细',
     decisionDetails: 'AI 分析与历史决策',
     analysisHint: 'AI 分析可能提及持仓和金额。请先勾选决策日志、投入金额、净盈亏、持仓、全部成交及两项明细。',
@@ -566,6 +580,13 @@ const labels = {
     peak: '回撤留空时，AI 在首次建仓前设定上限，之后锁定。回撤从组合净值高点计算。触发回撤或止盈时，系统独立尝试平仓并停止，执行仍取决于行情和交易连接。'
   },
   'zh-TW': {
+    currentEquity: '目前權益',
+    positionMix: '持倉分布',
+    positionMixBasis: '占持倉總市值比例',
+    instrumentsHeld: '持倉標的',
+    otherHoldings: '其他',
+    sideCounts: '多空持倉數',
+    runDetails: '執行明細',
     positionDetails: '持倉明細',
     decisionDetails: 'AI 分析與歷史決策',
     analysisHint: 'AI 分析可能提及持倉和金額。請先勾選決策日誌、投入金額、淨損益、持倉、全部成交及兩項明細。',
@@ -849,6 +870,13 @@ const labels = {
     peak: '若留空，AI 會在首次建倉前設定並鎖定回撤上限。回撤從組合淨值高點計算。觸發回撤或停利時，系統會獨立嘗試平倉並停止，執行仍須有行情與交易連線。'
   },
   'ja-JP': {
+    currentEquity: '現在の純資産',
+    positionMix: '保有銘柄の構成',
+    positionMixBasis: '保有時価総額に占める割合',
+    instrumentsHeld: '保有銘柄数',
+    otherHoldings: 'その他',
+    sideCounts: '売買別の保有件数',
+    runDetails: '運用明細',
     positionDetails: '保有明細',
     decisionDetails: 'AI 分析と判断履歴',
     analysisHint: '分析には保有状況や金額が含まれます。判断ログ、投資額、純損益、保有、約定と両方の明細を選択してください。',
@@ -1132,6 +1160,13 @@ const labels = {
     peak: '空欄の場合、AI が初回の購入前に上限を決めて固定します。下落率は純資産の最高値から算出します。いずれかの上限に達するとシステムが独立して決済と停止を試みます。執行には価格情報と接続が必要です。'
   },
   'ko-KR': {
+    currentEquity: '현재 순자산',
+    positionMix: '보유 종목 구성',
+    positionMixBasis: '총 보유 평가액 대비 비중',
+    instrumentsHeld: '보유 종목 수',
+    otherHoldings: '기타',
+    sideCounts: '방향별 포지션 수',
+    runDetails: '운용 내역',
     positionDetails: '보유 상세',
     decisionDetails: 'AI 분석 및 결정 이력',
     analysisHint: '분석에 보유 내역과 금액이 포함될 수 있습니다. 결정 로그, 투자금, 순손익, 보유 및 체결 내역과 두 상세 항목을 선택하세요.',
