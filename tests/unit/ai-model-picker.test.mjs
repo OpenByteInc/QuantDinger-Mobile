@@ -61,6 +61,20 @@ test('a disabled picker cannot change model or reasoning', () => {
   assert.deepEqual(p.events, [])
 })
 
+test('catalog changes return the refresh promise only for signed-in users', async () => {
+  const script = source.slice(source.indexOf('watch(modelCatalogVersion'), source.indexOf('onActivated(restoreModel)'))
+  const user = { token: '' }
+  let refresh
+  let requests = 0
+  const watch = (_, callback) => { refresh = callback }
+  const load = async () => ++requests
+  new Function('watch', 'modelCatalogVersion', 'user', 'load', script)(watch, {}, user, load)
+  await refresh()
+  assert.equal(requests, 0)
+  user.token = 'session'
+  assert.equal(await refresh(), 1)
+})
+
 test('a cold reload resolves the account before restoring its last enabled model', async t => {
   const saved = new Map()
   globalThis.localStorage = { getItem: key => saved.get(key), setItem: (key, id) => saved.set(key, id) }

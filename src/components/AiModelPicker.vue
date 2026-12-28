@@ -74,7 +74,9 @@ watch(() => props.disabled, value => {
   else restoreModel()
 })
 watch(modelPreferenceVersion, restoreModel)
-watch(modelCatalogVersion, () => { if (user.token) load() })
+watch(modelCatalogVersion, () => {
+  if (user.token) return load()
+})
 onActivated(restoreModel)
 onDeactivated(() => { open.value = false })
 let sequence = 0

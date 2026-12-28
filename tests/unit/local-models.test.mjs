@@ -27,6 +27,21 @@ test('activating a discovered model keeps revision, other connections and local 
   assert.equal(draft.enabled, undefined)
 })
 
+test('local channel IDs fill gaps and stay stable when a known endpoint is selected again', () => {
+  const original = { channels: [] }
+  const first = activateLocalModel(original, url, item)
+  assert.equal(first.selected_channel, 'ollama')
+  const occupied = { channels: ['ollama-4', 'ollama', 'ollama-2'].map(id => ({
+    id, provider: 'custom', base_url: 'https://' + id + '.example/v1'
+  })) }
+  const next = activateLocalModel(occupied, url, item)
+  assert.equal(next.selected_channel, 'ollama-3')
+  const saved = next.channels.find(c => c.base_url === url)
+  const reopened = activateLocalModel({ channels: [saved] }, url, item)
+  assert.equal(reopened.selected_channel, 'ollama-3')
+  assert.equal(reopened.channels.length, 1)
+})
+
 test('switching the default preserves existing rates, token budgets and other enabled models', () => {
   const saved = activateLocalModel(catalog, url, { ...item, rates: { input: '9', output: '6' }, max_input: 6000 })
   const draft = localModelDraft(saved, url, item)

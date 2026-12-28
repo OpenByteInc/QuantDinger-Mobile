@@ -13,14 +13,21 @@ export function localModelDraft(catalog, url, item) {
   }
 }
 
+function nextLocalChannelId(channels) {
+  const used = new Set(channels.map(channel => channel.id))
+  let id = 'ollama'
+  for (let suffix = 2; used.has(id); suffix++) {
+    id = 'ollama-' + suffix
+  }
+  return id
+}
+
 export function activateLocalModel(catalog, url, model) {
   const channels = catalog.channels.slice()
   const index = channels.findIndex(c => c.base_url === url)
   const previous = channels[index]
   if (previous && previous.provider !== 'ollama') throw new Error('duplicate_channel_endpoint')
-  let id = previous?.id || 'ollama'
-  let suffix = 2
-  while (!previous && channels.some(c => c.id === id)) id = 'ollama-' + suffix++
+  const id = previous?.id || nextLocalChannelId(channels)
   const models = previous?.models.slice() || []
   const row = models.findIndex(m => m.id === model.id)
   const enabled = { ...model, enabled: true, usage_verified: true }
