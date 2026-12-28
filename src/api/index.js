@@ -709,6 +709,16 @@ export const klineApi = {
   }
 }
 
+const modelAdminUrl = '/api/settings/ai-token-billing'
+export const localModelsApi = {
+  catalog: () => http.get(modelAdminUrl, { suppressErrorToast: true }),
+  presets: () => http.get(modelAdminUrl + '/import', { suppressErrorToast: true }),
+  discover: base_url => http.post(modelAdminUrl + '/discover', {
+    draft: { provider: 'ollama', base_url, api_key: '' }
+  }, { suppressErrorToast: true, timeout: 30000 }),
+  save: catalog => http.put(modelAdminUrl, catalog, { suppressErrorToast: true })
+}
+
 export const aiChatApi = {
   feedback: (messageId, rating) => http.post('/api/ai/events', {
     event_type: 'answer_feedback', message_id: messageId, rating

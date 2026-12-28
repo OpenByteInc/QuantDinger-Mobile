@@ -2,6 +2,7 @@ import { ref } from 'vue'
 
 // Notify other mounted pickers, including those inside kept-alive pages.
 export const modelPreferenceVersion = ref(0)
+export const modelCatalogVersion = ref(0)
 
 function preferenceKey (userId) {
   return userId ? `qd.ai-model.v1.${userId}` : ''

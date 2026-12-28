@@ -138,6 +138,12 @@ const routes = [
     redirect: '/profile'
   },
   {
+    path: '/profile/local-models',
+    name: 'LocalModels',
+    component: () => import('@/views/profile/LocalModels.vue'),
+    meta: { titleKey: 'local_models.localProvider' }
+  },
+  {
     path: '/profile/language',
     name: 'LanguageSetting',
     component: () => import('@/views/profile/Language.vue'),

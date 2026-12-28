@@ -36,6 +36,7 @@ import brokerMobile, { brokerAccountMessages } from './broker-mobile.js'
 import mobileParity from './mobile-parity.js'
 import strategyLaunch from './strategy-launch.js'
 import authErrors from './auth-errors.js'
+import localModels from './local-models.js'
 
 const expandKeys = (messages) => {
   const result = {}
@@ -71,6 +72,7 @@ const buildLocale = (base, locale) => {
   result = mergeLocale(result, {
     professional_report: professionalReport[locale],
     auth_errors: authErrors[locale],
+    local_models: localModels[locale],
     broker_mobile: brokerMobile[locale],
     v2: v2[locale],
     audit: audit[locale],

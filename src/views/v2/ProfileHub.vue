@@ -85,6 +85,7 @@ const menuGroups = computed(() => [
   ],
   [
     {label:t('v2.profile.notification'),icon:'envelop-o',tone:'amber',path:'/profile/notification-settings'},
+    ...(userStore.userInfo?.role === 'admin' ? [{label:t('local_models.localProvider'),icon:'cluster-o',tone:'aqua',path:'/profile/local-models'}] : []),
     {label:t('v2.profile.languageTheme'),icon:'setting-o',tone:'slate',path:'/profile/language',meta:languageLabel.value},
     {label:t('profile.referral'),icon:'friends-o',tone:'violet',path:'/profile/referral'},
     {label:t('v2.profile.about'),icon:'info-o',tone:'blue',path:'/profile/about'}

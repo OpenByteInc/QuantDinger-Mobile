@@ -28,7 +28,7 @@
 import { computed, onActivated, onDeactivated, ref, watch } from 'vue'
 import { aiChatApi, authApi } from '@/api'
 import { useUserStore } from '@/stores'
-import { modelPreferenceVersion, rememberAiModel, resolveAiModel } from '@/utils/aiModelPreference.mjs'
+import { modelCatalogVersion, modelPreferenceVersion, rememberAiModel, resolveAiModel } from '@/utils/aiModelPreference.mjs'
 import AiModelLogo from './AiModelLogo.vue'
 const props = defineProps({ modelValue: { type: String, default: '' }, reasoning: { type: String, default: '' }, disabled: Boolean })
 const emit = defineEmits(['update:modelValue', 'update:reasoning'])
@@ -74,6 +74,7 @@ watch(() => props.disabled, value => {
   else restoreModel()
 })
 watch(modelPreferenceVersion, restoreModel)
+watch(modelCatalogVersion, () => { if (user.token) load() })
 onActivated(restoreModel)
 onDeactivated(() => { open.value = false })
 let sequence = 0
