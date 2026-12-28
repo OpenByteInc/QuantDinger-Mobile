@@ -10,7 +10,7 @@ import { stockSymbolsMatch, stockFillRows } from '../../src/utils/stockRecords.j
 const script = readFileSync(new URL('../../src/components/StockTradePanel.vue', import.meta.url), 'utf8').split('<script>')[1].split('</script>')[0].replace(/^import .*$/gm, '').replace('export default', 'return')
 const brokerReads=[]
 const brokerApi=Object.fromEntries(['account','positions','orders','fills'].map(kind=>[kind,async(...args)=>{brokerReads.push({kind,args});return {data:{}}}]))
-const options = new Function('showToast', 'forthrightErrorMessage', 'buildStockOrder', 'validateStockOrder', 'stockQuantityPrecision', 'STOCK_OPEN_STATUSES', 'ExchangeLogo', 'AlpacaTradePanel', 'TradeOptionPicker', 'forthrightStockOrderIssue', 'US_STOCK_BROKER_IDS', 'HK_STOCK_BROKER_IDS', 'brokerApi', 'isDirectOpenApiBroker', 'brokerCurrency', 'stockSymbolsMatch', 'stockFillRows', 'AccountSyncStatus', 'startVisiblePolling', 'startAccountUpdates', 'ForthrightTicket', 'ForthrightAmend', 'ForthrightDepth', 'showDialog', script)(()=>{}, error=>error.message, buildStockOrder, validateStockOrder, stockQuantityPrecision, STOCK_OPEN_STATUSES, null, null, null, forthrightStockOrderIssue, US_STOCK_BROKER_IDS, HK_STOCK_BROKER_IDS, brokerApi, isDirectOpenApiBroker, brokerCurrency, stockSymbolsMatch, stockFillRows, null, () => () => {}, () => () => {}, null, null, null, async dialog => assert.equal(dialog.message, 'Broker estimate'))
+const options = new Function('AccountRecordPages', 'showToast', 'forthrightErrorMessage', 'buildStockOrder', 'validateStockOrder', 'stockQuantityPrecision', 'STOCK_OPEN_STATUSES', 'ExchangeLogo', 'AlpacaTradePanel', 'TradeOptionPicker', 'forthrightStockOrderIssue', 'US_STOCK_BROKER_IDS', 'HK_STOCK_BROKER_IDS', 'brokerApi', 'isDirectOpenApiBroker', 'brokerCurrency', 'stockSymbolsMatch', 'stockFillRows', 'AccountSyncStatus', 'startVisiblePolling', 'startAccountUpdates', 'ForthrightTicket', 'ForthrightAmend', 'ForthrightDepth', 'showDialog', script)(null, ()=>{}, error=>error.message, buildStockOrder, validateStockOrder, stockQuantityPrecision, STOCK_OPEN_STATUSES, null, null, null, forthrightStockOrderIssue, US_STOCK_BROKER_IDS, HK_STOCK_BROKER_IDS, brokerApi, isDirectOpenApiBroker, brokerCurrency, stockSymbolsMatch, stockFillRows, null, () => () => {}, () => () => {}, null, null, null, async dialog => assert.equal(dialog.message, 'Broker estimate'))
 function panel() {
   const vm = { ...options.data(), market: 'HKStock', symbol: '03690', $route: { query: { credential_id: '18', exchange_id: 'forthright' } }, $t: key => key }
   for (const [name, method] of Object.entries(options.methods)) vm[name] = method.bind(vm)
@@ -176,6 +176,21 @@ test('history shows filled shares and retains partial cancelled fills', async ()
   assert.equal(vm.history[0].quantity,20)
   assert.equal(vm.history[0].filled_avg_price,24)
   assert.equal(vm.history[0].fee_amount,1)
+})
+
+test('a failed history read stays distinct from an empty result and clears on retry', async () => {
+  const vm = panel()
+  vm.tradeContext = '18:HKStock:03690'
+  vm.request = async () => { throw new Error('timeout') }
+  await vm.loadHistory()
+  assert.equal(vm.recordErrors.history, 'timeout')
+  vm.request = async () => ({ data: null })
+  await vm.loadHistory()
+  assert.equal(vm.recordErrors.history, 'brokerAccounts.ordersLoadFailed')
+  vm.request = async () => ({ data: [] })
+  await vm.loadHistory()
+  assert.equal(vm.recordErrors.history, '')
+  assert.deepEqual(vm.history, [])
 })
 
 test('late history from another account cannot replace current records', async () => {

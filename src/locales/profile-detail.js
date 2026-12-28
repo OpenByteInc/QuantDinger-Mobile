@@ -20,6 +20,8 @@ const rows = {
   originalMessage: ['完整原文','完整原文','Original message','元のメッセージ','원본 메시지'],
   positionCount: ['持仓数量','持倉數量','Position count','保有銘柄数','포지션 수'],
   recentFills: ['最近订单中已成交','最近訂單中已成交','Filled in recent orders','直近注文の約定数','최근 주문 중 체결 수'],
+  executionCount: ['最近成交笔数','最近成交筆數','Recent fills','直近の約定件数','최근 체결 건수'],
+  recentExecutions: ['最近 {count} 笔成交','最近 {count} 筆成交','Latest {count} fills','直近の約定 {count} 件','최근 체결 {count}건'],
   orderType: ['订单类型','訂單類型','Order type','注文種別','주문 유형'],
   mode: ['运行模式','執行模式','Mode','運用モード','실행 모드'],
   signalBar: ['信号 K 线','訊號 K 線','Signal candle','シグナル足','신호 캔들'],

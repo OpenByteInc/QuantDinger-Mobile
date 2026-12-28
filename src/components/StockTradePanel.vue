@@ -68,33 +68,36 @@
       </div>
 
       <nav>
-        <button :class="{active:tab==='positions'}" @click="tab='positions'">{{ $t('profile_detail.positions') }} <small>{{ symbolPositions.length }}</small></button>
-        <button :class="{active:tab==='orders'}" @click="tab='orders'">{{ $t('profile_detail.orders') }} <small>{{ symbolOrders.length }}</small></button>
+        <button :class="{active:tab==='positions'}" @click="tab='positions'">{{ $t('profile_detail.positions') }} <small v-if="!recordErrors.positions && !refreshing">{{ symbolPositions.length }}</small></button>
+        <button :class="{active:tab==='orders'}" @click="tab='orders'">{{ $t('profile_detail.orders') }} <small v-if="!recordErrors.orders && !refreshing">{{ symbolOrders.length }}</small></button>
         <button :class="{active:tab==='history'}" @click="loadHistory">{{ $t('chart_trade.history') }}</button>
         <button class="refresh-records" :disabled="busy" :aria-label="$t('common.refresh')" @click="tab==='history' ? loadHistory() : refresh()"><van-icon name="replay" /></button>
       </nav>
-      <div class="stock-records" :aria-busy="tab==='history' && historyLoading">
-        <van-loading v-if="tab==='history' && historyLoading" size="18px" />
-        <article v-for="row in visibleRows" :key="row.id || row.order_id || row.symbol">
-          <div><strong>{{ row.symbol || displaySymbol }}</strong><span :class="tone(row)">{{ rowLabel(row) }}</span></div>
-          <dl v-if="tab==='positions'">
-            <div><dt>{{ $t('profile_detail.quantity') }}</dt><dd>{{ quantity(row.quantity) }}</dd></div>
-            <div><dt>{{ $t('profile_detail.entry') }}</dt><dd>{{ price(row.avg_entry_price) }} {{ row.currency || currency }}</dd></div>
-            <div><dt>{{ $t('profile_detail.current') }}</dt><dd>{{ price(row.current_price) }} {{ row.currency || currency }}</dd></div>
-            <div><dt>{{ $t('profile_detail.pnl') }}</dt><dd>{{ amount(row.unrealized_pnl) }} {{ row.currency || currency }}</dd></div>
-          </dl>
-          <dl v-else>
-            <div v-if="tab==='orders'"><dt>{{ $t('profile_detail.orderType') }}</dt><dd>{{ orderTypeLabel(row.order_type) }}</dd></div>
-            <div><dt>{{ $t('profile_detail.quantity') }}</dt><dd>{{ quantity(row.quantity) }}</dd></div>
-            <div v-if="tab==='orders'"><dt>{{ $t('profile_detail.filled') }}</dt><dd>{{ quantity(row.filled_qty) }}</dd></div>
-            <div><dt>{{ $t(tab==='history' ? 'chart_trade.fill_price' : 'profile_detail.price') }}</dt><dd>{{ price(tab==='history' ? row.filled_avg_price : row.limit_price || row.price || row.filled_avg_price) }} {{ row.currency || currency }}</dd></div>
-            <div v-if="selectedCredential?.exchange_id === 'forthright'"><dt>{{ $t('chart_trade.fee') }}</dt><dd>{{ amount(row.fee_amount) }} {{ row.fee_currency || row.currency || currency }}</dd></div>
-          </dl>
-          <button v-if="tab==='positions' && Number(row.quantity)>0" class="cancel" :disabled="busy" @click="prepareSell(row)">{{ $t('chart_trade.sell') }}</button>
-          <ForthrightAmend v-if="tab==='orders' && selectedCredential?.exchange_id==='forthright' && canCancel(row) && row.order_type==='limit'" :credential-id="selectedCredential.id" :row="row" @changed="refresh" />
-          <button v-if="tab==='orders' && canCancel(row)" class="cancel" :disabled="busy" @click="cancel(row)">{{ $t('audit.cancelOrder') }}</button>
-        </article>
-        <van-empty v-if="!visibleRows.length && !(tab==='history' && historyLoading)" :description="$t('profile_detail.empty')" />
+      <div class="stock-records" :aria-busy="recordsLoading">
+        <van-loading v-if="recordsLoading && !visibleRows.length" size="18px" />
+        <p v-else-if="recordErrors[tab]" class="stock-error" role="alert">{{ recordErrors[tab] }}</p>
+        <van-empty v-else-if="!visibleRows.length" :description="$t('profile_detail.empty')" />
+        <AccountRecordPages v-else :key="tradeContext + ':' + tab" :rows="visibleRows" :loading="recordsLoading" v-slot="{ items }">
+          <article v-for="row in items" :key="row.id || row.order_id || row.symbol">
+            <div><strong>{{ row.symbol || displaySymbol }}</strong><span :class="tone(row)">{{ rowLabel(row) }}</span></div>
+            <dl v-if="tab==='positions'">
+              <div><dt>{{ $t('profile_detail.quantity') }}</dt><dd>{{ quantity(row.quantity) }}</dd></div>
+              <div><dt>{{ $t('profile_detail.entry') }}</dt><dd>{{ price(row.avg_entry_price) }} {{ row.currency || currency }}</dd></div>
+              <div><dt>{{ $t('profile_detail.current') }}</dt><dd>{{ price(row.current_price) }} {{ row.currency || currency }}</dd></div>
+              <div><dt>{{ $t('profile_detail.pnl') }}</dt><dd>{{ amount(row.unrealized_pnl) }} {{ row.currency || currency }}</dd></div>
+            </dl>
+            <dl v-else>
+              <div v-if="tab==='orders'"><dt>{{ $t('profile_detail.orderType') }}</dt><dd>{{ orderTypeLabel(row.order_type) }}</dd></div>
+              <div><dt>{{ $t('profile_detail.quantity') }}</dt><dd>{{ quantity(row.quantity) }}</dd></div>
+              <div v-if="tab==='orders'"><dt>{{ $t('profile_detail.filled') }}</dt><dd>{{ quantity(row.filled_qty) }}</dd></div>
+              <div><dt>{{ $t(tab==='history' ? 'chart_trade.fill_price' : 'profile_detail.price') }}</dt><dd>{{ price(tab==='history' ? row.filled_avg_price : row.limit_price || row.price || row.filled_avg_price) }} {{ row.currency || currency }}</dd></div>
+              <div v-if="selectedCredential?.exchange_id === 'forthright'"><dt>{{ $t('chart_trade.fee') }}</dt><dd>{{ amount(row.fee_amount) }} {{ row.fee_currency || row.currency || currency }}</dd></div>
+            </dl>
+            <button v-if="tab==='positions' && Number(row.quantity)>0" class="cancel" :disabled="busy" @click="prepareSell(row)">{{ $t('chart_trade.sell') }}</button>
+            <ForthrightAmend v-if="tab==='orders' && selectedCredential?.exchange_id==='forthright' && canCancel(row) && row.order_type==='limit'" :credential-id="selectedCredential.id" :row="row" @changed="refresh" />
+            <button v-if="tab==='orders' && canCancel(row)" class="cancel" :disabled="busy" @click="cancel(row)">{{ $t('audit.cancelOrder') }}</button>
+          </article>
+        </AccountRecordPages>
       </div>
     </template>
 
@@ -143,20 +146,21 @@ import { brokerCurrency, isDirectOpenApiBroker, US_STOCK_BROKER_IDS, HK_STOCK_BR
 import { showConfirmDialog, showDialog, showToast } from 'vant'
 import { startVisiblePolling } from '@/utils/visiblePolling'
 import AccountSyncStatus from '@/components/AccountSyncStatus.vue'
+import AccountRecordPages from '@/components/AccountRecordPages.vue'
 import { startAccountUpdates } from '@/utils/accountUpdates'
 
 const OPEN_STATUSES = STOCK_OPEN_STATUSES
 
 export default {
   name: 'StockTradePanel',
-  components: { ForthrightDepth, ForthrightAmend, ForthrightTicket, AccountSyncStatus, ExchangeLogo, AlpacaTradePanel, TradeOptionPicker },
+  components: { AccountRecordPages, ForthrightDepth, ForthrightAmend, ForthrightTicket, AccountSyncStatus, ExchangeLogo, AlpacaTradePanel, TradeOptionPicker },
   props: {
     market: { type: String, default: 'USStock' },
     symbol: { type: String, default: '' },
     chartPrice: { type: Number, default: null }
   },
   data() {
-    return { forthrightBlocked: false, strategyOrder: false, refreshing: false, positionSyncedAt: 0, activeOrderSide: 'buy', lotRule: null, account: null, positions: [], orders: [], history: [], historyLoading: false, ready: false, review: null, reviewOpen: false, reviewResolver: null, disposed: false, error: '', busy: false, brokerBusy: false, pickerOpen: false, tab: 'positions', selectedCredentialId: null, form: { quantity: '', notional: '', inputMode: 'quantity', price: '', orderType: 'market', riskEnabled: false, tpPrice: '', slPrice: '', trailingPercent: '' } }
+    return { recordErrors: {}, forthrightBlocked: false, strategyOrder: false, refreshing: false, positionSyncedAt: 0, activeOrderSide: 'buy', lotRule: null, account: null, positions: [], orders: [], history: [], historyLoading: false, ready: false, review: null, reviewOpen: false, reviewResolver: null, disposed: false, error: '', busy: false, brokerBusy: false, pickerOpen: false, tab: 'positions', selectedCredentialId: null, form: { quantity: '', notional: '', inputMode: 'quantity', price: '', orderType: 'market', riskEnabled: false, tpPrice: '', slPrice: '', trailingPercent: '' } }
   },
   computed: {
     protectionCapabilities() { return protectionCapabilities(this.selectedCredential?.exchange_id,this.market,this.form.orderType) },
@@ -176,6 +180,7 @@ export default {
     estimated() { return this.draftOrder.quantity > 0 && this.draftOrder.reference_price > 0 ? this.draftOrder.quantity * this.draftOrder.reference_price : null },
     symbolPositions() { return this.positions.filter(this.matchesSymbol) },
     symbolOrders() { return this.orders.filter(this.matchesSymbol) },
+    recordsLoading() { return this.tab === 'history' ? this.historyLoading : this.refreshing },
     visibleRows() { return this.tab === 'positions' ? this.symbolPositions : this.tab === 'history' ? this.history.filter(this.matchesSymbol) : this.symbolOrders },
     canSubmit() { return this.draftValid && !this.forthrightBlocked },
     draftValid() { return Boolean(this.ready && (!this.isHKStock || this.lotSize > 0) && this.selectedCredential && String(this.symbol || '').trim() && Number(this.form.inputMode === 'amount' ? this.form.notional : this.form.quantity) > 0 && (this.form.orderType !== 'limit' || Number(this.form.price) > 0) && !this.busy) },
@@ -185,7 +190,7 @@ export default {
     protectionCapabilities(value) { if(!value.fixed)this.form.riskEnabled=false;if(!value.trailing)this.form.trailingPercent='' },
     credentials: { immediate: true, handler(items) { if (!items.some(item => String(item.id) === String(this.selectedCredentialId))) this.applyRequestedAccount(items) } },
     '$route.query.credential_id'() { this.applyRequestedAccount(this.credentials) },
-    tradeContext() { this.forthrightBlocked = false; this.strategyOrder = false; if (this.isHKStock) this.form.inputMode = 'quantity'; this.resolveReview(false); this.form.quantity = ''; this.form.notional = ''; this.form.price = ''; this.form.riskEnabled = false; this.form.tpPrice = ''; this.form.slPrice = ''; this.form.trailingPercent = ''; this.history = []; this.historyLoading = false; this._historyVersion = (this._historyVersion || 0) + 1; this.error = ''; this.brokerBusy = false; this.refresh() }
+    tradeContext() { this.forthrightBlocked = false; this.strategyOrder = false; if (this.isHKStock) this.form.inputMode = 'quantity'; this.resolveReview(false); this.form.quantity = ''; this.form.notional = ''; this.form.price = ''; this.form.riskEnabled = false; this.form.tpPrice = ''; this.form.slPrice = ''; this.form.trailingPercent = ''; this.recordErrors = {}; this.history = []; this.historyLoading = false; this._historyVersion = (this._historyVersion || 0) + 1; this.error = ''; this.brokerBusy = false; this.refresh() }
   },
   async mounted() {
     this.startUpdates()
@@ -231,9 +236,18 @@ export default {
       this._historyContext = context
       this.historyLoading = true
       this.tab = 'history'
-      this.history = []; this.error = ''
+      this.history = []; this.recordErrors.history = ''
       const current = () => !this.disposed && context === this.tradeContext && version === this._historyVersion
-      try { const result = await this.request('fills', {symbol:this.displaySymbol, limit:100}); if (current()) this.history = stockFillRows(result.data) } catch (error) { if (current()) this.error = forthrightErrorMessage(error, this.$t.bind(this)) } finally { if (current()) this.historyLoading = false }
+      try {
+        const result = await this.request('fills', {symbol:this.displaySymbol, limit:100})
+        if (!current()) return
+        if (!Array.isArray(result?.data)) throw new Error('brokerAccounts.ordersLoadFailed')
+        this.history = stockFillRows(result.data)
+      } catch (error) {
+        if (current()) this.recordErrors.history = forthrightErrorMessage(error, this.$t.bind(this))
+      } finally {
+        if (current()) this.historyLoading = false
+      }
     },
     orderIssue(side) {
       if (this.selectedCredential?.exchange_id !== 'forthright') return ''
@@ -267,7 +281,19 @@ export default {
       const calls = [() => this.request('account', {}, credential, market), () => this.request('positions', {}, credential, market), () => this.request('orders', { status: 'open', limit: 100 }, credential, market)]
       if (market === 'HKStock') calls.push(() => brokerApi.instrumentRules(credential.id, symbol, credential.exchange_id))
       const results = []
-      const apply = [value => { this.account = value.data || null }, value => { this.positions = Array.isArray(value.data) ? value.data : []; this.positionSyncedAt = Date.now() }, value => { this.orders = Array.isArray(value.data) ? value.data : [] }, value => { this.lotRule = {...value.data, context} }]
+      const apply = [
+        value => { this.account = value.data || null },
+        value => {
+          if (!Array.isArray(value?.data)) throw new Error(this.$t('brokerAccounts.snapshotPositionsFailed'))
+          this.positions = value.data
+          this.positionSyncedAt = Date.now()
+        },
+        value => {
+          if (!Array.isArray(value?.data)) throw new Error(this.$t('brokerAccounts.ordersLoadFailed'))
+          this.orders = value.data
+        },
+        value => { this.lotRule = {...value.data, context} }
+      ]
       const run = async (call, index) => {
         try { const value = await call(); results[index] = {status:'fulfilled', value}; if (current()) apply[index](value) }
         catch (reason) { results[index] = {status:'rejected', reason} }
@@ -275,6 +301,9 @@ export default {
       if (credential.exchange_id === 'forthright') { for (const [index, call] of calls.entries()) await run(call, index) }
       else await Promise.all(calls.map((call, index) => run(call, index)))
       if (!current()) { if (!this.disposed && version === this._refreshVersion) return this.refresh(); return }
+      for (const [key, result] of [['positions', results[1]], ['orders', results[2]]]) {
+        this.recordErrors[key] = result.status === 'rejected' ? this.$t('audit.loadFailed') : ''
+      }
       const failed = results.find(result => result.status === 'rejected')
       this.ready = !failed && Boolean(this.account)
       this.refreshing = false
