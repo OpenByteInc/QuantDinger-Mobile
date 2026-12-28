@@ -102,7 +102,13 @@
       <template v-else-if="isTiger">
         <van-field label-align="top" v-model="form.tiger_id" :label="$t('broker_mobile.tigerId')" :placeholder="$t('broker_mobile.tigerIdHint')" />
         <van-field label-align="top" v-model="form.account_id" :label="$t('broker_mobile.accountId')" :placeholder="$t('broker_mobile.accountIdHint')" />
-        <van-field label-align="top" v-model="form.private_key" type="textarea" autosize :label="$t('broker_mobile.privateKey')" :placeholder="$t('broker_mobile.privateKeyHint')" />
+        <van-field
+          v-model="form.private_key" label-align="top" type="textarea"
+          :autosize="{ minHeight: 80, maxHeight: 168 }"
+          autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false"
+          :label="$t('broker_mobile.privateKey')" :placeholder="$t('broker_mobile.privateKeyHint')"
+        />
+        <div class="field-hint">{{ $t('broker_mobile.privateKeyFormat') }}</div>
         <van-field label-align="top" v-model="form.license" :label="$t('broker_mobile.licenseOptional')" />
       </template>
       <template v-else-if="isWebull">
@@ -353,6 +359,7 @@ export default {
 
     onSelectExchange(payload) {
       const selected = payload?.selectedOptions?.[0] || payload?.selectedOption || payload?.[0] || payload
+      if (this.form.exchange_id !== selected?.value) this.form.private_key = ''
       this.form.exchange_id = selected?.value || ''
       if (this.isForthright) this.form.environment = 'sandbox'
       if (!this.needsPassphrase) {
@@ -399,10 +406,6 @@ export default {
       }
       if (this.isTiger && (!this.form.tiger_id.trim() || !this.form.account_id.trim() || !this.form.private_key.trim())) {
         showToast({ message: this.$t('broker_mobile.credentialsRequired'), type: 'fail' })
-        return false
-      }
-      if (this.isTiger && !/BEGIN[\s\S]+PRIVATE KEY[\s\S]+END/.test(this.form.private_key.trim())) {
-        showToast({ message: this.$t('broker_mobile.invalidPrivateKey'), type: 'fail' })
         return false
       }
       if (this.isWebull && (!this.form.app_key.trim() || !this.form.app_secret.trim())) {
@@ -484,7 +487,7 @@ export default {
         this.clearCredentialSecrets()
         this.$router.replace('/profile/credentials')
       } catch (error) {
-        showToast({ message: this.$t('api_errors.request_failed'), type: 'fail' })
+        if (!error?.localizedMessage) showToast({ message: this.$t('api_errors.request_failed'), type: 'fail' })
       } finally {
         this.saving = false
       }
