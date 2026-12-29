@@ -11,7 +11,7 @@ const { descriptor } = parse(source)
 const ast = compileScript(descriptor, { id: 'copilot-recovery' }).scriptAst
 const component = ast.find(node => node.type === 'ExportDefaultDeclaration').declaration
 const methods = component.properties.find(node => node.key.name === 'methods').value.properties
-const needed = ['marketObservationRows', 'agentUsageAction', 'replyIssue', 'editableQuestion',
+const needed = ['activeComposerTask', 'selectExample', 'localizedActionLabel', 'handleCopilotAction', 'marketObservationRows', 'agentUsageAction', 'replyIssue', 'editableQuestion',
   'updatePendingMessage', 'revealStreamText', 'extractStreamText',
   'sendMessageStream', 'sendMessageReliable', 'replyRating', 'rateReply', 'canRateReply',
   'loadSession', 'loadSessionMemory', 'buildChatContext', 'snapshotFor', 'dailyEquity', 'selectTimeframe',
@@ -321,4 +321,28 @@ test('ordinary chat shows the evidence actually saved for each turn', () => {
   assert.equal(vm.messageEquity(msg), equity)
   assert.equal(vm.messageEquity({ ...msg, report: {} }), null)
   assert.equal(vm.messageEquity({ ...msg, role: 'user' }), null)
+})
+
+test('only an unchanged, unambiguous quick question keeps its task ID across languages', () => {
+  const vm = workspace({})
+  vm.context = { market: 'USStock', symbol: 'MSFT' }
+  const prompt = 'USStock:MSFT のトレンドを診断してください'
+  vm.selectExample({ key: 'diagnose', prompt })
+  assert.equal(vm.activeComposerTask(prompt, []).key, 'diagnose')
+  assert.equal(vm.activeComposerTask(prompt + ' 不要查行情', []), null)
+  assert.equal(vm.activeComposerTask(prompt, [{}]), null)
+  vm.context.symbol = 'NVDA'
+  assert.equal(vm.activeComposerTask(prompt, []), null)
+})
+
+test('action labels and partial type names never trigger analysis or report commands', () => {
+  const vm = workspace({})
+  vm.text.shareReport = 'share'
+  assert.equal(vm.localizedActionLabel({ type: 'todo', label: 'shareholder summary' }), 'shareholder summary')
+  assert.equal(vm.localizedActionLabel({ type: 'share_report', label: '共有' }), 'share')
+  vm.isUnsupportedMobileAction = () => false
+  vm.mobileActionRoute = () => null
+  vm.runProfessionalAnalysis = () => assert.fail('unexpected launch')
+  vm.handleCopilotAction({ type: 'scheduled_analysis', label: 'more' })
+  assert.equal(vm.composer, 'more')
 })

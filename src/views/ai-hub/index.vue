@@ -592,7 +592,9 @@ export default {
       if (isLongPaste(value)) { event.preventDefault(); this.$refs.documents.addText(value) }
     },
     selectExample(example) {
+      this.clearReportReference()
       this.composer = example.prompt
+      this.composerTask = { key: example.key, prompt: example.prompt.trim(), market: this.context.market, symbol: this.context.symbol }
       this.$nextTick(() => this.$refs.composerInput?.focus())
     },
     applyRouteContext() {
@@ -725,6 +727,12 @@ export default {
       event.preventDefault()
       this.sendMessage()
     },
+    activeComposerTask(content, attachments) {
+      const task = this.composerTask
+      if (!task?.prompt || task.prompt !== content.trim() || attachments.length) return null
+      if (task.key && (task.market !== this.context.market || task.symbol !== this.context.symbol)) return null
+      return task
+    },
     async sendMessage() {
       if (!this.canSend || this.sending) {
         if (!this.canSend) showToast({ message: this.text.promptNeeded, type: 'fail' })
@@ -734,7 +742,7 @@ export default {
       const content = appendPastedText((this.composer || '').trim(), documentPayloads(this.documents.map(item => item.document)))
       if (content.length > DOCUMENT_LIMITS.messageCharacters) { showToast(this.$t('ai_parity.textLimit')); return }
       const outboundAttachments = this.attachments.slice()
-      const task = this.composerTask
+      const task = this.activeComposerTask(content, outboundAttachments)
       const referencedReportId = this.draftReferencedReportId
       this.composerTask = null
       const userMsg = {
@@ -778,7 +786,7 @@ export default {
             referenced_report_id: referencedReportId || null,
             context: {
               ...this.buildChatContext(),
-              ...(task?.portfolioReviewScope && content.trim() === task.prompt && !outboundAttachments.length
+              ...(task?.portfolioReviewScope
                 ? { portfolio_review_scope: task.portfolioReviewScope } : {}),
               selected_task: task?.key || null
             }
@@ -1094,10 +1102,9 @@ export default {
     localizedActionLabel(action) {
       const type = String(action?.type || '').toLowerCase()
       const label = String(action?.label || '').trim()
-      const normalized = `${type} ${label.toLowerCase()}`
-      if (/share|分享/.test(normalized)) return this.text.shareReport
-      if (/export|pdf|导出|匯出/.test(normalized)) return this.text.exportReport
-      if (/ask_report|follow_up|ask about report|追问报告|追問報告|询问后续|詢問後續/.test(normalized)) return this.text.askReport
+      if (['share', 'share_report', 'report_share'].includes(type)) return this.text.shareReport
+      if (['export', 'pdf', 'export_pdf', 'export_report', 'report_export'].includes(type)) return this.text.exportReport
+      if (['ask_report', 'follow_up'].includes(type)) return this.text.askReport
       return label || type
     },
     mobileActionRoute(action) {
@@ -1134,7 +1141,7 @@ export default {
       }
 
       const type = String(action.type || '').toLowerCase()
-      if (type.includes('analysis')) {
+      if (['analysis', 'professional_analysis', 'fast_analysis'].includes(type)) {
         this.runProfessionalAnalysis()
       } else {
         this.composer = action.payload?.prompt || action.label || ''
