@@ -4,7 +4,7 @@ import test from 'node:test'
 import { waitForStrategyCommand } from '../../src/utils/strategyCommandPolling.js'
 import { messages } from '../../src/locales/messages.js'
 
-const vue = readFileSync(new URL('../../src/components/run-tools/InvestmentDeleteSheet.vue', import.meta.url), 'utf8')
+const vue = readFileSync(new URL('../../src/components/run-tools/StrategyDeleteSheet.vue', import.meta.url), 'utf8')
 const script = vue.split('<script>')[1].split('</script>')[0].replace(/^import .*$/gm, '').replace('export default', 'return')
 const preview = (size = '100.0000', snapshot = 'original') => ({
   code: 1, data: { id: 42, snapshot, can_keep: true, positions: size ? [{ symbol: '02313.HK', side: 'long', size }] : [] }
@@ -32,6 +32,16 @@ function setup(api = {}, mode = 'live') {
   for (const [key, get] of Object.entries(component.computed)) Object.defineProperty(state, key, { get })
   return { state, calls, events }
 }
+
+test('a stale mode cannot turn virtual settlement into a live close', async () => {
+  const data = preview()
+  data.data.execution_mode = 'live'
+  const { state, calls } = setup({ deletePreview: async () => data }, 'signal')
+  await state.refresh()
+  assert.equal(state.error, 'live_detail.deleteStateChanged')
+  await state.confirm()
+  assert.deepEqual(calls, [])
+})
 
 test('holding shares requires an explicit choice and retaining never requests a stop', async () => {
   const { state, calls, events } = setup()

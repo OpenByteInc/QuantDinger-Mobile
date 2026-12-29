@@ -45,7 +45,7 @@ import { strategyApi } from '@/api'
 import { waitForStrategyCommand } from '@/utils/strategyCommandPolling'
 
 export default {
-  name: 'InvestmentDeleteSheet',
+  name: 'StrategyDeleteSheet',
   props: {
     strategy: { type: Object, required: true },
     accountLabel: String,
@@ -85,7 +85,7 @@ export default {
     },
     reason(err) {
       const body = err?.response?.data || err
-      const key = body?.data?.close_errors?.[0] || body?.msg || err?.backendMessage
+      const key = body?.data?.close_errors?.[0] || body?.msg || err?.backendMessage || err?.message
       if (key === 'strategyV2.deletePendingOrders') return 'live_detail.deletePendingOrders'
       if (key === 'strategyV2.deleteStateChanged' || key === 'strategyV2.deleteOpenPositions') return 'live_detail.deleteStateChanged'
       return typeof key === 'string' && key.startsWith('strategyV2.') && this.$te(key) ? key : 'live_detail.deleteCheckFailed'
@@ -94,6 +94,9 @@ export default {
       const response = await strategyApi.deletePreview(this.id)
       const data = response?.data
       if (response?.code !== 1 || Number(data?.id) !== this.id || !data?.snapshot || !Array.isArray(data.positions)) throw response
+      if (data.execution_mode && data.execution_mode !== this.strategy.execution_mode) {
+        throw new Error('strategyV2.deleteStateChanged')
+      }
       return data
     },
     async refresh() {

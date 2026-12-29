@@ -235,8 +235,9 @@ test('mobile safety states are visible before strategy mutations', () => {
 
   assert.match(strategyDetail, /hasUnmanagedPosition/)
   assert.match(strategyDetail, /stopped_with_positions/)
-  assert.match(strategyDetail, /:disabled="hasOpenExposure \|\| !exposureReady"/)
-  assert.match(strategyDetail, /delete_blocked_exposure/)
+  assert.match(strategyDetail, /<van-button plain type="danger" :disabled="actionLoading .*?!exposureReady" @click="deleteTargetId = strategyId"/)
+  assert.match(strategyDetail, /<StrategyDeleteSheet\s+v-if="deleteTargetId === strategyId [^"]+!isRunning && !reviewOpen"/)
+  assert.doesNotMatch(strategyDetail, /strategyApi\.delete\(/)
   assert.match(strategyDetail, /padding-bottom: calc\(24px \+ var\(--shell-tabbar-height\)\)/)
   assert.match(liveOverview, /function needsAttention\(item\)/)
   assert.match(liveOverview, /position_drift_blocked/)
