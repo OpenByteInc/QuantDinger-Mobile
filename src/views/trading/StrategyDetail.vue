@@ -23,6 +23,7 @@
             <span v-if="exchangeName" class="exchange-pill">{{ exchangeName }}</span>
             <RunShare :key="strategyId" :strategy-id="strategyId" :ai="!!strategy.trading_config?.ai_investment" />
           </div>
+          <InvestmentHealth v-if="isAiInvestment" :report="runtimeHealth.investment" />
           <InvestmentSettings v-if="strategy.trading_config?.ai_investment" :key="strategyId" :config="strategy.trading_config.ai_investment" />
         </header>
 
@@ -116,6 +117,11 @@
                     <van-icon name="arrow" />
                   </button>
                 </div>
+                <div v-if="isAiInvestment && exposureReady" class="allocation-cash">
+                  <span>{{ $t('runTools.strategyCash') }}</span>
+                  <strong v-if="allocation"><bdi>{{ money(allocation.cash) }} {{ currency }}</bdi> · <bdi>{{ allocationPercent(allocation.cash, allocation.nav) }}</bdi></strong>
+                  <strong v-else>—</strong>
+                </div>
                 <div v-if="positions.length" class="record-list">
                   <article v-for="(item, index) in positions" :key="item.id || item.symbol || index" class="record-card">
                     <div class="record-head">
@@ -130,6 +136,8 @@
                       <div><dt>{{ $t('live_detail.positionCostValue') }}</dt><dd>{{ money(positionCost(item)) }} / {{ money(positionValue(item)) }}</dd></div>
                       <div><dt>{{ $t('live_detail.averageCurrentPrice') }}</dt><dd>{{ number(item.entry_price) }} / {{ number(item.current_price) }}</dd></div>
                       <div><dt>{{ $t('live_detail.unrealizedRoi') }}</dt><dd :class="pnlClass(item.unrealized_pnl)">{{ signedMoney(item.unrealized_pnl) }} / {{ signedPercent(positionRoi(item)) }}</dd></div>
+                      <div v-if="isAiInvestment"><dt>{{ $t('runTools.navWeight') }}</dt><dd>{{ allocationPercent(positionValue(item), allocation?.nav) }}</dd></div>
+                      <div v-if="isAiInvestment"><dt>{{ $t('runTools.holdingsWeight') }}</dt><dd>{{ allocationPercent(positionValue(item), allocation?.marketValue) }}</dd></div>
                     </dl>
                   </article>
                 </div>
@@ -282,8 +290,10 @@ import AppPagination from '@/components/AppPagination.vue'
 import RunShare from '@/components/run-tools/RunShare.vue'
 import { isPaperRun, paperAccounts } from '@/components/run-tools/client'
 import { strategyCurrency, strategyTotalPnl } from '@/utils/strategyDisplay'
+import InvestmentHealth from '@/components/run-tools/InvestmentHealth.vue'
 import InvestmentSettings from '@/components/run-tools/InvestmentSettings.vue'
 import InvestmentHistory from '@/components/run-tools/InvestmentHistory.vue'
+import { portfolioAllocation, allocationPercent } from '@/components/run-tools/portfolioAllocation.mjs'
 import { showConfirmDialog, showToast } from 'vant'
 import { strategyApi } from '@/api'
 import { runtimeNotice } from '@/utils/runtimeNotice'
@@ -295,7 +305,7 @@ import { translateStrategyRuntimeMessage } from '@/utils/strategyLogs'
 const EXIT_TYPES = ['close_long', 'close_short', 'reduce_long', 'reduce_short', 'sell', 'close', 'liquidation']
 
 export default {
-  components: { AppPagination, RunShare, InvestmentSettings, InvestmentHistory },
+  components: { AppPagination, RunShare, InvestmentSettings, InvestmentHealth, InvestmentHistory },
   name: 'StrategyDetail',
   data() {
     return {
@@ -429,6 +439,10 @@ export default {
     curveStartLabel() { return this.shortTime(this.equityPoints[0]?.time) }, curveEndLabel() { return this.shortTime(this.equityPoints[this.equityPoints.length - 1]?.time) },
     isGridStrategy() { const config = this.strategy?.trading_config || {}; const type = String(this.strategy?.resolved_bot_type || this.strategy?.bot_type || config.bot_type || config.executor_type || '').toLowerCase().replace(/-/g, '_'); const params = config.bot_params && typeof config.bot_params === 'object' ? config.bot_params : {}; const keys = Object.keys(params).map(key => key.toLowerCase().replace(/_/g, '')); return type === 'grid' || ['gridcount', 'lowerprice', 'upperprice'].every(key => keys.includes(key)) || String(this.strategy?.template_key || config.template_key || '').toLowerCase().includes('robot_v2_grid') || String(this.runtimeHealth.trigger_mode || '').toLowerCase() === 'exchange_resting_orders' },
     isAiInvestment() { return Boolean(this.strategy?.trading_config?.ai_investment) },
+    allocation() {
+      if (!this.isAiInvestment || !this.exposureReady) return null
+      return portfolioAllocation(this.performanceSummary.latestEquity, this.positions)
+    },
     aiDecisionEnabled() {
       const enabled = this.strategy?.trading_config?.ai_decision_filter
       return !this.isAiInvestment && /^(true|1|yes|on)$/i.test(String(enabled).trim())
@@ -493,6 +507,7 @@ export default {
     this.stopCommandTrackers.clear()
   },
   methods: {
+    allocationPercent(value, total) { return allocationPercent(value, total) },
     openReview(item) {
       this.reviewTrade = item ? {
         timestamp: this.timestamp(item.created_at),

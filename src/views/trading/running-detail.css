@@ -143,6 +143,18 @@
 .tab-panel :is(.record-card, .content-card) { border-radius: 0; }
 .record-list { display: flex; flex-direction: column; }
 .record-card { min-width: 0; padding-block: 9px; }
+.allocation-cash {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-block: 8px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--panel-line);
+  overflow-wrap: anywhere;
+}
+.allocation-cash span { color: var(--v2-muted); }
+.allocation-cash strong { font-variant-numeric: tabular-nums; }
 .record-card + .record-card, .trade-row, .log-card + .log-card { border-top: 1px solid var(--panel-line); }
 .record-head { flex-wrap: wrap; }
 .record-head > div { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }

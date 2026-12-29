@@ -48,6 +48,17 @@
       <van-field v-model="form.drawdown" type="number" input-align="right" :label="$t('runTools.autoDrawdown')" :placeholder="$t('runTools.managed')" />
       <van-field v-model="form.profit" type="number" input-align="right" :label="$t('runTools.profit')" placeholder="—" />
     </van-cell-group>
+    <details class="execution-limits">
+      <summary>{{ $t('runTools.risk') }} · {{ $t('runTools.advanced') }}</summary>
+      <p>{{ $t('runTools.executionNote') }}</p>
+      <van-cell-group inset>
+        <van-field v-model="form.stop" type="number" input-align="right" :label="$t('runTools.stop')" placeholder="—" @update:model-value="form.confirmed = false" />
+        <van-field v-model="form.take" type="number" input-align="right" :label="$t('runTools.take')" placeholder="—" @update:model-value="form.confirmed = false" />
+        <van-field v-model="form.cap" type="number" input-align="right" :label="$t('runTools.cap')" placeholder="100" @update:model-value="form.confirmed = false" />
+        <van-field v-model="form.minTrade" type="number" input-align="right" :label="$t('runTools.minTrade') + ' · ' + currency" placeholder="—" @update:model-value="form.confirmed = false" />
+        <van-field v-model="form.feeBuffer" type="number" input-align="right" :label="$t('runTools.feeBuffer') + ' · ' + currency" placeholder="—" @update:model-value="form.confirmed = false" />
+      </van-cell-group>
+    </details>
     <p>{{ $t('runTools.peak') }} {{ $t('runTools.cost') }}</p>
     <van-checkbox v-if="form.mode === 'live'" v-model="form.confirmed">{{ $t(isForthrightSandbox ? 'runTools.paperConfirm' : 'runTools.liveConfirm') }}</van-checkbox>
     <div v-if="error" class="warning" role="alert">{{ error }} <van-button v-if="!form.model" size="small" native-type="button" @click="loadModels">{{ $t('runTools.retry') }}</van-button></div>
@@ -84,6 +95,11 @@ export default {
         capital: 10000,
         drawdown: null,
         profit: '',
+        stop: null,
+        take: null,
+        cap: null,
+        minTrade: null,
+        feeBuffer: null,
         weights: { technical: 20, fundamental: 20, events: 20, macro: 20, options: 20 }
       }
     }
@@ -168,6 +184,20 @@ export default {
       if (this.busy) return
       const raw = this.form.drawdown
       const drawdown = raw == null || raw === '' ? null : Number(raw)
+      const fields = { ...this.form }
+      const ranges = { stop: [0.1, 99], take: [0, 500], cap: [1, 100], minTrade: [0, 1e12], feeBuffer: [0, 1e12] }
+      for (const [key, [low, high]] of Object.entries(ranges)) {
+        const value = this.form[key]
+        if (value == null || value === '') {
+          delete fields[key]
+          continue
+        }
+        fields[key] = Number(value)
+        if (!(fields[key] >= low && fields[key] <= high)) {
+          this.error = this.$t('runTools.invalid')
+          return
+        }
+      }
       if (!this.form.model || (drawdown != null && !(drawdown >= 0.1 && drawdown <= 99)) || (this.poolId ? !this.selectedPool : !this.basket.length || this.basket.length > 1200) ||
           (this.form.mode !== 'signal' && (this.form.market === 'CNStock' || !this.form.confirmed || !this.eligibleAccounts.some(a => a.id === this.form.credentialId)))) {
         this.error = this.$t('runTools.invalid')
@@ -177,7 +207,7 @@ export default {
       this.busy = true
       try {
         const result = await callRun('strategies/ai-investment', 'post', {
-          ...this.form,
+          ...fields,
           name: this.form.name.trim() || this.suggestedName,
           poolId: this.poolId || null,
           symbols: this.poolId ? [] : this.basket,
@@ -198,6 +228,7 @@ export default {
 </script>
 
 <style scoped>
+.execution-limits summary { cursor: pointer; font-weight: 600; padding: 14px 18px; }
 .manager { font-size: 14px; --van-field-label-width: 48%; }
 .manager p, .warning, .manager > .van-checkbox { font-size: 13px; line-height: 1.6; margin: 14px 18px; color: var(--text-2); }
 .manager .run-name { --van-field-label-width: 36%; }

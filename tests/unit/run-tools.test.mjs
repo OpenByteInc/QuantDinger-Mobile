@@ -183,6 +183,8 @@ function component (name, callRun, dependencies = {}) {
   const script = readFileSync(file, 'utf8').split('<script>')[1].split('</script>')[0]
   const options = vm.runInNewContext(script.replace(/^import .*$/gm, '').replace('export default', 'result ='), {
     HistoryList: {},
+    InvestmentAudit: {},
+    InvestmentLearning: {},
     RecordPager: {},
     RunProof: {},
     PositionMix: {},
