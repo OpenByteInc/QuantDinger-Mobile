@@ -1,4 +1,14 @@
 const zhCN = {
+  deleteOpenPositions: '策略已停止，仍有以上持仓。请选择处理方式。',
+  deletePendingOrders: '有未完成的委托或成交待入账，请在处理完成后刷新。',
+  deleteStateChanged: '策略或持仓已变化，请刷新后重新确认。',
+  deleteCloseFirst: '先平仓，再删除',
+  deleteCloseHint: '只平掉上面列出的数量，全部成交后再确认删除。',
+  deleteKeep: '保留持仓并删除',
+  deleteKeepHint: '不下单，持仓留在券商账户，由你自行管理。策略删除后无法恢复。',
+  deleteConfirmClose: '确认提交平仓',
+  deleteWaiting: '正在等待成交，关闭窗口不会撤单。',
+  deleteCheckFailed: '暂时无法核对持仓，请刷新重试。',
   outsideReviewWindow: '这笔成交不在所选时间范围内，复盘可能缺少相关记录。',
   reviewTrade: '复盘这笔交易',
   tradePrompt: '请复盘 {time} 的 {symbol} {action}，成交价 {price}，数量 {quantity}。结合策略信号和执行记录，解释这笔交易的原因和风险。',
@@ -148,6 +158,16 @@ const zhCN = {
 }
 
 const enUS = {
+  deleteOpenPositions: 'This strategy is stopped and still holds the positions above. Choose how to handle them.',
+  deletePendingOrders: 'Orders or fills are still being processed. Refresh after they settle.',
+  deleteStateChanged: 'The strategy or its positions changed. Refresh and review the details.',
+  deleteCloseFirst: 'Close positions first',
+  deleteCloseHint: 'Only the quantities above will be closed. Confirm deletion after the fills settle.',
+  deleteKeep: 'Keep positions and delete',
+  deleteKeepHint: 'No orders will be sent. You will manage these holdings in your brokerage account. Deletion is permanent.',
+  deleteConfirmClose: 'Submit close orders',
+  deleteWaiting: 'Waiting for fills. Closing this window will not cancel orders.',
+  deleteCheckFailed: 'Could not verify positions. Refresh to try again.',
   outsideReviewWindow: 'This trade falls outside the selected window. Its execution records may be missing from the review.',
   reviewTrade: 'Review this trade',
   tradePrompt: 'Review the {symbol} trade at {time} ({action}, price {price}, quantity {quantity}). Explain the signals, execution and risks.',
@@ -178,6 +198,16 @@ const enUS = {
 }
 
 const zhTW = {
+  deleteOpenPositions: '策略已停止，仍有以上持倉。請選擇處理方式。',
+  deletePendingOrders: '仍有未完成的委託或成交待入帳，請在處理完成後重新整理。',
+  deleteStateChanged: '策略或持倉已變更，請重新整理後再確認。',
+  deleteCloseFirst: '先平倉，再刪除',
+  deleteCloseHint: '僅平倉上方列出的數量，全部成交後再確認刪除。',
+  deleteKeep: '保留持倉並刪除',
+  deleteKeepHint: '不會下單，持倉留在券商帳戶，由你自行管理。策略刪除後無法復原。',
+  deleteConfirmClose: '確認送出平倉單',
+  deleteWaiting: '正在等待成交，關閉視窗不會撤單。',
+  deleteCheckFailed: '暫時無法核對持倉，請重新整理後再試。',
   startedAt: '啟動時間',
   heartbeat: '最近心跳',
   runtimeHealth: '運行狀況',
@@ -310,6 +340,16 @@ const zhTW = {
   fillCount: '分 {count} 筆成交 · 查看明細',
   partialFill: '分批成交', title: '策略運行詳情', financialOverview: '資金與風險', performanceOverview: '運行表現', tabOverview: '運行概覽', tabTrades: '交易記錄', tabReview: 'AI 復盤', stopAndClose: '暫停並平倉', currentEquity: '目前淨值', cumulativeNetPnl: '累計淨收益', exitReason: '退出原因', reasonStopLoss: '停損', reasonTakeProfit: '停利', reasonTrailingStop: '移動停損', reasonTimeLimit: '持倉到期', reasonSignal: '策略訊號' }
 const jaJP = {
+  deleteOpenPositions: '停止済みの戦略に上記の建玉が残っています。処理方法を選択してください。',
+  deletePendingOrders: '処理中の注文または未反映の約定があります。処理後に更新してください。',
+  deleteStateChanged: '戦略または建玉が変わりました。更新して再確認してください。',
+  deleteCloseFirst: '先に決済してから削除',
+  deleteCloseHint: '上記の数量のみ決済します。すべて約定した後に削除を確定してください。',
+  deleteKeep: '建玉を残して削除',
+  deleteKeepHint: '発注しません。証券口座に残る建玉はご自身で管理してください。削除は取り消せません。',
+  deleteConfirmClose: '決済注文を送信',
+  deleteWaiting: '約定待ちです。画面を閉じても注文は取り消されません。',
+  deleteCheckFailed: '建玉を確認できません。更新して再試行してください。',
   startedAt: '開始時刻',
   heartbeat: '最終ハートビート',
   runtimeHealth: '稼働状態',
@@ -441,6 +481,16 @@ const jaJP = {
   fillCount: '{count} 回の約定 · 詳細を表示',
   partialFill: '分割約定', title: 'ストラテジー運用詳細', financialOverview: '資金とリスク', performanceOverview: '運用実績', tabOverview: '運用概要', tabTrades: '取引履歴', tabReview: 'AIレビュー', currentPositions: '現在のポジション', equityCurve: '資産曲線', pauseOnly: '一時停止', stopAndClose: '停止して決済', exitReason: '決済理由', reasonStopLoss: '損切り', reasonTakeProfit: '利確', reasonTrailingStop: 'トレーリングストップ', reasonTimeLimit: '保有期限', reasonSignal: '戦略シグナル' }
 const koKR = {
+  deleteOpenPositions: '전략은 중지되었지만 위 포지션이 남아 있습니다. 처리 방법을 선택하세요.',
+  deletePendingOrders: '처리 중인 주문 또는 미반영 체결이 있습니다. 완료 후 새로고침하세요.',
+  deleteStateChanged: '전략 또는 포지션이 변경되었습니다. 새로고침 후 확인하세요.',
+  deleteCloseFirst: '먼저 청산 후 삭제',
+  deleteCloseHint: '위 수량만 청산합니다. 모두 체결되면 삭제를 확인하세요.',
+  deleteKeep: '포지션 유지 후 삭제',
+  deleteKeepHint: '주문은 전송되지 않습니다. 증권 계좌에 남은 포지션은 직접 관리해야 합니다. 삭제는 되돌릴 수 없습니다.',
+  deleteConfirmClose: '청산 주문 전송',
+  deleteWaiting: '체결 대기 중입니다. 창을 닫아도 주문은 취소되지 않습니다.',
+  deleteCheckFailed: '포지션을 확인할 수 없습니다. 새로고침 후 다시 시도하세요.',
   startedAt: '시작 시각',
   heartbeat: '마지막 하트비트',
   runtimeHealth: '실행 상태',

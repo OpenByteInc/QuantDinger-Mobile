@@ -84,7 +84,14 @@
                 <div class="control-bar">
                   <van-button v-if="isStopping" disabled loading :loading-text="$t('trading.stopping')" />
                   <template v-else-if="isRunning"><van-button plain :loading="actionLoading" @click="confirmStop(false)">{{ $t('live_detail.pauseOnly') }}</van-button><van-button plain type="danger" :loading="actionLoading" @click="confirmStop(true)">{{ $t('live_detail.stopAndClose') }}</van-button></template>
-                  <template v-else><van-button v-if="hasRetainedLivePosition" plain type="danger" :loading="actionLoading" @click="confirmCloseRetained">{{ $t('live_detail.closeRetainedPosition') }}</van-button><van-button v-if="hasRetainedVirtualPosition" plain type="danger" :loading="actionLoading" @click="confirmStop(true)">{{ $t('live_detail.settleVirtual') }}</van-button><van-button type="primary" :loading="actionLoading" :disabled="!exposureReady" @click="start">{{ $t('live_detail.start') }}</van-button><van-button v-if="!strategy.trading_config?.ai_investment" plain @click="edit">{{ $t('live_detail.edit') }}</van-button><van-button plain type="danger" :disabled="hasOpenExposure || !exposureReady" @click="remove">{{ $t('live_detail.delete') }}</van-button></template>
+                  <template v-else>
+                    <van-button v-if="hasRetainedLivePosition" plain type="danger" :loading="actionLoading" @click="confirmCloseRetained">{{ $t('live_detail.closeRetainedPosition') }}</van-button>
+                    <van-button v-if="hasRetainedVirtualPosition" plain type="danger" :loading="actionLoading" @click="confirmStop(true)">{{ $t('live_detail.settleVirtual') }}</van-button>
+                    <van-button type="primary" :loading="actionLoading" :disabled="!exposureReady" @click="start">{{ $t('live_detail.start') }}</van-button>
+                    <van-button v-if="!strategy.trading_config?.ai_investment" plain @click="edit">{{ $t('live_detail.edit') }}</van-button>
+                    <van-button v-if="isAiInvestment" plain type="danger" :disabled="actionLoading || loading || !exposureReady" @click="deleteTargetId = strategyId">{{ $t('live_detail.delete') }}</van-button>
+                    <van-button v-else plain type="danger" :disabled="hasOpenExposure || !exposureReady" @click="remove">{{ $t('live_detail.delete') }}</van-button>
+                  </template>
                 </div>
               </section>
               <section class="metric-section">
@@ -273,6 +280,16 @@
 
       <van-empty v-else :description="$t('audit.loadFailed')"><van-button @click="load">{{ $t('common.retry') }}</van-button></van-empty>
     </div>
+    <InvestmentDeleteSheet
+      v-if="deleteTargetId === strategyId && Number(strategy?.id) === strategyId && isAiInvestment && !isRunning && !reviewOpen"
+      :key="strategyId"
+      :strategy="strategy"
+      :account-label="[executionModeText, exchangeName].filter(Boolean).join(' · ')"
+      :disabled="isStopping || loading || actionLoading"
+      @cancel="deleteTargetId = null"
+      @refresh="load"
+      @deleted="finishDeletion"
+    />
     <van-popup v-model:show="showOwnershipRepair" position="bottom" round teleport="body" class="ownership-sheet">
       <div class="sheet-head"><div><strong>{{ $t('trading.position_ownership_title') }}</strong><small v-if="!ownershipRows.some(canFixPosition)">{{ $t('trading.position_ownership_risk_title') }}</small></div><button type="button" :aria-label="$t('common.close')" @click="showOwnershipRepair = false"><van-icon name="cross" /></button></div>
       <div v-if="!ownershipRows.some(canFixPosition)" class="sheet-warning"><van-icon name="warning-o" /><span>{{ $t('trading.position_ownership_risk_desc') }}</span></div>
@@ -293,6 +310,7 @@ import { strategyCurrency, strategyTotalPnl } from '@/utils/strategyDisplay'
 import InvestmentHealth from '@/components/run-tools/InvestmentHealth.vue'
 import InvestmentSettings from '@/components/run-tools/InvestmentSettings.vue'
 import InvestmentHistory from '@/components/run-tools/InvestmentHistory.vue'
+import InvestmentDeleteSheet from '@/components/run-tools/InvestmentDeleteSheet.vue'
 import { portfolioAllocation, allocationPercent } from '@/components/run-tools/portfolioAllocation.mjs'
 import { showConfirmDialog, showToast } from 'vant'
 import { strategyApi } from '@/api'
@@ -305,7 +323,7 @@ import { translateStrategyRuntimeMessage } from '@/utils/strategyLogs'
 const EXIT_TYPES = ['close_long', 'close_short', 'reduce_long', 'reduce_short', 'sell', 'close', 'liquidation']
 
 export default {
-  components: { AppPagination, RunShare, InvestmentSettings, InvestmentHealth, InvestmentHistory },
+  components: { AppPagination, RunShare, InvestmentSettings, InvestmentHealth, InvestmentHistory, InvestmentDeleteSheet },
   name: 'StrategyDetail',
   data() {
     return {
@@ -332,6 +350,7 @@ export default {
       detailFailed: false,
       exposureReady: false,
       actionLoading: false,
+      deleteTargetId: null,
       ownershipLoading: false,
       ownershipFailed: false,
       gridOrdersLoading: false,
@@ -481,6 +500,7 @@ export default {
   watch: {
     reviewOpen(open) {
       if (open) {
+        this.deleteTargetId = null
         clearTimeout(this.runtimeTimer)
         this.stopGridOrderPolling()
       } else {
@@ -490,7 +510,8 @@ export default {
       }
     },
     activeTab() { return this.syncGridOrderPolling() },
-    strategyId() { this.stopGridOrderPolling(); this.gridOrders = []; this.gridOrderSummary = {}; this.gridOrdersFailed = false; return this.syncGridOrderPolling() },
+    isRunning(running) { if (running) this.deleteTargetId = null },
+    strategyId() { this.deleteTargetId = null; this.stopGridOrderPolling(); this.gridOrders = []; this.gridOrderSummary = {}; this.gridOrdersFailed = false; return this.syncGridOrderPolling() },
     logFilter() { this.logPage = 1 }
   },
   mounted() {
@@ -937,6 +958,12 @@ export default {
         this.stopCommandTrackers.delete(trackerKey)
       }
     },
+    finishDeletion(id) {
+      if (!this.componentActive || id !== this.strategyId) return
+      this.deleteTargetId = null
+      showToast({ message: this.$t('trading.delete_success'), type: 'success' })
+      this.$router.replace('/trading')
+    },
     async remove() {
       if (this.isStopping || this.isRunning || this.actionLoading) return
       if (!this.exposureReady || this.hasOpenExposure) {
@@ -947,10 +974,9 @@ export default {
       if (!confirmed || !this.exposureReady || this.hasOpenExposure) return
       this.actionLoading = true
       try {
-        await strategyApi.delete(this.strategyId)
-        if (!this.componentActive) return
-        showToast({ message: this.$t('trading.delete_success'), type: 'success' })
-        this.$router.replace('/trading')
+        const id = this.strategyId
+        await strategyApi.delete(id)
+        this.finishDeletion(id)
       } finally {
         this.actionLoading = false
       }

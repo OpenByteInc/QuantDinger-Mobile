@@ -19,7 +19,7 @@ function page(getGridRestingOrders) {
     addEventListener: (name, fn) => listeners.set(name, fn),
     removeEventListener: name => listeners.delete(name)
   }
-  const scope = { AppPagination: {}, RunShare: {}, InvestmentSettings: {}, InvestmentHealth: {}, InvestmentHistory: {}, StrategyReviewAssistant: {}, strategyStopPending, strategyApi: { getGridRestingOrders }, showToast: value => notices.push(value), document,
+  const scope = { AppPagination: {}, RunShare: {}, InvestmentSettings: {}, InvestmentHealth: {}, InvestmentHistory: {}, InvestmentDeleteSheet: {}, StrategyReviewAssistant: {}, strategyStopPending, strategyApi: { getGridRestingOrders }, showToast: value => notices.push(value), document,
     paperAccounts: async () => [],
     setTimeout: (fn, delay) => { timers.set(++nextTimer, { fn, delay }); return nextTimer },
     clearTimeout: id => timers.delete(id) }

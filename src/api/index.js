@@ -357,7 +357,8 @@ export const quickTradeApi = {
 export const strategyApi = {
   create: (payload) => http.post('/api/strategies', payload),
   update: (id, payload) => http.put(`/api/strategies/${id}`, payload),
-  delete: (id) => http.delete(`/api/strategies/${id}`),
+  deletePreview: (id) => http.get(`/api/strategies/${id}/delete-preview`, { suppressErrorToast: true }),
+  delete: (id, options) => http.delete(`/api/strategies/${id}`, options ? { data: options, suppressErrorToast: true } : undefined),
   getList: async () => {
     const res = await http.get('/api/strategies')
     if (!Array.isArray(res.data) || res.data.some(row => row?.id == null)) throw new Error('invalid_strategy_list')
@@ -381,9 +382,10 @@ export const strategyApi = {
     }
   },
   start: (id) => http.post(`/api/strategies/${id}/start`),
-  stop: (id, closePositions = false) => http.post(`/api/strategies/${id}/stop`, {
-    close_positions: Boolean(closePositions)
-  }),
+  stop: (id, closePositions = false, deleteSnapshot) => http.post(`/api/strategies/${id}/stop`, {
+    close_positions: Boolean(closePositions),
+    ...(deleteSnapshot ? { delete_snapshot: deleteSnapshot } : {})
+  }, deleteSnapshot ? { suppressErrorToast: true } : undefined),
   getCommandStatus: (id, commandId) => http.get(
     `/api/strategies/${id}/commands/${commandId}`,
     { suppressErrorToast: true }
