@@ -314,6 +314,7 @@
 </template>
 
 <script>
+import { parseFlag } from '@/utils/flags'
 import { formatCreditBalance } from '@/utils/creditBalance'
 import AppPagination from '@/components/AppPagination.vue'
 import { showToast } from 'vant'
@@ -412,7 +413,7 @@ export default {
           vip_days: value?.duration_days || value?.vip_days,
           description: this.planDescription(key, value),
           strategy_limit: this.strategyLimit(value),
-          popular: !!(value?.is_popular || value?.popular),
+          popular: parseFlag(value?.is_popular ?? value?.popular),
           raw: value
         }))
     },

@@ -251,6 +251,7 @@
 </template>
 
 <script>
+import { parseFlag } from '@/utils/flags'
 import indicatorPreview from '@/utils/indicatorPreview'
 import { showConfirmDialog, showToast } from 'vant'
 import { marketApi } from '@/api'
@@ -297,7 +298,7 @@ export default {
       return this.isPurchased && !this.indicator?.is_own
     },
     isVipFree() {
-      return !!this.indicator?.vip_free
+      return parseFlag(this.indicator?.vip_free)
     },
     priceText() {
       const base = this.indicator?.pricing_type === 'paid'

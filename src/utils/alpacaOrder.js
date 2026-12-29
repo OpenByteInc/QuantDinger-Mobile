@@ -1,3 +1,4 @@
+import { parseFlag } from './flags.js'
 import {stockSymbolsMatch} from './stockRecords.js'
 
 export const ALPACA_OPEN_STATUSES = new Set(['new', 'accepted', 'pending_new', 'partially_filled', 'pending_cancel', 'pending_replace', 'accepted_for_bidding', 'held', 'stopped', 'suspended', 'calculated'])
@@ -8,7 +9,7 @@ export function buildAlpacaOrder({credentialId, symbol, side, form, referencePri
     credential_id: Number(credentialId), symbol: String(symbol).toUpperCase(), side,
     marketType: 'USStock', orderType: form.type,
     ...(form.type === 'limit' ? {price: Number(form.price)} : {}),
-    extendedHours: form.type === 'limit' && Boolean(form.extendedHours),
+    extendedHours: form.type === 'limit' && parseFlag(form.extendedHours),
     source: 'indicator', reference_price: Number(referencePrice) || 0
   }
   if(inputMode==='amount')order.notional=Number(form.notional)

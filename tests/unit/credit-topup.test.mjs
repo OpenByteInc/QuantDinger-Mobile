@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
+import { parseFlag } from '../../src/utils/flags.js'
 import { formatCreditBalance } from '../../src/utils/creditBalance.js'
 
 const source = readFileSync(new URL('../../src/views/profile/Credits.vue', import.meta.url), 'utf8')
 const script = source.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '').replace('export default', 'result =')
-const component = vm.runInNewContext(script, { result: null, formatCreditBalance, AppPagination: {}, visaLogo: '', mastercardLogo: '' })
+const component = vm.runInNewContext(script, { result: null, parseFlag, formatCreditBalance, AppPagination: {}, visaLogo: '', mastercardLogo: '' })
 
 test('mobile top-up amount accepts only positive integers within both limits', () => {
   const context = { topup: { enabled: true, min_usd: 10, max_usd: 1000, credits_per_usd: 500 } }
@@ -23,10 +24,11 @@ test('mobile top-up amount accepts only positive integers within both limits', (
 
 test('membership and credit offers are selected independently', () => {
   const context = {
-    plans: { yearly: { duration_days: 365, strategy_limit: 5 }, pack: { product_type: 'credits', credits_once: 10000 } },
+    plans: { yearly: { duration_days: 365, strategy_limit: 5, is_popular: 'false' }, pack: { product_type: 'credits', credits_once: 10000 } },
     productType: 'membership', planName: key => key, planDescription: () => '', strategyLimit: () => null
   }
   assert.equal(component.computed.planItems.call(context).map(p => p.key).join(','), 'yearly')
+  assert.equal(component.computed.planItems.call(context)[0].popular, false)
   context.productType = 'credits'
   assert.equal(component.computed.planItems.call(context).map(p => p.key).join(','), 'pack')
   assert.equal(component.methods.strategyLimit({ product_type: 'credits', strategy_limit: 10 }), null)

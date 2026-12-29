@@ -2,6 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {buildAlpacaOrder,validateAlpacaOrder} from '../../src/utils/alpacaOrder.js'
 const build=(overrides={})=>buildAlpacaOrder({credentialId:7,symbol:'AAPL',side:'buy',form:{quantity:'2',type:'limit',price:'210',extendedHours:true},referencePrice:211,...overrides})
+test('extended hours needs an affirmative limit-order flag', () => {
+  const form = { type: 'limit', quantity: 1, price: 210 }
+  for (const extendedHours of ['false', '0', 'off', 'no', false, undefined]) {
+    assert.equal(build({form: {...form, extendedHours}}).extendedHours, false)
+  }
+  assert.equal(build({form: {...form, extendedHours: 'on'}}).extendedHours, true)
+})
+
 const context={ready:true,account:{buying_power:'1000'},positions:[{symbol:'AAPL',quantity:3}],openOrders:[],price:211}
 test('Alpaca uses shares, explicit account and PC broker order contract',()=>{
   assert.deepEqual(build(),{credential_id:7,symbol:'AAPL',side:'buy',quantity:2,marketType:'USStock',orderType:'limit',price:210,extendedHours:true,source:'indicator',reference_price:211})

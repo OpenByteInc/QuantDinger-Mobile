@@ -62,6 +62,7 @@
 </template>
 
 <script>
+import { parseFlag } from '@/utils/flags'
 import { showConfirmDialog, showToast } from 'vant'
 import { marketApi } from '@/api'
 import {
@@ -194,7 +195,7 @@ export default {
       return isStrategyAsset(item)
     },
     isVipFree(item) {
-      return !!item?.indicator?.vip_free
+      return parseFlag(item?.indicator?.vip_free)
     },
     syncMessage(code) {
       const map = {

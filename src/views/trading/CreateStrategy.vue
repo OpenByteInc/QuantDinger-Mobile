@@ -474,6 +474,7 @@
 </template>
 
 <script>
+import { parseFlag, savedLeverage } from '@/utils/flags'
 import InvestmentForm from '@/components/run-tools/InvestmentForm.vue'
 import { defineComponent } from 'vue'
 import { contractChanged } from '@/utils/strategyDisplay'
@@ -707,7 +708,7 @@ export default defineComponent({
       return [...new Set(['1m', '5m', '15m', '30m', '1h', '4h', '1d', '1w', this.runtimeDraft.timeframe].filter(Boolean))]
     },
     supportsLeverage() {
-      return Boolean(this.manifest?.leverageAllowed) && this.instruments.length > 0 && this.instruments.every(item => (
+      return parseFlag(this.manifest?.leverageAllowed) && this.instruments.length > 0 && this.instruments.every(item => (
         item.market === 'Crypto' && String(item.market_type || '').toLowerCase() === 'swap'
       ))
     },
@@ -871,7 +872,7 @@ export default defineComponent({
         isPreset: metadata.source === 'robot_builder' || Object.keys(direct).length > 0,
         takeProfitPct: Number(value('take_profit_pct', 'equity_take_profit_pct', 'equityTakeProfitPct')) || 0,
         stopLossPct: Number(value('stop_loss_pct', 'equity_stop_loss_pct', 'equityStopLossPct')) || 0,
-        trailingEnabled: Boolean(
+        trailingEnabled: parseFlag(
           direct.trailing_enabled !== undefined
             ? direct.trailing_enabled
             : (config.equity_trailing_enabled ?? config.equityTrailingEnabled)
@@ -1117,8 +1118,8 @@ export default defineComponent({
       this.form.initialCapital = Number(config.initial_capital || deployment.initial_capital) || 1000
       this.form.executionMode = deployment.execution_mode === 'live' ? 'live' : 'signal'
       this.form.credentialId = config.credential_id || exchange.credential_id || null
-      this.form.leverageEnabled = Boolean(config.leverage_enabled)
-      this.form.leverage = Number(config.leverage || deployment.leverage) || 1
+      this.form.leverageEnabled = parseFlag(config.leverage_enabled)
+      this.form.leverage = savedLeverage(config.leverage_enabled, config.leverage ?? deployment.leverage)
       const deploymentRisk = this.parseObject(config.deployment_risk)
       const equityStopLossPct = Number(
         deploymentRisk.equity_stop_loss_pct !== undefined
@@ -1136,7 +1137,7 @@ export default defineComponent({
       this.form.equityTakeProfitPct = equityTakeProfitPct > 0 ? equityTakeProfitPct : 0.5
       this.form.directionMode = normalizeDirectionMode(config.direction_mode || config.position_side)
       this.form.disclaimer = deployment.execution_mode === 'live'
-      this.form.aiDecisionFilter = /^(true|1|yes|on)$/i.test(String(config.ai_decision_filter).trim())
+      this.form.aiDecisionFilter = parseFlag(config.ai_decision_filter)
       const channels = deployment.notification_config?.channels
       if (Array.isArray(channels)) this.applyNotificationChannelDefaults(channels)
       if (this.sourceId) await this.loadSource(this.sourceId)
@@ -1514,7 +1515,7 @@ export default defineComponent({
         initialCapital: Number(this.form.initialCapital) || 0,
         executionMode: this.form.executionMode,
         credentialId: this.form.executionMode === 'live' ? this.form.credentialId : undefined,
-        leverageEnabled: Boolean(this.form.executionMode === 'live' && this.form.leverageEnabled && this.supportsLeverage),
+        leverageEnabled: Boolean(this.form.executionMode === 'live' && this.form.leverageEnabled && this.supportsLeverage && Number(this.form.leverage) > 1),
         leverage: this.form.executionMode === 'live' && this.form.leverageEnabled
           ? Math.min(this.maxLeverage, Number(this.form.leverage) || 1)
           : 1,
