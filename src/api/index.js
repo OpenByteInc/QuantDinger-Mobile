@@ -189,6 +189,7 @@ http.interceptors.response.use(
     error.orderHint = res?.error_hint
     error.localizedMessage = message
     error.backendMessage = res?.msg || res?.message || ''
+    error.deployment = res?.data?.deployment
     error.ai_usage = res?.ai_usage || res?.data?.ai_usage
     return Promise.reject(error)
   },
@@ -355,8 +356,8 @@ export const quickTradeApi = {
 }
 
 export const strategyApi = {
-  create: (payload) => http.post('/api/strategies', payload),
-  update: (id, payload) => http.put(`/api/strategies/${id}`, payload),
+  create: (payload) => http.post('/api/strategies', payload, { suppressErrorToast: true }),
+  update: (id, payload) => http.put(`/api/strategies/${id}`, payload, { suppressErrorToast: true }),
   deletePreview: (id) => http.get(`/api/strategies/${id}/delete-preview`, { suppressErrorToast: true }),
   delete: (id, options) => http.delete(`/api/strategies/${id}`, options ? { data: options, suppressErrorToast: true } : undefined),
   getList: async () => {

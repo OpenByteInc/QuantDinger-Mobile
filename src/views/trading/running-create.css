@@ -1,5 +1,9 @@
 
 .page { min-height: 100%; padding-bottom: 80px; color: var(--text); background: var(--bg); }
+:global(.strategy-save-error-toast) {
+  --van-toast-default-width: min(70vw, 340px);
+  overflow-wrap: anywhere;
+}
 :deep(.van-nav-bar) { background: var(--bg); }
 :deep(.van-nav-bar .van-nav-bar__title),
 :deep(.van-nav-bar .van-icon) { color: var(--text); }

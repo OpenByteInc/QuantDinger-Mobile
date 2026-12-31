@@ -478,6 +478,7 @@ import { parseFlag, savedLeverage } from '@/utils/flags'
 import InvestmentForm from '@/components/run-tools/InvestmentForm.vue'
 import { defineComponent } from 'vue'
 import { contractChanged } from '@/utils/strategyDisplay'
+import { strategySaveError } from '@/utils/strategySaveError'
 import SymbolPicker from '@/components/SymbolPicker.vue'
 import { showToast } from 'vant'
 import { credentialsApi, marketApi, scriptSourceApi, strategyApi, userApi } from '@/api'
@@ -1580,8 +1581,16 @@ export default defineComponent({
         }
         this.$router.replace('/trading')
       } catch (error) {
+        const body = error?.response?.data
+        const reason = strategySaveError(
+          body?.msg || error?.backendMessage,
+          body?.data?.deployment || error?.deployment,
+          key => this.$t(key)
+        )
         showToast({
-          message: error?.localizedMessage || error?.message || this.$t('bot_create.create_fail'),
+          message: reason || error?.localizedMessage || error?.message || this.$t('strategyV2.saveFailed'),
+          className: 'strategy-save-error-toast',
+          duration: 6000,
           type: 'fail'
         })
       } finally {
