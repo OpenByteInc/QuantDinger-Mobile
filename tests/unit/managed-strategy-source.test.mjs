@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 
 const api = readFileSync(new URL('../../src/api/index.js', import.meta.url), 'utf8')
-const view = readFileSync(new URL('../../src/views/trading/CreateStrategy.vue', import.meta.url), 'utf8')
+const view = readFileSync(new URL('../../src/views/trading/CreateStrategy.vue', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
 test('the ordinary mobile picker and detail exclude managed investments from older servers', async () => {
   const managed = { id: 3, name: 'AI', template_key: 'ai_investment' }
@@ -32,4 +32,51 @@ test('old managed links cannot load a source or enter the ordinary editor', asyn
   assert.equal(destination.name, 'StrategyDetail')
   assert.equal(destination.params.id, 4)
   await methods.loadSourceFromRoute.call(page)
+})
+
+test('personal scripts and portfolios can be selected and configured for live use without a backtest', async () => {
+  const between = (start, end) => view.slice(view.indexOf(start), view.indexOf(end))
+  const code = [
+    between('    async loadSources()', '    sourceItemDescription(item)'),
+    between('    async loadSource(id)', '    parseObject(value)'),
+    between('    async persistRuntimeSource()', '    buildParameterValues(values'),
+    between('    payload() {', '\n  }\n})\n</script>')
+  ].join('\n')
+  for (const asset_type of ['script', 'portfolio_strategy']) {
+    const source = { id: 22, name: 'My strategy', asset_type, metadata: {} }
+    const saved = []
+    const routes = []
+    const messages = []
+    const methods = runInNewContext('({' + code + '})', {
+      scriptSourceApi: {
+        getList: async () => ({ data: [source] }),
+        getDetail: async id => ({ data: id === source.id ? source : null }),
+        compile: async id => ({ data: { sourceId: id } })
+      },
+      strategyApi: { create: async payload => saved.push(payload) },
+      showToast: ({ message }) => messages.push(message)
+    })
+    const page = {
+      ...methods,
+      $t: key => key, $router: { replace: async route => routes.push(route) },
+      form: { executionMode: 'live', name: '', credentialId: 7, initialCapital: 5000, disclaimer: false },
+      activeNotificationChannels: ['email'], notificationSettings: {},
+      syncRuntimeDraft () {}, applyParameterDefaults () {}, applyDeploymentRiskDefaults () {},
+      normalizeContractFields () {}, rememberSource () {}
+    }
+    await page.loadSources()
+    await page.selectSource(page.sources[0])
+    assert.equal(page.manifest.sourceId, source.id)
+    assert.equal(routes[0].query.source_id, String(source.id))
+    await page.submit()
+    assert.equal(messages[0], 'script_strategy.live_disclaimer_required')
+    assert.equal(saved.length, 0)
+    page.form.disclaimer = true
+    await page.submit()
+    assert.equal(saved.length, 1)
+    assert.equal(saved[0].sourceId, source.id)
+    assert.equal(saved[0].executionMode, 'live')
+    assert.equal(saved[0].credentialId, 7)
+    assert.equal(routes[1], '/trading')
+  }
 })

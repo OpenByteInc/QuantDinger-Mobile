@@ -845,7 +845,18 @@ export default {
     filter_strategy_type_trend: 'トレンド', filter_strategy_type_mean_reversion: '平均回帰', filter_strategy_type_breakout: 'ブレイクアウト', filter_strategy_type_arbitrage: '裁定', filter_strategy_type_portfolio: 'ポートフォリオ',
     filter_direction_long_only: 'ロングのみ', filter_direction_short_only: 'ショートのみ', filter_direction_both: '両方向', filter_direction_neutral: '中立',
     filter_leverage_no: 'レバレッジなし', filter_leverage_yes: 'レバレッジ対応',
-    binding_mode: '銘柄モード', adaptation_title: '別の銘柄向けコピーを作成', adaptation_target: '対象銘柄', adaptation_check: '互換性を確認', adaptation_create: 'バックテスト用コピーを作成', adaptation_compatible: '互換性があります。コピーを作成できます。', adaptation_incompatible: 'この銘柄には対応していません。', adaptation_backtest_required: 'コピー作成後、ライブ運用前にデスクトップでバックテストしてください。', adaptation_created: 'コピーを作成しました。先にバックテストしてください。'
+    binding_mode: '銘柄モード',
+    adaptation_title: '別の銘柄向けコピーを作成',
+    adaptation_target: '対象銘柄',
+    adaptation_check: '互換性を確認',
+    adaptation_create: '作成して設定',
+    adaptation_compatible: '互換性があります。コピーを作成できます。',
+    adaptation_incompatible: 'この銘柄には対応していません。',
+    adaptation_hint: '銘柄を変更すると別のコピーが作成されます。元の銘柄の運用実績は新しい銘柄には適用されません。',
+    adaptation_created: 'コピーを作成しました',
+    adaptation_failed: 'コピーを作成できませんでした。もう一度お試しください。',
+    restore_strategy_hint: '購入済みの戦略を復元すると、実運用を設定できます。他の銘柄用に作成したコピーは保持されます。',
+    restore_strategy: '戦略を復元'
   },
   script_strategy: {
     title: '戦略設定',

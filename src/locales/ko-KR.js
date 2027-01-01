@@ -845,7 +845,18 @@ export default {
     filter_strategy_type_trend: '추세', filter_strategy_type_mean_reversion: '평균 회귀', filter_strategy_type_breakout: '돌파', filter_strategy_type_arbitrage: '차익거래', filter_strategy_type_portfolio: '포트폴리오',
     filter_direction_long_only: '롱 전용', filter_direction_short_only: '숏 전용', filter_direction_both: '양방향', filter_direction_neutral: '중립',
     filter_leverage_no: '레버리지 없음', filter_leverage_yes: '레버리지 지원',
-    binding_mode: '종목 모드', adaptation_title: '다른 종목용 복사본 만들기', adaptation_target: '대상 종목', adaptation_check: '호환성 확인', adaptation_create: '백테스트용 복사본 만들기', adaptation_compatible: '호환됩니다. 복사본을 만들 수 있습니다.', adaptation_incompatible: '이 종목은 호환되지 않습니다.', adaptation_backtest_required: '복사본 생성 후 라이브 실행 전에 데스크톱에서 백테스트하세요.', adaptation_created: '복사본을 만들었습니다. 먼저 백테스트하세요.'
+    binding_mode: '종목 모드',
+    adaptation_title: '다른 종목용 복사본 만들기',
+    adaptation_target: '대상 종목',
+    adaptation_check: '호환성 확인',
+    adaptation_create: '생성 후 설정',
+    adaptation_compatible: '호환됩니다. 복사본을 만들 수 있습니다.',
+    adaptation_incompatible: '이 종목은 호환되지 않습니다.',
+    adaptation_hint: '종목을 변경하면 별도의 복사본이 생성됩니다. 기존 종목의 과거 성과는 새 종목에 적용되지 않습니다.',
+    adaptation_created: '복사본을 만들었습니다',
+    adaptation_failed: '복사본을 만들 수 없습니다. 다시 시도해 주세요.',
+    restore_strategy_hint: '구매한 전략을 복원하면 실거래를 설정할 수 있습니다. 다른 종목용으로 만든 사본은 유지됩니다.',
+    restore_strategy: '전략 복원'
   },
   script_strategy: {
     title: '전략 설정',

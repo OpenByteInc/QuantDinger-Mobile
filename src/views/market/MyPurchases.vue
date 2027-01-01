@@ -39,8 +39,14 @@
             plain
             :loading="!!syncingIds[item.purchase_id]"
             @click="syncCode(item)"
-          >{{ $t('market.sync_code') }}</van-button>
-          <van-button v-if="isStrategyItem(item)" size="small" type="primary" @click="goCreate(item)">
+          >{{ $t(isStrategyItem(item) && !createRoute(item) ? 'market.restore_strategy' : 'market.sync_code') }}</van-button>
+          <van-button
+            v-if="isStrategyItem(item)"
+            size="small"
+            type="primary"
+            :disabled="!createRoute(item) || !!syncingIds[item.purchase_id]"
+            @click="goCreate(item)"
+          >
             {{ $t('market.use_script_template') }}
           </van-button>
           <van-button
@@ -137,9 +143,9 @@ export default {
       if (!item.indicator?.id) return
       this.$router.push(`/market/indicator/${item.indicator.id}`)
     },
+    createRoute: buildCreateRouteFromMarketAsset,
     goCreate(item) {
-      if (!item.indicator?.id) return
-      const route = buildCreateRouteFromMarketAsset(item)
+      const route = this.createRoute(item)
       if (route) this.$router.push(route)
     },
     goChart(item) {
@@ -155,11 +161,12 @@ export default {
     },
     async syncCode(item) {
       const id = item.indicator?.id
-      if (!id) return
+      if (!id || this.syncingIds[item.purchase_id]) return
+      const restoring = this.isStrategyItem(item) && !this.createRoute(item)
       try {
         await showConfirmDialog({
-          title: this.$t('market.sync_code_confirm_title'),
-          message: this.$t('market.sync_code_confirm_desc')
+          title: this.$t(restoring ? 'market.restore_strategy' : 'market.sync_code_confirm_title'),
+          message: this.$t(restoring ? 'market.restore_strategy_hint' : 'market.sync_code_confirm_desc')
         })
       } catch {
         return

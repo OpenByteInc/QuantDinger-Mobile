@@ -51,10 +51,6 @@
 
     <template v-else>
       <div v-if="sourceChanged" class="warning-card source-change"><p>{{ sourceChangeDescription }}</p><van-checkbox v-model="sourceChangeAccepted">{{ $t('audit.acceptSourceChange') }}</van-checkbox></div>
-      <div v-if="requiresBacktest" class="warning-card backtest-required-card">
-        <van-icon name="shield-o" />
-        <span>{{ $t('market.adaptation_backtest_required') }}</span>
-      </div>
       <div v-if="sourceId && contractError" class="warning-card">
         <van-icon name="warning-o" />
         <span>{{ $t('script_strategy.contract_error') }}</span>
@@ -600,9 +596,6 @@ export default defineComponent({
   computed: {
     pageTitle() {
       return this.$t(this.isEditMode ? 'script_strategy.edit_title' : 'script_strategy.create_title')
-    },
-    requiresBacktest() {
-      return String(this.$route.query?.requires_backtest || '') === '1'
     },
     credentialsStore() { return useCredentialsStore() },
     credentials() {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import vm from 'node:vm'
+import { buildCreateRouteFromMarketAsset } from '../../src/utils/marketRoutes.js'
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
 
@@ -108,14 +109,61 @@ test('mobile strategy marketplace exposes execution and confirmation cadence', (
   assert.match(detail, /hasStrategyContractMetadata/)
 })
 
-test('mobile strategy adaptation checks compatibility and preserves the backtest gate', () => {
+function marketDetail (indicator, marketApi = {}) {
   const detail = read('src/views/market/Detail.vue')
-  const api = read('src/api/index.js')
-  const create = read('src/views/trading/CreateStrategy.vue')
+  const methods = detail.slice(detail.indexOf('    goCreateStrategy()'), detail.indexOf('    goIndicatorChart()'))
+  const routes = []
+  const ctx = {
+    indicator, indicatorId: 5, bindingMode: indicator.binding_mode,
+    strategyRoute: buildCreateRouteFromMarketAsset(indicator),
+    $router: { push: route => routes.push(route) }, $t: key => key, routes
+  }
+  return Object.assign(ctx, vm.runInNewContext('({' + methods + '})', {
+    marketApi, buildCreateRouteFromMarketAsset, showToast () {}
+  }))
+}
 
-  assert.match(api, /\/compatibility/)
-  assert.match(api, /\/adapt/)
-  assert.match(detail, /adaptationResult\?\.compatible/)
-  assert.match(create, /requiresBacktest/)
-  assert.match(create, /adaptation_backtest_required/)
+test('purchased originals go straight to configuration regardless of binding mode or visibility', () => {
+  const detail = read('src/views/market/Detail.vue')
+  const create = read('src/views/trading/CreateStrategy.vue')
+  assert.doesNotMatch(detail + create, /requires_backtest|requiresBacktest|adaptation_backtest_required/)
+  assert.match(detail, /@click="goCreateStrategy"/)
+  assert.match(detail, /bindingMode === 'parameterized' && strategyRoute"[\s\S]*?@click="openAdaptation"/)
+  for (const binding_mode of ['parameterized', 'fixed', 'portfolio', 'universe']) {
+    const indicator = { asset_type: 'script_template', name: 'Original', binding_mode, source_script_source_id: 9 }
+    const page = marketDetail({ ...indicator, script_source_id: 31, is_encrypted: true })
+    page.goCreateStrategy()
+    assert.deepEqual(page.routes, [{ path: '/trading/create', query: { source_id: 31, name: 'Original' } }])
+    assert.equal(page.showAdaptation, undefined)
+    assert.deepEqual(buildCreateRouteFromMarketAsset({ indicator, purchased_script_source_id: 31 }), page.routes[0])
+    assert.equal(buildCreateRouteFromMarketAsset(indicator), null)
+    assert.equal(buildCreateRouteFromMarketAsset({ indicator, script_source_id: 31, local_copy_missing: true }), null)
+  }
+  assert.equal(buildCreateRouteFromMarketAsset({ asset_type: 'indicator', script_source_id: 7 }), null)
+})
+
+test('only explicit compatible instrument changes create a separate deployable copy', async () => {
+  let compatible = false
+  const copies = []
+  const page = marketDetail({ asset_type: 'script_template', script_source_id: 31, name: 'Original', binding_mode: 'parameterized' }, {
+    checkStrategyCompatibility: async () => ({ data: { compatible } }),
+    adaptStrategy: async (id, args) => {
+      copies.push([id, args.target_instrument])
+      return { data: { script_source_id: 57, target_instrument: 'USStock:MSFT' } }
+    }
+  })
+  page.openAdaptation()
+  page.adaptationTarget = 'HKStock:00700.HK'
+  await page.checkCompatibility()
+  await page.createAdaptedCopy()
+  assert.deepEqual(copies, [])
+  assert.deepEqual(page.routes, [])
+  compatible = true
+  page.adaptationTarget = 'USStock:MSFT'
+  await page.checkCompatibility()
+  await page.createAdaptedCopy()
+  assert.deepEqual(copies, [[5, 'USStock:MSFT']])
+  assert.deepEqual(page.routes, [{ path: '/trading/create', query: { source_id: 57, name: 'Original · USStock:MSFT' } }])
+  page.goCreateStrategy()
+  assert.equal(page.routes[1].query.source_id, 31)
 })

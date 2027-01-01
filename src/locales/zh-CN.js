@@ -925,7 +925,18 @@ export default {
     filter_strategy_type_trend: '趋势', filter_strategy_type_mean_reversion: '均值回归', filter_strategy_type_breakout: '突破', filter_strategy_type_arbitrage: '套利', filter_strategy_type_portfolio: '组合',
     filter_direction_long_only: '仅做多', filter_direction_short_only: '仅做空', filter_direction_both: '双向', filter_direction_neutral: '中性',
     filter_leverage_no: '不使用杠杆', filter_leverage_yes: '支持杠杆',
-    binding_mode: '标的模式', adaptation_title: '为其他标的创建副本', adaptation_target: '目标标的', adaptation_check: '检查兼容性', adaptation_create: '创建待回测副本', adaptation_compatible: '规则兼容，可以创建副本。', adaptation_incompatible: '当前标的不兼容。', adaptation_backtest_required: '副本创建后必须先在电脑端完成回测，验证通过后才能实盘。', adaptation_created: '已创建副本，请先回测。'
+    binding_mode: '标的模式',
+    adaptation_title: '为其他标的创建副本',
+    adaptation_target: '目标标的',
+    adaptation_check: '检查兼容性',
+    adaptation_create: '创建并配置',
+    adaptation_compatible: '规则兼容，可以创建副本。',
+    adaptation_incompatible: '当前标的不兼容。',
+    adaptation_hint: '更换标的会创建独立副本，原策略的历史表现不适用于新标的。',
+    adaptation_created: '副本已创建',
+    adaptation_failed: '创建副本失败，请重试。',
+    restore_strategy_hint: '恢复已购策略的本地版本后即可配置实盘。为其他标的创建的副本会保留。',
+    restore_strategy: '恢复策略'
   },
   script_strategy: {
     title: '策略配置',

@@ -927,7 +927,18 @@ export default {
     filter_strategy_type_trend: 'Trend', filter_strategy_type_mean_reversion: 'Mean reversion', filter_strategy_type_breakout: 'Breakout', filter_strategy_type_arbitrage: 'Arbitrage', filter_strategy_type_portfolio: 'Portfolio',
     filter_direction_long_only: 'Long only', filter_direction_short_only: 'Short only', filter_direction_both: 'Both', filter_direction_neutral: 'Neutral',
     filter_leverage_no: 'No leverage', filter_leverage_yes: 'Leverage supported',
-    binding_mode: 'Instrument mode', adaptation_title: 'Create a copy for another instrument', adaptation_target: 'Target instrument', adaptation_check: 'Check compatibility', adaptation_create: 'Create copy for backtest', adaptation_compatible: 'The rules are compatible. You can create a copy.', adaptation_incompatible: 'This instrument is not compatible.', adaptation_backtest_required: 'After creating the copy, run a desktop backtest before live deployment.', adaptation_created: 'Copy created. Backtest it before going live.'
+    binding_mode: 'Instrument mode',
+    adaptation_title: 'Create a copy for another instrument',
+    adaptation_target: 'Target instrument',
+    adaptation_check: 'Check compatibility',
+    adaptation_create: 'Create & configure',
+    adaptation_compatible: 'The rules are compatible. You can create a copy.',
+    adaptation_incompatible: 'This instrument is not compatible.',
+    adaptation_hint: 'Changing the instrument creates a separate copy. Past results for the original instrument do not apply to this copy.',
+    adaptation_created: 'Copy created',
+    adaptation_failed: 'Could not create the copy. Please try again.',
+    restore_strategy_hint: 'Restore the purchased strategy to configure live trading. Copies for other instruments will be kept.',
+    restore_strategy: 'Restore strategy'
   },
   script_strategy: {
     title: 'Strategy Configuration',

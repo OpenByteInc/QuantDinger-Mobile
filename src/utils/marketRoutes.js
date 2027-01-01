@@ -33,15 +33,17 @@ export const buildCreateRouteFromMarketAsset = (item = {}) => {
   if (!isStrategyAsset(item)) return null
 
   const name = indicator.name || item.name || ''
-  const scriptSourceId =
+  const scriptSourceId = Number(
     item.script_source_id ||
     item.purchased_script_source_id ||
     indicator.script_source_id ||
     indicator.purchased_script_source_id
+  )
+  if (item.local_copy_missing || !Number.isSafeInteger(scriptSourceId) || scriptSourceId <= 0) return null
   return {
     path: '/trading/create',
     query: {
-      source_id: scriptSourceId || '',
+      source_id: scriptSourceId,
       name
     }
   }

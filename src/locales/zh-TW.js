@@ -844,7 +844,18 @@ export default {
     filter_strategy_type_trend: '趨勢', filter_strategy_type_mean_reversion: '均值回歸', filter_strategy_type_breakout: '突破', filter_strategy_type_arbitrage: '套利', filter_strategy_type_portfolio: '組合',
     filter_direction_long_only: '僅做多', filter_direction_short_only: '僅做空', filter_direction_both: '雙向', filter_direction_neutral: '中性',
     filter_leverage_no: '不使用槓桿', filter_leverage_yes: '支援槓桿',
-    binding_mode: '標的模式', adaptation_title: '為其他標的建立副本', adaptation_target: '目標標的', adaptation_check: '檢查相容性', adaptation_create: '建立待回測副本', adaptation_compatible: '規則相容，可以建立副本。', adaptation_incompatible: '目前標的不相容。', adaptation_backtest_required: '副本建立後必須先在電腦端完成回測，驗證通過後才能實盤。', adaptation_created: '已建立副本，請先回測。'
+    binding_mode: '標的模式',
+    adaptation_title: '為其他標的建立副本',
+    adaptation_target: '目標標的',
+    adaptation_check: '檢查相容性',
+    adaptation_create: '建立並設定',
+    adaptation_compatible: '規則相容，可以建立副本。',
+    adaptation_incompatible: '目前標的不相容。',
+    adaptation_hint: '更換標的會建立獨立副本，原策略的歷史表現不適用於新標的。',
+    adaptation_created: '已建立副本',
+    adaptation_failed: '建立副本失敗，請重試。',
+    restore_strategy_hint: '還原已購策略的本機版本後即可設定實盤。為其他標的建立的副本會保留。',
+    restore_strategy: '還原策略'
   },
   script_strategy: {
     title: '策略設定',

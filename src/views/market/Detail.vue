@@ -55,7 +55,7 @@
         <p class="desc">{{ indicator.description || '-' }}</p>
       </div>
 
-      <section v-if="isStrategyAsset && strategyContract" class="contract-section">
+      <section v-if="isStrategyAsset && (strategyContract || bindingMode === 'parameterized')" class="contract-section">
         <div class="contract-title-row">
           <div class="card-title">{{ $t('market.strategy_contract') }}</div>
           <span v-if="bindingMode !== 'unknown'" class="contract-badge binding">{{ bindingModeLabel }}</span>
@@ -88,6 +88,13 @@
             <span>{{ $t('market.parameter_range') }} <b>{{ formatParameterRange(parameter) }}</b></span>
           </div>
         </div>
+        <van-button
+          v-if="isPurchased && bindingMode === 'parameterized' && strategyRoute"
+          class="adaptation-link"
+          plain round block
+          :disabled="syncing || adapting || checkingCompatibility"
+          @click="openAdaptation"
+        >{{ $t('market.adaptation_title') }}</van-button>
       </section>
 
       <div v-if="isStrategyAsset && performance" class="card performance-card">
@@ -204,12 +211,13 @@
           block
           :loading="syncing"
           @click="syncCode"
-        >{{ $t('market.sync_code') }}</van-button>
+        >{{ $t(isStrategyAsset && !strategyRoute ? 'market.restore_strategy' : 'market.sync_code') }}</van-button>
         <van-button
           v-if="isStrategyAsset"
           type="primary"
           round
           block
+          :disabled="syncing || !strategyRoute"
           @click="goCreateStrategy"
         >{{ $t('market.use_script_template') }}</van-button>
         <van-button
@@ -223,15 +231,16 @@
       </div>
     </div>
 
-    <van-popup v-model:show="showAdaptation" position="bottom" round class="adaptation-popup">
+    <van-popup v-model:show="showAdaptation" position="bottom" round class="adaptation-popup" :close-on-click-overlay="!adapting">
       <div class="adaptation-sheet">
         <div class="adaptation-head">
           <strong>{{ $t('market.adaptation_title') }}</strong>
-          <van-icon name="cross" @click="showAdaptation = false" />
+          <van-icon v-if="!adapting" name="cross" @click="showAdaptation = false" />
         </div>
-        <p>{{ $t('market.adaptation_backtest_required') }}</p>
+        <p>{{ $t('market.adaptation_hint') }}</p>
         <van-field
           v-model.trim="adaptationTarget"
+          :disabled="checkingCompatibility || adapting"
           :label="$t('market.adaptation_target')"
           placeholder="USStock:MSFT / Crypto:BTC/USDT"
           clearable
@@ -242,8 +251,8 @@
           <span>{{ $t(adaptationResult.compatible ? 'market.adaptation_compatible' : 'market.adaptation_incompatible') }}</span>
         </div>
         <div class="adaptation-actions">
-          <van-button block round plain :loading="checkingCompatibility" @click="checkCompatibility">{{ $t('market.adaptation_check') }}</van-button>
-          <van-button block round type="primary" :disabled="!adaptationResult?.compatible" :loading="adapting" @click="createAdaptedCopy">{{ $t('market.adaptation_create') }}</van-button>
+          <van-button block round plain :disabled="!adaptationTarget || adapting" :loading="checkingCompatibility" @click="checkCompatibility">{{ $t('market.adaptation_check') }}</van-button>
+          <van-button block round type="primary" :disabled="checkingCompatibility || !adaptationResult?.compatible" :loading="adapting" @click="createAdaptedCopy">{{ $t('market.adaptation_create') }}</van-button>
         </div>
       </div>
     </van-popup>
@@ -323,6 +332,9 @@ export default {
       const contract = this.indicator?.marketplace_contract || this.indicator?.strategy_contract ||
         this.performance?.marketplace_contract || this.performance?.strategy_contract
       return contract && typeof contract === 'object' ? contract : null
+    },
+    strategyRoute() {
+      return buildCreateRouteFromMarketAsset(this.indicator || {})
     },
     bindingMode() {
       return String(this.strategyContract?.binding_mode || this.indicator?.binding_mode || 'unknown')
@@ -623,11 +635,12 @@ export default {
       }
     },
     async syncCode() {
-      if (!this.indicatorId) return
+      if (!this.indicatorId || this.syncing) return
+      const restoring = this.isStrategyAsset && !this.strategyRoute
       try {
         await showConfirmDialog({
-          title: this.$t('market.sync_code_confirm_title'),
-          message: this.$t('market.sync_code_confirm_desc')
+          title: this.$t(restoring ? 'market.restore_strategy' : 'market.sync_code_confirm_title'),
+          message: this.$t(restoring ? 'market.restore_strategy_hint' : 'market.sync_code_confirm_desc')
         })
       } catch {
         return
@@ -652,17 +665,16 @@ export default {
       return this.$t(map[code] || 'market.sync_success')
     },
     goCreateStrategy() {
-      if (this.bindingMode === 'parameterized') {
-        this.adaptationTarget = ''
-        this.adaptationResult = null
-        this.showAdaptation = true
-        return
-      }
-      const route = buildCreateRouteFromMarketAsset(this.indicator)
-      if (route) this.$router.push(route)
+      if (this.strategyRoute && !this.syncing) this.$router.push(this.strategyRoute)
+    },
+    openAdaptation() {
+      this.adaptationTarget = ''
+      this.adaptationResult = null
+      this.showAdaptation = true
     },
     async checkCompatibility() {
-      if (!this.adaptationTarget) return
+      if (!this.adaptationTarget || this.checkingCompatibility || this.adapting) return
+      this.adaptationResult = null
       this.checkingCompatibility = true
       try {
         const res = await marketApi.checkStrategyCompatibility(this.indicatorId, {
@@ -676,23 +688,26 @@ export default {
       }
     },
     async createAdaptedCopy() {
-      if (!this.adaptationResult?.compatible || !this.adaptationTarget) return
+      if (this.adapting || this.checkingCompatibility || !this.adaptationResult?.compatible || !this.adaptationTarget) return
       this.adapting = true
       try {
         const res = await marketApi.adaptStrategy(this.indicatorId, {
           target_instrument: this.adaptationTarget
         })
-        const sourceId = Number(res?.data?.script_source_id || 0)
+        const route = buildCreateRouteFromMarketAsset({
+          asset_type: 'script_template',
+          script_source_id: res?.data?.script_source_id,
+          name: [this.indicator?.name, res?.data?.target_instrument || this.adaptationTarget].filter(Boolean).join(' · ')
+        })
+        if (!route) {
+          showToast({ message: this.$t('market.adaptation_failed'), type: 'fail' })
+          return
+        }
         showToast({ message: this.$t('market.adaptation_created'), type: 'success' })
         this.showAdaptation = false
-        if (sourceId) {
-          this.$router.push({
-            path: '/trading/create',
-            query: { source_id: sourceId, name: this.indicator?.name || '', requires_backtest: '1' }
-          })
-        }
+        this.$router.push(route)
       } catch (err) {
-        showToast({ message: err?.response?.data?.msg || this.$t('market.adaptation_incompatible'), type: 'fail' })
+        showToast({ message: this.$t(err?.response?.data?.msg === 'strategy_incompatible' ? 'market.adaptation_incompatible' : 'market.adaptation_failed'), type: 'fail' })
       } finally {
         this.adapting = false
       }

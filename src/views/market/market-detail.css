@@ -101,10 +101,12 @@
 .footer-bar.owned .price-value { font-size: 13px; font-weight: 500; }
 .footer-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); width: 100%; gap: 12px; }
 .footer-actions :deep(.van-button) { min-width: 0; }
+.adaptation-link { margin-top: 16px; }
 .adaptation-popup { color: var(--text); background: var(--bg-elevated); }
 .adaptation-sheet { padding: 20px 16px calc(20px + var(--safe-area-bottom, 0px)); }
 .adaptation-head { display: flex; align-items: center; justify-content: space-between; }
 .adaptation-head strong { font-size: 16px; font-weight: 600; }
+.adaptation-link, .adaptation-actions :deep(.van-button) { height: auto; min-height: 44px; padding-block: 8px; }
 .adaptation-sheet > p { margin: 12px 0 16px; color: var(--text-2); font-size: 13px; line-height: 1.6; }
 .adaptation-sheet :deep(.van-cell) { border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: var(--bg-elevated-2); }
 .compatibility-result { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 12px; border-radius: 8px; font-size: 13px; line-height: 1.5; }
